@@ -11,16 +11,17 @@ internal static class TrustedForwardedHeaders
     {
         // Parsed here so a bad value stops the start.
         var networks = ParseNetworks(builder.Configuration[KnownNetworksKey]);
-        builder.Services.Configure<ForwardedHeadersOptions>(options =>
+        if (networks.Length == 0)
+        {
+            networks = ParseNetworks("127.0.0.0/8,::1/128");
+        }
+
+        // Last word on the lists, in full: ASPNETCORE_FORWARDEDHEADERS_ENABLED clears them, and empty lists trust everyone.
+        builder.Services.PostConfigure<ForwardedHeadersOptions>(options =>
         {
             options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
             // Only the entry the trusted proxy appended; anything before it was written by the client.
             options.ForwardLimit = 1;
-            if (networks.Length == 0)
-            {
-                return; // The framework's defaults trust loopback only.
-            }
-
             options.KnownProxies.Clear();
             options.KnownIPNetworks.Clear();
             foreach (var network in networks)

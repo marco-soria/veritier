@@ -49,7 +49,8 @@ internal sealed class ApiFactory(
                 UseTestSigningKey(services);
             }
 
-            services.AddTransient<IStartupFilter>(_ => new TestRoutes(peer));
+            // First, so the peer address is set before any middleware the platform adds.
+            services.Insert(0, ServiceDescriptor.Transient<IStartupFilter>(_ => new TestRoutes(peer)));
             ConfigureServices?.Invoke(services);
         });
     }

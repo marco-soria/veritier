@@ -35,6 +35,31 @@ public sealed class RequestTrustTests(PostgresFixture postgres)
             shared ? HttpStatusCode.TooManyRequests : HttpStatusCode.OK, (await GetVersionAsync(client, second)).StatusCode);
     }
 
+    // ASPNETCORE_FORWARDEDHEADERS_ENABLED clears the trusted lists, which would trust every peer.
+    [Theory]
+    [InlineData(UntrustedPeer, "", true)]
+    [InlineData(TrustedPeer, "", true)]
+    [InlineData("127.0.0.1", "", false)]
+    [InlineData("::1", "", false)]
+    [InlineData(UntrustedPeer, Network, true)]
+    [InlineData(TrustedPeer, Network, false)]
+    public async Task ForwardedFor_PlatformSwitchOn_StillTrustsOnlyTheConfiguredPeers(
+        string peer, string networks, bool ignored)
+    {
+        await using var factory = new ApiFactory(postgres.ConnectionString, peer: IPAddress.Parse(peer), settings: new()
+        {
+            ["ForwardedHeaders_Enabled"] = "true",
+            ["RateLimiting:AnonymousPerMinute"] = "1",
+            ["ForwardedHeaders:KnownNetworks"] = networks,
+        });
+        using var client = factory.CreateClient();
+
+        Assert.Equal(HttpStatusCode.OK, (await GetVersionAsync(client, "203.0.113.1")).StatusCode);
+        Assert.Equal(
+            ignored ? HttpStatusCode.TooManyRequests : HttpStatusCode.OK,
+            (await GetVersionAsync(client, "203.0.113.2")).StatusCode);
+    }
+
     [Fact]
     public async Task RateLimit_Exceeded_Returns429WithRetryAfterAndSparesHealth()
     {
