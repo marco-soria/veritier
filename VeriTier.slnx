@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/backend/VeriTier.Adapters.Persistence/VeriTier.Adapters.Persistence.csproj" />
+    <Project Path="src/backend/VeriTier.Api/VeriTier.Api.csproj" />
+    <Project Path="src/backend/VeriTier.AppHost/VeriTier.AppHost.csproj" />
+    <Project Path="src/backend/VeriTier.Application/VeriTier.Application.csproj" />
+    <Project Path="src/backend/VeriTier.Domain/VeriTier.Domain.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/VeriTier.Api.IntegrationTests/VeriTier.Api.IntegrationTests.csproj" />
+    <Project Path="tests/VeriTier.AppHost.Tests/VeriTier.AppHost.Tests.csproj" />
+    <Project Path="tests/VeriTier.ArchitectureTests/VeriTier.ArchitectureTests.csproj" />
+    <Project Path="tests/VeriTier.UnitTests/VeriTier.UnitTests.csproj" />
+  </Folder>
+</Solution>
