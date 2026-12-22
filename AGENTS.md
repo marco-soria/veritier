@@ -13,7 +13,8 @@ only. Scope and domain rules: `docs/veritier-baseline.md`. Current state: the la
 - Never push, open PRs, run deploy workflows, change GitHub settings or call cloud/VPS/Dokploy/Tailscale/Entra/DNS/R2.
   The owner does.
 - Close every session with a Close-out block: tests run and counts, what changed, deviations, "Still running: none",
-  and the exact `git push` and `gh pr create` commands.
+  and the owner's commands: `git push`, `gh pr create`, and after the merge `git switch main`, `git pull --ff-only`,
+  `git branch -D <branch>`.
 - `docs/decisions.md` is append-only: new entries go at the end (CI checks it). IDs: `VT-D-nnn` (decisions), `VT-R-nnn`
   (risks); take the next free one.
 - English only in the repository. Conventional Commits. pnpm only (never npm, yarn, npx or pnpm dlx).
@@ -21,8 +22,18 @@ only. Scope and domain rules: `docs/veritier-baseline.md`. Current state: the la
 - ADRs in `docs/adr/` are binding. If a task contradicts one, stop and ask.
 
 ## Layout
-- `src/backend/VeriTier.{Domain,Application,Api,Adapters.*}`, `src/frontend/veritier-web`, `tests/VeriTier.*Tests`
+- `src/backend/VeriTier.{Domain,Application,Api,Adapters.*,AppHost}`, `src/frontend/veritier-web`,
+  `tests/VeriTier.*Tests`
+- `scripts/`, `deploy/compose/` (generated Compose file and `.env.example`)
 - `docs/adr/`, `docs/briefs/`, `docs/decisions.md`, `docs/deployment-conventions.md`, `docs/git-workflow.md`
+
+## Commands
+- Build: `dotnet build`. Test: `dotnet test` (needs Docker). Format: `dotnet format --verify-no-changes`.
+- Run: `pwsh scripts/dev-session.ps1 -Snapshot`, then `-StartAspire`; finish with `-Stop`.
+  Agents never start Aspire another way.
+- After an AppHost change: `pwsh scripts/compose-publish.ps1`, and commit the generated file.
+- New migration: `dotnet tool restore`, then
+  `dotnet ef migrations add <Name> --project src/backend/VeriTier.Adapters.Persistence`.
 
 ## Privacy rules (enforced by tests where possible)
 - No personal data (names, document numbers, dates of birth, addresses, nationality, emails) in logs, traces,
@@ -35,8 +46,8 @@ only. Scope and domain rules: `docs/veritier-baseline.md`. Current state: the la
 
 ## Architecture rules (architecture tests)
 - Domain references nothing beyond the BCL.
-- Application references Domain only and defines the driven ports it needs (repositories, query ports, clock,
-  screening list source, audit trail, unit of work).
+- Application references Domain only and takes no packages, so Api registers the use cases. It defines the driven ports
+  it needs (repositories, query ports, clock, screening list source, audit trail, unit of work).
 - Adapters reference Application and Domain; no adapter references another adapter; composition only in
   `VeriTier.Api` (Program.cs and its extension methods).
 - No EF Core types outside Adapters.Persistence; no ASP.NET types outside Api.

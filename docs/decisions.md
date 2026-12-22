@@ -38,3 +38,26 @@ This file is append-only, and CI checks it: the version on the base branch must 
 | VT-R-002 | A removed role keeps working until the access token expires | Accepted for the demo; stated in ADR-0005 |
 | VT-R-003 | Visitor emails are real personal data in the Entra tenant | Collect no extra attributes; privacy notice in the SPA (Brief #03); delete stale guests by hand |
 | VT-R-004 | While `backend` can be skipped, a green `ci-gate` does not mean a build ran | Brief #02 removes `detect` |
+
+## 2026-12-22, Brief #02
+
+| ID | Decision | Notes |
+| --- | --- | --- |
+| VT-D-022 | No ServiceDefaults project; hosting concerns live in Api | ADR-0006 |
+| VT-D-023 | Compose is published from the AppHost with an external database; forwarded headers are trusted only from explicit networks and handled once | ADR-0006 |
+| VT-D-024 | snake_case names from the first migration (`EFCore.NamingConventions`), tables in `public` | |
+| VT-D-025 | Callers need the `access_as_user` scope and an `oid`; application tokens are refused | ADR-0005 |
+| VT-D-026 | Development sign-in issues tokens shaped like Entra's; it exists only in Development without an authority | |
+| VT-D-027 | Rate limits per user or client IP (120 and 20 per minute) and a 64 KB body limit | |
+| VT-D-028 | Aspire 17.0.1, the same version as the machine's CLI and FinGuard | |
+| VT-D-029 | `ci-gate` also fails on skipped jobs; `detect` is removed | Closes VT-R-004 |
+| VT-D-030 | The Close-out block includes the after-merge commands | |
+| VT-D-031 | Use cases are registered in Api; Application takes no packages, not even dependency injection abstractions | Deviation from Brief #02, which had `AddApplication()` in Application |
+| VT-D-032 | The token authority must be an absolute https address, or the app does not start | |
+| VT-D-033 | 401 responses carry no error detail, because it can repeat values from the submitted token | |
+| VT-D-034 | `dev-session.ps1 -Stop` lists containers newer than the baseline but never removes them: they may belong to another project | Differs from FinGuard's script |
+
+| ID | Risk | Mitigation |
+| --- | --- | --- |
+| VT-R-005 | Rate-limit counters live in one process; more replicas multiply the limit | One replica on the VPS |
+| VT-R-006 | `EFCore.NamingConventions` is a community package and can lag behind EF Core majors | Check it before any EF Core major; explicit names are the fallback |

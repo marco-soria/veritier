@@ -1,0 +1,39 @@
+using VeriTier.Adapters.Persistence;
+using VeriTier.Api;
+using VeriTier.Api.Endpoints;
+using VeriTier.Api.Hosting;
+using VeriTier.Api.Security;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.AddServerHeader = false;
+    // No uploads (VT-D-016), so every body is a small JSON document.
+    options.Limits.MaxRequestBodySize = 64 * 1024;
+});
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddPersistence(builder.Configuration.GetConnectionString(PersistenceRegistration.ConnectionStringName));
+builder.Services.AddUseCases();
+builder.AddTelemetry();
+builder.AddErrorHandling();
+builder.AddTrustedForwardedHeaders();
+builder.AddTokenAuthentication();
+builder.AddRequestLimits();
+
+var app = builder.Build();
+
+app.UseForwardedHeaders();
+app.UseErrorHandling();
+app.UseAuthentication();
+// After authentication so the user is known; before authorization so rejected requests count too.
+app.UseRateLimiter();
+app.UseAuthorization();
+
+app.MapHealthEndpoints();
+app.MapVersionEndpoint();
+app.MapMeEndpoint();
+app.MapDevelopmentSignIn();
+
+await app.Services.MigrateDatabaseAsync(app.Lifetime.ApplicationStopping);
+await app.RunAsync();

@@ -11,3 +11,6 @@ paths:
 - Use obviously synthetic values in test data and snapshots.
 - Give every threshold a boundary table: just below, exactly at and just above. This covers the name-match score, the
   risk score bands and the 18+ check.
+- Start the Api with `ApiFactory`. Get a token from `TestTokens.Create` (Production, local signing key) or from
+  `POST /dev/token` (Development).
+- An unknown path returns 401 to an anonymous caller, because the fallback policy covers it. Test 404 with a token.
