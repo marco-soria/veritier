@@ -1,0 +1,118 @@
+# VeriTier — planning baseline (v2, 2026-12-22)
+
+Source of truth for scope, domain rules and roadmap. Changes go through a decisions delta.
+
+## 1. Purpose and positioning
+A portfolio project that shows a regulated-domain workflow end to end: data capture with privacy by design,
+deterministic and explainable risk decisions, maker-checker control, a tamper-evident audit trail and a deployed,
+operated system. It complements the other two apps:
+
+| App | Architecture shown | Domain |
+| --- | --- | --- |
+| FinGuard | Modular monolith, vertical slices, Clean + DDD in one module, Wolverine EDA, EF writes + Dapper reads | Portfolio limits compliance |
+| VestAlign | (its own Project) | Investment alignment, pgvector |
+| **VeriTier** | **Hexagonal (ports and adapters), CQRS at the port level, EF Core only** | **KYC/AML onboarding, four-eyes, audit** |
+
+## 2. Actors and roles
+| Role | Can | Cannot |
+| --- | --- | --- |
+| Analyst | Create and edit customer files, run screening, work cases (dismiss hits as false positives, request information, escalate) | Approve or reject an Enhanced file; approve a file they prepared |
+| Reviewer | Everything an analyst can, plus approve or reject escalated cases and Enhanced files | Approve a case they prepared or worked (four-eyes) |
+| Admin | Publish risk-policy and screening-list versions, run retention, see the audit trail of everything | Change or delete audit entries (nobody can) |
+| Guest (signed in, no app role) | Read the seeded synthetic data | Change anything |
+
+## 3. Domain glossary
+- **Customer file**: an individual's onboarding record. States: `Draft → Submitted → UnderReview →
+  Approved | Rejected | InformationRequested` (`InformationRequested → Submitted` when the analyst updates it).
+- **Screening run**: matching the file against a **screening list version** (sanctions and PEP, synthetic). Produces
+  zero or more **hits**, each with a match score and the fields that corroborate it.
+- **Risk assessment**: the score and tier produced by a **risk policy version** from the file and its screening
+  outcome. Stores the policy version and every factor contribution, so the decision is explainable.
+- **Due-diligence tier**: Simplified (SDD), Standard (CDD), Enhanced (EDD). Drives review frequency and who may
+  approve.
+- **Case**: work item opened by a screening hit or by an Enhanced tier. States: `Open → InProgress →
+  Dismissed | Escalated → Approved | Rejected`.
+- **Audit entry**: who (user id + role), what (action, entity id, before/after state names, policy or list version),
+  when (UTC). No personal values.
+
+## 4. Domain rules (MVP)
+Personal data captured (each field has a purpose)
+| Field | Purpose |
+| --- | --- |
+| Full name (given, family) | Screening match |
+| Date of birth | Screening corroboration; adult check (18+) |
+| Nationality, country of residence | Screening corroboration; country risk factor |
+| Document type + keyed hash + last 4 | Duplicate detection without storing the number |
+| Occupation category (closed list) | Risk factor |
+| Expected monthly volume band (closed list) | Risk factor |
+| Source of funds category (closed list) | Risk factor |
+| PEP self-declaration (yes/no) | Risk factor and screening cross-check |
+No free-text personal fields in the MVP; analyst notes are free text, never logged, and the seed tool never puts
+personal values into them.
+
+Screening
+- Names are normalized (case fold, diacritics removed, punctuation and honorifics stripped, tokens sorted) and
+  compared with a deterministic similarity (Jaro–Winkler on the normalized form, implemented in Domain; no database
+  extension). Threshold per list version, proposed 0.88.
+- A hit is **strong** when the name score passes the threshold and date of birth or nationality also matches;
+  **weak** when only the name matches. Any hit opens a case.
+- Each run stores the list version it used. A new list version does not change past runs (re-screening is Phase 4).
+
+Risk scoring
+- Deterministic weighted factors (country risk, occupation, volume band, source of funds, PEP status, screening
+  outcome), from a versioned policy; the assessment stores every contribution.
+- Overrides by rule: a confirmed sanctions match → **Rejected** (no approval path); PEP (declared or confirmed) →
+  **Enhanced** regardless of score.
+- Tier from score bands (proposed: < 30 SDD, 30–59 CDD, ≥ 60 EDD; configurable in the policy version).
+- Review frequency (proposed, in the policy): EDD 12 months, CDD 24, SDD 36. `nextReviewOn` stored on approval.
+
+Decisions and four-eyes
+- SDD and CDD files without open cases: an analyst may approve.
+- EDD files and escalated cases: only a reviewer may decide, and the reviewer must differ from the user who submitted
+  the file and from any user who worked its cases.
+- Every state change writes one audit entry in the same transaction.
+
+Audit trail
+- Append-only table; a `BEFORE UPDATE OR DELETE` trigger raises. Each entry stores the SHA-256 of the previous
+  entry's canonical form (hash chain), checked by an admin endpoint and a test.
+
+Retention (Phase 4)
+- Rejected files: personal fields erased (pseudonymized) after a configurable period; approved files: after the
+  relationship ends plus the period. Audit entries remain (they hold no personal values). Proposed demo periods are
+  short and labelled as demo values, not legal advice.
+
+## 5. Non-functional requirements
+- Privacy rules of the Project instructions, enforced by a capturing-logger test and an endpoint-policy test.
+- API memory within 512m on the VPS; p95 under 300 ms for queue queries with the seed size (measure, do not guess).
+- Rate limits on by default; request size limits; ProblemDetails without personal values.
+- Accessibility: keyboard navigation and labelled form controls in the SPA (checked by an axe test in E2E).
+- Seed tool: deterministic (fixed random seed), produces ~200 customers, ~40 cases, list versions with known hits.
+
+## 6. Architecture decisions taken (with rejected options)
+| Topic | Decision | Rejected and why |
+| --- | --- | --- |
+| Style | Hexagonal, one non-modular monolith | Vertical slices (already shown in FinGuard); Clean Architecture (near-identical layering, less explicit about adapters); modular monolith (one bounded context does not need modules) |
+| Why hexagonal fits | KYC has real external dependencies that the MVP simulates: screening lists, identity verification, document storage, clock. Ports let the synthetic adapter be swapped for a vendor adapter without touching Domain or Application | — |
+| Driving ports | Use-case classes, one per use case, called by endpoints | `IUseCase` interfaces per use case (ceremony with one implementation); a mediator library (indirection without need) |
+| Read side | CQRS at the port level: query ports return read models, implemented with EF Core `AsNoTracking` projections | EF writes + Dapper reads as in FinGuard (no new skill shown, two mapping styles, the same tenant-filter-style hazard for role filters); one model for reads and writes (couples screens to aggregates) |
+| When Dapper | Only for a query whose ADR shows a measured need (likely candidates: dashboard aggregates, audit export) | Dapper by default |
+| Messaging | None: audit and side effects in the same transaction; background work (Phase 4) as a hosted service under an advisory lock | Wolverine/outbox (no cross-process consumers) |
+| Matching | Deterministic similarity in Domain | `pg_trgm` or `fuzzystrmatch` (needs the platform bootstrap to create an extension; harder to unit test) |
+| Document numbers | Keyed hash (HMAC-SHA256, key from env) + last 4 | Encryption at rest with Data Protection (key management and backup of keys on the VPS for no MVP gain) |
+
+## 7. Roadmap
+| Phase | Goal | Exit gate |
+| --- | --- | --- |
+| 0 | Scope, ADRs 0001–0005, open questions answered, Entra roles and redirect URIs ready | Decisions delta merged with Brief #01 |
+| 1 | Deployable walking skeleton: Briefs #01–#04, then first deploy (`add-app.md` Part B) | `verify-release` passes on `veritier.marcosoria.dev`; backup, freshness, restore drill and monitor done |
+| 2 | Onboarding + screening + risk scoring | A seeded file goes Draft → Submitted → assessed with tier and hits, all audited |
+| 3 | Cases, four-eyes decisions, audit timeline and hash-chain check | Reviewer approves an EDD file; self-approval refused (API + E2E) |
+| 4 | Periodic review queue, re-screening on a new list version, retention and erasure | Erasure test proves personal fields are gone and the audit chain still verifies |
+| 5 | Polish: README, videos, release `v1.0.0`, interview notes | Release tagged; videos linked |
+
+## 8. Phase 0 answers
+| # | Question | Answer | Rejected |
+| --- | --- | --- | --- |
+| 1 | Demo access | Any signed-up visitor is a read-only guest over the shared synthetic data. The owner holds the working roles and shows the flows in videos | Per-visitor sandbox (a workspace key on every table, close to multi-tenancy); shared writable data with a nightly reset (vandalism, a reset job, backups of junk) |
+| 2 | Where roles live | Entra app roles `Analyst`, `Reviewer`, `Admin` on "VeriTier API", read from the access token's `roles` claim. **Guest is the absence of a role**, not an app role | Role table in the app database (the app would own user administration); a `Guest` app role (each new sign-up would need an assignment) |
+| 3 | Uploaded documents | None in the MVP; document metadata only | Files in the database or R2 (size, scanning and retention work for no MVP gain) |
