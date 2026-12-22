@@ -1,0 +1,34 @@
+# Architecture decision records
+
+ADRs are binding. To change one, write a new ADR that supersedes it and set the old one's status to
+`Superseded by ADR-nnnn`.
+
+| ADR | Title | Status |
+| --- | --- | --- |
+| [0001](0001-hexagonal-architecture.md) | Hexagonal architecture in one monolith | Accepted |
+| [0002](0002-cqrs-with-ef-core-and-no-messaging.md) | CQRS at the port level with EF Core, and no messaging | Accepted |
+| [0003](0003-deterministic-screening-and-risk-scoring.md) | Deterministic screening and risk scoring | Accepted |
+| [0004](0004-four-eyes-and-tamper-evident-audit.md) | Four-eyes control and tamper-evident audit | Accepted |
+| [0005](0005-identity-roles-and-demo-access.md) | Identity, roles and demo access | Accepted |
+
+## Template
+Name the file `nnnn-short-title.md`, keep it to one page and add it to the index.
+
+```markdown
+# ADR-nnnn: Title
+
+- Status: Proposed | Accepted | Superseded by ADR-nnnn
+- Date: YYYY-MM-DD
+
+## Context
+The problem and the constraints that matter.
+
+## Decision
+What we do.
+
+## Consequences
+What becomes easier, what becomes harder and what must follow.
+
+## Rejected options
+Each option and why it lost.
+```
