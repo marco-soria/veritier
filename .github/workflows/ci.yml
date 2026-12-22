@@ -35,23 +35,14 @@ jobs:
           fi
       - name: actionlint (pinned image)
         run: docker run --rm --volume "$PWD:/repo" --workdir /repo rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -color # 1.7.12
-
-  detect:
-    runs-on: ubuntu-latest
-    outputs:
-      dotnet: ${{ steps.detect.outputs.dotnet }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - id: detect
-        run: |
-          if [ -n "$(git ls-files '*.slnx')" ]; then found=true; else found=false; fi
-          echo "dotnet=$found" >> "$GITHUB_OUTPUT"
+      - name: The Compose file is valid with the example variables
+        run: docker compose --env-file deploy/compose/.env.example -f deploy/compose/docker-compose.yaml config -q
+      # Pester 5 ships with the runner image; -CI exits non-zero on a failed test.
+      - name: Test the vulnerable packages check
+        shell: pwsh
+        run: Invoke-Pester -Path scripts/check-vulnerable-packages.Tests.ps1 -CI
 
   backend:
-    needs: detect
-    if: needs.detect.outputs.dotnet == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -61,16 +52,19 @@ jobs:
         with:
           global-json-file: global.json
       - run: dotnet restore
+      - name: No High or Critical package advisories
+        shell: pwsh
+        run: scripts/check-vulnerable-packages.ps1
       - run: dotnet format --verify-no-changes --no-restore
       - run: dotnet build --no-restore -c Release
       - run: dotnet test --no-build -c Release
 
   ci-gate:
     if: always()
-    needs: [hygiene, detect, backend]
+    needs: [hygiene, backend]
     runs-on: ubuntu-latest
     steps:
-      - name: Fail if any job failed or was cancelled
-        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+      - name: Fail unless every job succeeded
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
         run: exit 1
-      - run: echo "All jobs succeeded or were skipped."
+      - run: echo "All jobs succeeded."
