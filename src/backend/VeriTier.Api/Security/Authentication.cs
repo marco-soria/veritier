@@ -1,0 +1,90 @@
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.IdentityModel.Tokens;
+
+namespace VeriTier.Api.Security;
+
+internal static class Policies
+{
+    /// <summary>A user with the Api's scope and an object id. Also the fallback policy.</summary>
+    public const string SignedIn = "SignedIn";
+}
+
+internal static class Authentication
+{
+    public const string AuthorityKey = "Authentication:Schemes:Bearer:Authority";
+    public const string AudienceKey = "Authentication:Schemes:Bearer:Audience";
+
+    /// <summary>
+    /// With an authority, tokens are validated against its metadata in every environment. Without one, Development uses
+    /// <see cref="DevelopmentTokenIssuer"/> and any other environment does not start.
+    /// </summary>
+    public static void AddTokenAuthentication(this IHostApplicationBuilder builder)
+    {
+        var bearer = builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme);
+        if (!string.IsNullOrEmpty(builder.Configuration[AuthorityKey]))
+        {
+            var authority = ReadIdentifier(builder.Configuration, AuthorityKey);
+            var audience = ReadIdentifier(builder.Configuration, AudienceKey);
+            if (!Uri.TryCreate(authority, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
+            {
+                throw new InvalidOperationException($"'{AuthorityKey}' must be an absolute https address.");
+            }
+
+            bearer.AddJwtBearer(options =>
+            {
+                KeepClaimsAndHideDetails(options);
+                options.Authority = authority;
+                options.Audience = audience;
+            });
+        }
+        else if (builder.Environment.IsDevelopment())
+        {
+            var issuer = new DevelopmentTokenIssuer();
+            builder.Services.AddSingleton(issuer);
+            bearer.AddJwtBearer(options =>
+            {
+                KeepClaimsAndHideDetails(options);
+                options.TokenValidationParameters = new TokenValidationParameters
+                {
+                    ValidIssuer = DevelopmentTokenIssuer.Issuer,
+                    ValidAudience = DevelopmentTokenIssuer.Audience,
+                    IssuerSigningKey = issuer.SigningKey,
+                };
+            });
+        }
+        else
+        {
+            throw new InvalidOperationException($"'{AuthorityKey}' is missing. Only Development can run without it.");
+        }
+
+        var signedIn = new AuthorizationPolicyBuilder()
+            .RequireAuthenticatedUser()
+            .RequireAssertion(context => TokenClaims.IsApiUser(context.User))
+            .Build();
+        builder.Services.AddAuthorizationBuilder()
+            .AddPolicy(Policies.SignedIn, signedIn)
+            .SetFallbackPolicy(signedIn);
+    }
+
+    private static void KeepClaimsAndHideDetails(JwtBearerOptions options)
+    {
+        options.MapInboundClaims = false;
+        // The WWW-Authenticate detail repeats values from the submitted token.
+        options.IncludeErrorDetails = false;
+    }
+
+    // A pasted line break never matches a token, so it stops the start. The message names the key, never the value.
+    private static string ReadIdentifier(IConfiguration configuration, string key)
+    {
+        var value = configuration[key];
+        if (string.IsNullOrEmpty(value))
+        {
+            throw new InvalidOperationException($"'{key}' is missing.");
+        }
+
+        return value.Any(c => char.IsWhiteSpace(c) || char.IsControl(c))
+            ? throw new InvalidOperationException($"'{key}' must not contain whitespace or control characters.")
+            : value;
+    }
+}

@@ -1,0 +1,161 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Net;
+using System.Net.Http.Json;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging.Console;
+using Microsoft.Extensions.Options;
+using OpenTelemetry;
+using OpenTelemetry.Trace;
+
+namespace VeriTier.Api.IntegrationTests;
+
+/// <summary>Sends synthetic personal values everywhere a caller can put them and looks for them in everything that leaves.</summary>
+public sealed class PrivacyTests(PostgresFixture postgres)
+{
+    private static readonly string[] _personal =
+        ["Zyxwina Testperson", "zyxwina.testperson@example.invalid", "ZZ-SYNTH-987654", "1901-02-03"];
+
+    private readonly CancellationToken _cancellationToken = TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task Requests_WithPersonalValues_LeaveNoneInLogsTracesOrResponses()
+    {
+        using var output = new CapturedOutput();
+        await using var factory = Factory(output);
+        // Kestrel, because it is Kestrel that would log an exception thrown after the response started.
+        factory.UseKestrel(0);
+        using var client = factory.CreateClient();
+        using var signedIn = factory.CreateClient().WithToken(TestTokens.Create(extraClaims: PersonalClaims()));
+
+        // Accepted, refused by validation, refused by policy, unknown path and unhandled exception.
+        await SendAsync(signedIn, HttpMethod.Get, "/api/v1/me", output);
+        await SendAsync(client, HttpMethod.Get, "/api/v1/me", output);
+        using var expired = factory.CreateClient().WithToken(
+            TestTokens.Create(age: TimeSpan.FromHours(2), extraClaims: PersonalClaims()));
+        await SendAsync(expired, HttpMethod.Get, "/api/v1/me", output);
+        using var noScope = factory.CreateClient().WithToken(TestTokens.Create(scope: null, extraClaims: PersonalClaims()));
+        await SendAsync(noScope, HttpMethod.Get, "/api/v1/me", output);
+        await SendAsync(signedIn, HttpMethod.Post, "/api/v1/nothing", output);
+        Assert.Equal(
+            HttpStatusCode.InternalServerError, await SendAsync(signedIn, HttpMethod.Post, TestRoutes.Throw, output));
+        await Assert.ThrowsAnyAsync<HttpRequestException>(
+            () => SendAsync(signedIn, HttpMethod.Post, TestRoutes.ThrowLate, output));
+
+        await factory.DisposeAsync();
+
+        // Both exceptions were logged, by type, and requests were traced: the capture was not empty.
+        Assert.Equal(2, output.Entries.Count(entry =>
+            entry.StartsWith("log:", StringComparison.Ordinal) && entry.Contains("System.InvalidOperationException", StringComparison.Ordinal)));
+        Assert.Contains(output.Entries, entry => entry.StartsWith("console:{", StringComparison.Ordinal));
+        Assert.Contains(output.Entries, entry => entry.StartsWith("trace:", StringComparison.Ordinal));
+        Assert.Empty(output.Leaks(_personal));
+    }
+
+    [Fact]
+    public async Task Detector_ValueLoggedOnPurpose_IsFound()
+    {
+        using var output = new CapturedOutput();
+        await using var factory = Factory(output);
+        using var client = factory.CreateClient().WithToken(TestTokens.Create());
+
+        await SendAsync(client, HttpMethod.Post, TestRoutes.Log, output);
+
+        var leaks = output.Leaks(_personal);
+        Assert.Contains(leaks, entry => entry.StartsWith("log:", StringComparison.Ordinal));
+        Assert.Contains(leaks, entry => entry.StartsWith("console:", StringComparison.Ordinal));
+    }
+
+    private static Dictionary<string, object> PersonalClaims() => new()
+    {
+        ["name"] = _personal[0],
+        ["email"] = _personal[1],
+        ["document_number"] = _personal[2],
+        ["birthdate"] = _personal[3],
+    };
+
+    private ApiFactory Factory(CapturedOutput output) => new(postgres.ConnectionString)
+    {
+        ConfigureServices = services =>
+        {
+            services.AddSingleton<ILoggerProvider>(provider => output.Attach(provider));
+            services.ConfigureOpenTelemetryTracerProvider(tracing => tracing.AddProcessor(new TraceCapture(output)));
+        },
+    };
+
+    private async Task<HttpStatusCode> SendAsync(HttpClient client, HttpMethod method, string path, CapturedOutput output)
+    {
+        var query = string.Join('&', _personal.Select((value, index) => $"q{index}={Uri.EscapeDataString(value)}"));
+        using var request = new HttpRequestMessage(method, $"{path}?{query}");
+        for (var index = 0; index < _personal.Length; index++)
+        {
+            request.Headers.TryAddWithoutValidation($"X-Synthetic-{index}", _personal[index]);
+        }
+
+        if (method == HttpMethod.Post)
+        {
+            request.Content = JsonContent.Create(PersonalClaims());
+        }
+
+        using var response = await client.SendAsync(request, _cancellationToken);
+        output.Entries.Enqueue($"response:{response.Headers}{await response.Content.ReadAsStringAsync(_cancellationToken)}");
+        return response.StatusCode;
+    }
+
+    /// <summary>Every log entry as written, the same entry as the configured console formatter prints it, and trace tags.</summary>
+    private sealed class CapturedOutput : ILoggerProvider
+    {
+        private ConsoleFormatter? _formatter;
+
+        public ConcurrentQueue<string> Entries { get; } = new();
+
+        public CapturedOutput Attach(IServiceProvider services)
+        {
+            var name = services.GetRequiredService<IOptions<ConsoleLoggerOptions>>().Value.FormatterName;
+            _formatter = services.GetServices<ConsoleFormatter>().Single(formatter => formatter.Name == name);
+            return this;
+        }
+
+        public string[] Leaks(string[] values) =>
+            [.. Entries.Where(entry => values.Any(value =>
+                entry.Contains(value, StringComparison.OrdinalIgnoreCase)
+                || entry.Contains(Uri.EscapeDataString(value), StringComparison.OrdinalIgnoreCase)))];
+
+        public ILogger CreateLogger(string categoryName) => new CapturingLogger(this, categoryName);
+
+        public void Dispose()
+        {
+        }
+
+        private sealed class CapturingLogger(CapturedOutput output, string category) : ILogger
+        {
+            public IDisposable? BeginScope<TState>(TState state)
+                where TState : notnull => null;
+
+            public bool IsEnabled(LogLevel logLevel) => true;
+
+            public void Log<TState>(
+                LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+            {
+                output.Entries.Enqueue($"log:{category} {formatter(state, exception)} {exception}");
+                using var console = new StringWriter();
+                output._formatter!.Write(
+                    new LogEntry<TState>(logLevel, category, eventId, state, exception, formatter), null, console);
+                output.Entries.Enqueue($"console:{console}");
+            }
+        }
+    }
+
+    private sealed class TraceCapture(CapturedOutput output) : BaseProcessor<Activity>
+    {
+        public override void OnEnd(Activity data)
+        {
+            var tags = data.TagObjects.Concat(data.Events.SelectMany(item => item.Tags)).Concat(data.Baggage.Select(
+                item => new KeyValuePair<string, object?>(item.Key, item.Value)));
+            output.Entries.Enqueue(
+                $"trace:{data.DisplayName} {data.StatusDescription} {string.Join(' ', tags.Select(tag => $"{tag.Key}={tag.Value}"))}");
+        }
+    }
+}
