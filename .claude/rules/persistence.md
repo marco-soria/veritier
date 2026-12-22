@@ -1,0 +1,16 @@
+---
+paths:
+  - "src/backend/VeriTier.Adapters.Persistence/**"
+---
+
+# Persistence
+
+The reasons are in ADR-0002 and ADR-0004.
+
+- Command side: implement repository ports that load and save whole aggregates.
+- Query side: implement query ports with `AsNoTracking` and project straight to the read model.
+- Save the audit entry in the same transaction as the state change it records.
+- Migrations are additive: no dropped or renamed columns or tables that the running version still uses. They run at
+  startup under an advisory lock.
+- Do not use database extensions (`pg_trgm`, `fuzzystrmatch` or any other).
+- Store a document number only as its HMAC-SHA256 plus the last 4 characters (baseline section 6).

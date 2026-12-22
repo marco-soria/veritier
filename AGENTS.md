@@ -1,0 +1,54 @@
+# AGENTS.md — VeriTier
+
+Shared instructions for AI coding agents. Path-specific rules live in `.claude/rules/`. Anything that can be enforced is
+enforced by tests, analyzers or CI, not by this file.
+
+## What VeriTier is
+A KYC/AML onboarding workbench for individual customers: capture, screening against synthetic lists, deterministic risk
+scoring, due-diligence tier, cases, four-eyes decisions and an append-only audit trail. Portfolio project, synthetic data
+only. Scope and domain rules: `docs/veritier-baseline.md`. Current state: the last delta of `docs/decisions.md`.
+
+## Working rules
+- Present a plan first and wait for approval. Report deviations from the brief before acting on them.
+- Never push, open PRs, run deploy workflows, change GitHub settings or call cloud/VPS/Dokploy/Tailscale/Entra/DNS/R2.
+  The owner does.
+- Close every session with a Close-out block: tests run and counts, what changed, deviations, "Still running: none",
+  and the exact `git push` and `gh pr create` commands.
+- `docs/decisions.md` is append-only: new entries go at the end (CI checks it). IDs: `VT-D-nnn` (decisions), `VT-R-nnn`
+  (risks); take the next free one.
+- English only in the repository. Conventional Commits. pnpm only (never npm, yarn, npx or pnpm dlx).
+- Stable packages only unless an ADR accepts a preview; report version checks with links.
+- ADRs in `docs/adr/` are binding. If a task contradicts one, stop and ask.
+
+## Layout
+- `src/backend/VeriTier.{Domain,Application,Api,Adapters.*}`, `src/frontend/veritier-web`, `tests/VeriTier.*Tests`
+- `docs/adr/`, `docs/briefs/`, `docs/decisions.md`, `docs/deployment-conventions.md`, `docs/git-workflow.md`
+
+## Privacy rules (enforced by tests where possible)
+- No personal data (names, document numbers, dates of birth, addresses, nationality, emails) in logs, traces,
+  exceptions, URLs, query strings or snapshots. A capturing-logger test runs Production configuration and fails if a
+  seeded personal value appears in log output.
+- Synthetic data only; seed data is generated, never copied from real people or real lists.
+- Signed-in users are identified by their Entra object id. Never store or log their name or email.
+- Every endpoint has an explicit authorization policy; a test enumerates endpoints and fails on any without one.
+- Audit entries are append-only: no update or delete path in code, and a database trigger rejects UPDATE and DELETE.
+
+## Architecture rules (architecture tests)
+- Domain references nothing beyond the BCL.
+- Application references Domain only and defines the driven ports it needs (repositories, query ports, clock,
+  screening list source, audit trail, unit of work).
+- Adapters reference Application and Domain; no adapter references another adapter; composition only in
+  `VeriTier.Api` (Program.cs and its extension methods).
+- No EF Core types outside Adapters.Persistence; no ASP.NET types outside Api.
+- Commands change state only through aggregates and repository ports; queries never load aggregates.
+- Dapper only in Adapters.Persistence and only for queries listed in an ADR.
+- No mediator, message broker, event sourcing or microservices.
+
+## Deployment readiness (see docs/deployment-conventions.md)
+- Do not add host ports, Traefik labels or `dokploy-network` to the generated compose.
+- Every configuration value comes from the environment; add it to `deploy/compose/.env.example` in the same PR.
+- Keep `/health`, `/alive`, `/version.json` and `/api/v1/version` working; the compose smoke must stay green.
+
+## Definition of done
+Tests for the slice written and green, no new warnings, ADR added or updated if a decision changed, decisions delta
+appended, status table in `docs/deployment-conventions.md` current.
