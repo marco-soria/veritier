@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import {
@@ -7,7 +7,9 @@ import {
   assessment,
   customerFile,
   fileId,
+  noCase,
   renderApp,
+  reviewCaseItem,
   riskPolicy,
   sentBody,
   submittedFile,
@@ -26,7 +28,7 @@ const confirm = () => userEvent.click(screen.getByRole('button', { name: 'Yes, s
 
 describe('submitting', () => {
   it('takes two steps, says that nobody can undo it, and shows the tier', async () => {
-    const { fetchMock, question } = await openDraft(Response.json(submittedFile), Response.json(assessment));
+    const { fetchMock, question } = await openDraft(Response.json(submittedFile), noCase(), Response.json(assessment));
     expect(question).toHaveFocus();
     expect(question).toHaveTextContent('Afterwards nobody can edit it or withdraw it.');
     expect(fetchMock).toHaveBeenCalledTimes(2);
@@ -76,7 +78,12 @@ describe('submitting', () => {
   });
 
   it.each(['stale_version', 'not_a_draft'])('loads the current file after %s', async (code) => {
-    await openDraft(Response.json({ code }, { status: 409 }), Response.json(submittedFile), Response.json(assessment));
+    await openDraft(
+      Response.json({ code }, { status: 409 }),
+      Response.json(submittedFile),
+      noCase(),
+      Response.json(assessment),
+    );
     await confirm();
     await userEvent.click(await screen.findByRole('button', { name: 'Load the current version' }));
 
@@ -95,7 +102,7 @@ describe('submitting', () => {
 
 describe('the explanation', () => {
   const open = async (body: object) => {
-    answers(accessOf(), Response.json(submittedFile), Response.json(body));
+    answers(accessOf(), Response.json(submittedFile), noCase(), Response.json(body));
     renderApp(`/customer-files/${fileId}`, signedIn);
     return within(await screen.findByRole('table', { name: 'Points by factor' }));
   };
@@ -139,7 +146,13 @@ describe('the explanation', () => {
   });
 
   it('keeps the tier when the explanation cannot be loaded', async () => {
-    answers(accessOf(), Response.json(submittedFile), new Response(null, { status: 500 }), Response.json(assessment));
+    answers(
+      accessOf(),
+      Response.json(submittedFile),
+      noCase(),
+      new Response(null, { status: 500 }),
+      Response.json(assessment),
+    );
     renderApp(`/customer-files/${fileId}`, signedIn);
 
     expect(await screen.findByText('The explanation of the tier could not be loaded.')).toBeVisible();
@@ -172,4 +185,28 @@ it('the policy page shows bands, rules, factors and countries, marked as demo va
     within(screen.getByRole('table', { name: 'Occupation' })).getByRole('row', { name: 'Cash-intensive trade 25' }),
   ).toBeVisible();
   expect(screen.getByRole('row', { name: 'Zefronia (invented) High' })).toBeVisible();
+});
+
+describe('the case of a submitted file', () => {
+  it('has its state in words and a link', async () => {
+    answers(accessOf(), Response.json(submittedFile), Response.json(reviewCaseItem), Response.json(assessment));
+    renderApp(`/customer-files/${fileId}`, signedIn);
+
+    const link = await screen.findByRole('link', { name: 'Open the case page' });
+    expect(link).toHaveAttribute('href', `/cases/${reviewCaseItem.id}`);
+    expect(link.parentElement).toHaveTextContent('Open. Open the case page');
+  });
+
+  it('is said to be missing, and a draft does not mention it', async () => {
+    const fetchMock = answers(accessOf(), Response.json(submittedFile), noCase(), Response.json(assessment));
+    renderApp(`/customer-files/${fileId}`, signedIn);
+    expect(await screen.findByText('This file has no case.')).toBeVisible();
+    expect(fetchMock.mock.calls[2]?.[0]).toBe(`/api/v1/customer-files/${fileId}/case`);
+
+    cleanup();
+    answers(accessOf(), Response.json(customerFile));
+    renderApp(`/customer-files/${fileId}`, signedIn);
+    await screen.findByText('ends in 3456');
+    expect(screen.queryByText('Review case')).not.toBeInTheDocument();
+  });
 });

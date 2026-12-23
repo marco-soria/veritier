@@ -47,4 +47,6 @@ export function useMyAccess(): MyAccess {
 /** Decides what is shown. The api decides what is allowed. */
 export const canPrepareFiles = ({ roles }: MyAccess) => roles.includes('Analyst') || roles.includes('Reviewer');
 
+export const canWorkCases = ({ roles }: MyAccess) => roles.includes('Analyst') || roles.includes('Reviewer');
+
 export const canPublishLists = ({ roles }: MyAccess) => roles.includes('Admin');

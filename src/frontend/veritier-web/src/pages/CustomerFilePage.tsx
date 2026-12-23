@@ -4,6 +4,7 @@ import { canPrepareFiles, useMyAccess } from '../access/MyAccess.tsx';
 import { isRecord, type GetAccessToken } from '../api/client.ts';
 import { getCustomerFile, isDraft, type CustomerFile } from '../api/customerFiles.ts';
 import { useLoad } from '../api/useLoad.ts';
+import { CaseOfFile } from '../cases/CaseOfFile.tsx';
 import { buttonClass } from '../components/ui/Button.tsx';
 import { LoadStatus } from '../components/LoadStatus.tsx';
 import { Message } from '../components/ui/Message.tsx';
@@ -58,6 +59,7 @@ function Detail({ id }: { id: string }) {
             </div>
           )}
           {submitted && <SubmittedNotice />}
+          {!isDraft(file) && <CaseOfFile fileId={file.id} />}
           {file.tier !== null && file.points !== null && (
             <section className="space-y-4">
               <h2>Due-diligence tier</h2>
