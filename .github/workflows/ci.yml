@@ -22,6 +22,8 @@ jobs:
           persist-credentials: false
       - name: Test the append-only check
         run: bash scripts/check-decisions-append-only.test.sh
+      - name: Test the registry tag check
+        run: bash scripts/ghcr-tag-state.test.sh
       - name: docs/decisions.md is append-only
         if: github.event_name == 'pull_request'
         # The checkout is the PR merge commit, so its first parent is the base branch.
