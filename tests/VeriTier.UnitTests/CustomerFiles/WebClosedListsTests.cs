@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text.Json;
 using VeriTier.Domain;
 using VeriTier.Domain.CustomerFiles;
+using VeriTier.Domain.Screening;
 
 namespace VeriTier.UnitTests.CustomerFiles;
 
@@ -17,6 +18,7 @@ public sealed class WebClosedListsTests
             ["occupation"] = Enum.GetNames<Occupation>(),
             ["expectedMonthlyVolumeUsd"] = Enum.GetNames<MonthlyVolume>(),
             ["sourceOfFunds"] = Enum.GetNames<SourceOfFunds>(),
+            ["screeningEntryKind"] = Enum.GetNames<ScreeningEntryKind>(),
             ["fieldCodes"] = typeof(FieldCodes).GetFields(BindingFlags.Public | BindingFlags.Static)
                 .Select(field => (string)field.GetRawConstantValue()!),
             ["countries"] = Country.Codes,

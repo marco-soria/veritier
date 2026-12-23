@@ -1,4 +1,14 @@
-import { isRecord, send, type ApiResult, type GetAccessToken } from './client.ts';
+import {
+  isDate,
+  isId,
+  isRecord,
+  isText,
+  isTime,
+  send,
+  type ApiResult,
+  type GetAccessToken,
+  type NotFound,
+} from './client.ts';
 
 const path = '/api/v1/customer-files';
 
@@ -31,17 +41,6 @@ export interface CustomerFilePage {
   /** The cursor of the next page; null on the last one. */
   next: string | null;
 }
-
-export interface NotFound {
-  kind: 'notFound';
-}
-
-const isText = (value: unknown): value is string => typeof value === 'string';
-// Ids become part of addresses, and dates are formatted: both must be what they claim to be.
-const isId = (value: unknown): value is string =>
-  isText(value) && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
-const isTime = (value: unknown) => isText(value) && !Number.isNaN(Date.parse(value));
-const isDate = (value: unknown) => isTime(value) && /^\d{4}-\d\d-\d\d$/.test(String(value));
 
 const isListItem = (body: unknown): body is CustomerFileListItem =>
   isRecord(body) &&

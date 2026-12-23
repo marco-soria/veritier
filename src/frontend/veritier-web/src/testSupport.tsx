@@ -73,3 +73,23 @@ export const customerFile = {
 };
 
 export const accessOf = (...roles: string[]) => Response.json({ roles, isGuest: roles.length === 0 });
+
+export const screeningList = {
+  id: '01990000-0000-7000-8000-0000000000b1',
+  number: 1,
+  edition: '2026-12',
+  editionDate: '2026-12-01',
+  entryCount: 240,
+  threshold: 0.88,
+  publishedAt: '2026-12-23T10:00:00+00:00',
+};
+
+/** The name is invented. */
+export const screeningEntry = {
+  reference: 'PEP-0001',
+  kind: 'Pep',
+  name: 'Zorvan Quillmar',
+  otherNames: ['Zorvan Bestrane'],
+  dateOfBirth: '1960-05-06',
+  nationalities: ['PE', 'CL'],
+};
