@@ -1,4 +1,5 @@
 using System.Globalization;
+using VeriTier.Application.Cases;
 using VeriTier.Application.CustomerFiles;
 using VeriTier.Application.RiskScoring;
 using VeriTier.Application.Screening;
@@ -17,7 +18,8 @@ public sealed class DemoUseCases(
     CreateCustomerFile create,
     GetCustomerFile get,
     SubmitCustomerFile submit,
-    GetAssessment assessment)
+    GetAssessment assessment,
+    GetCaseOfCustomerFile reviewCase)
 {
     public ListScreeningLists Lists { get; } = lists;
 
@@ -32,6 +34,8 @@ public sealed class DemoUseCases(
     public SubmitCustomerFile Submit { get; } = submit;
 
     public GetAssessment Assessment { get; } = assessment;
+
+    public GetCaseOfCustomerFile ReviewCase { get; } = reviewCase;
 }
 
 /// <summary>Runs work with use cases of their own, as a request has.</summary>
@@ -50,6 +54,7 @@ public sealed class DemoDataSeeder(InDemoScope inScope, TimeProvider clock, Text
     private int _existing;
     private int _created;
     private int _submitted;
+    private int _cases;
     private int _plantedHits;
     private int _unplannedHits;
     private int _otherHitsOfPlanted;
@@ -160,6 +165,8 @@ public sealed class DemoDataSeeder(InDemoScope inScope, TimeProvider clock, Text
         if (!dryRun)
         {
             Count(customer, file!.Id, (await useCases.Assessment.ExecuteAsync(file.Id, cancellationToken)).Value);
+            // The only failure is that the file has no case.
+            _cases += (await useCases.ReviewCase.ExecuteAsync(file.Id, cancellationToken)).Failure is null ? 1 : 0;
         }
     }
 
@@ -197,11 +204,12 @@ public sealed class DemoDataSeeder(InDemoScope inScope, TimeProvider clock, Text
         await output.WriteLineAsync($"{(dryRun ? "To submit" : "Submitted")}: {_submitted}");
         if (dryRun)
         {
-            await output.WriteLineAsync("Tiers and hits: known after a real run");
+            await output.WriteLineAsync("Tiers, cases and hits: known after a real run");
         }
         else
         {
             await output.WriteLineAsync("Tiers: " + string.Join(", ", Enum.GetNames<DueDiligenceTier>().Select(tier => $"{tier} {_tiers.GetValueOrDefault(tier)}")));
+            await output.WriteLineAsync($"Files with a case: {_cases}");
             await output.WriteLineAsync($"Planted hits found: {_plantedHits} of {planted}");
             await WriteAllAsync("Planted hit missed", _missedHits);
             await output.WriteLineAsync($"Unplanned hits: {_unplannedHits}; planted files that also hit another entry: {_otherHitsOfPlanted}");

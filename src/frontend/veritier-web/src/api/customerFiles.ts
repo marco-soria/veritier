@@ -154,7 +154,7 @@ export type SaveFailure =
 
 export type SubmitFailure = Exclude<SaveFailure, { kind: 'duplicateDocument' }> | { kind: 'noScreeningList' };
 
-const isFieldError = (value: unknown): value is FieldError =>
+export const isFieldError = (value: unknown): value is FieldError =>
   isRecord(value) && isText(value.field) && isText(value.code);
 
 async function readSaveFailure(response: Response): Promise<SaveFailure | null> {

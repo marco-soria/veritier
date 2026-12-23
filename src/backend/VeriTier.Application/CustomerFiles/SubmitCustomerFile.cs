@@ -1,7 +1,9 @@
+using VeriTier.Application.Cases;
 using VeriTier.Application.RiskScoring;
 using VeriTier.Application.Screening;
 using VeriTier.Domain;
 using VeriTier.Domain.Audit;
+using VeriTier.Domain.Cases;
 using VeriTier.Domain.CustomerFiles;
 using VeriTier.Domain.RiskScoring;
 using VeriTier.Domain.Screening;
@@ -9,13 +11,14 @@ using VeriTier.Domain.Screening;
 namespace VeriTier.Application.CustomerFiles;
 
 /// <summary>
-/// Screens a draft against the active list, scores it and submits it, all in one commit. The caller names the version they
-/// saw.
+/// Screens a draft against the active list, scores it, submits it and opens a case when it needs one, all in one commit. The
+/// caller names the version they saw.
 /// </summary>
 public sealed class SubmitCustomerFile(
     ICustomerFileRepository files,
     IScreeningListRepository lists,
     IAssessmentRepository assessments,
+    IReviewCaseRepository cases,
     IUnitOfWork unitOfWork,
     TimeProvider clock)
 {
@@ -66,6 +69,13 @@ public sealed class SubmitCustomerFile(
         var fact = new AuditFact(
             now, actor, AuditAction.CustomerFileSubmitted, nameof(CustomerFile), id, before, file.Status.ToString(),
             run.ListNumber, assessment.PolicyVersion, AssessmentEvidence.ComputeHash(run, assessment));
-        return await files.CommitAsync(unitOfWork, file, fact, cancellationToken);
+        if (!ReviewCase.IsNeeded(run, assessment))
+        {
+            return await files.CommitAsync(unitOfWork, file, fact, cancellationToken);
+        }
+
+        var reviewCase = ReviewCase.Open(Guid.CreateVersion7(now), run, assessment, now);
+        cases.Add(reviewCase);
+        return await files.CommitAsync(unitOfWork, file, fact, cancellationToken, reviewCase.OpenedBy(actor, now));
     }
 }

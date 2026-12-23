@@ -16,14 +16,15 @@ operated system. It complements the other two apps:
 ## 2. Actors and roles
 | Role | Can | Cannot |
 | --- | --- | --- |
-| Analyst | Create and edit customer files, run screening, work cases (dismiss hits as false positives, request information, escalate) | Approve or reject an Enhanced file; approve a file they prepared |
+| Analyst | Create and edit customer files, run screening, work cases (say what each hit is; Domain dismisses or escalates), request information | Approve or reject an Enhanced file; approve a file they prepared |
 | Reviewer | Everything an analyst can, plus approve or reject escalated cases and Enhanced files | Approve a case they prepared or worked (four-eyes) |
 | Admin | Publish screening-list versions (the risk policy is code, ADR-0013), run retention, see the audit trail of everything | Change or delete audit entries (nobody can) |
 | Guest (signed in, no app role) | Read the seeded synthetic data | Change anything |
 
 ## 3. Domain glossary
-- **Customer file**: an individual's onboarding record. States: `Draft → Submitted → UnderReview →
-  Approved | Rejected | InformationRequested` (`InformationRequested → Submitted` when the analyst updates it).
+- **Customer file**: an individual's onboarding record. States: `Draft → Submitted → Approved | Rejected |
+  InformationRequested` (`InformationRequested → Submitted` when the analyst updates it). During the review the file stays
+  `Submitted` and its case has the state (ADR-0016).
 - **Screening run**: matching the file against a **screening list version** (sanctions and PEP, synthetic). Produces
   zero or more **hits**, each with a match score and the fields that corroborate it.
 - **Risk assessment**: the score and tier produced by a **risk policy version** from the file and its screening
@@ -31,7 +32,8 @@ operated system. It complements the other two apps:
 - **Due-diligence tier**: Simplified (SDD), Standard (CDD), Enhanced (EDD). Drives review frequency and who may
   approve.
 - **Case**: work item opened by a screening hit or by an Enhanced tier. States: `Open → InProgress →
-  Dismissed | Escalated → Approved | Rejected`.
+  Dismissed | Escalated → Approved | Rejected`. One per assessment.
+- **Finding**: what a person says about one hit: false positive with a reason, confirmed match or unclear.
 - **Audit entry**: who (user id + role), what (action, entity id, before/after state names, policy or list version),
   when (UTC). No personal values.
 
@@ -79,11 +81,19 @@ Risk scoring
 - Real countries are not ranked. The two invented ones carry the country risk: `XV` increased, `XY` high.
 - Rules that raise the tier whatever the score, and never lower it: PEP (declared or confirmed), a country of high risk or
   a strong hit → **Enhanced**; a weak hit → at least **Standard**. A confirmed sanctions match → **Rejected** (no approval
-  path), which arrives with cases in Phase 3; until then a strong sanctions hit is Enhanced.
+  path), which arrives with the decisions in Phase 3; until then a strong sanctions hit is Enhanced.
 - Tier from score bands: < 30 SDD, 30–59 CDD, ≥ 60 EDD.
 - Review frequency: EDD 12 months, CDD 24, SDD 36. `nextReviewOn` stored on approval.
 - Submitting needs a published list. It screens, assesses and records the file in one transaction, and nobody can edit or
   withdraw the file afterwards.
+
+Cases (ADR-0016)
+- An assessment with a hit or an Enhanced tier opens one case, in the transaction of the submission.
+- An analyst or a reviewer starts it, and it is finished in one step with a finding for every hit. It is dismissed only when
+  every hit is a false positive and the tier is not Enhanced; everything else is escalated to a reviewer.
+- A false positive needs a reason from a closed list: `DifferentName`, `DifferentDateOfBirth`, `DifferentNationality`. It is
+  refused when the value is the same or when the list does not have it.
+- A case never changes the tier.
 
 Decisions and four-eyes
 - A **preparer** is anyone who created, edited or submitted the file. Nobody approves a file they prepared (ADR-0004).
@@ -96,6 +106,7 @@ Audit trail
 - Append-only table; triggers reject UPDATE, DELETE and TRUNCATE. Each entry stores the previous entry's SHA-256 and its
   own, both over the canonical form (hash chain, ADR-0010), checked by an admin endpoint (Phase 3) and a test.
 - The entry of a submission has the list version, the policy version and a hash of the run and the assessment (ADR-0014).
+  The entry of a finished case has a hash of the case and its findings (ADR-0016).
   The check also compares the tier and the points on the file with its newest assessment.
 
 Retention (Phase 4)
@@ -110,8 +121,8 @@ Retention (Phase 4)
   list has a p50 of 1.4 ms and a p95 of 2.0 ms; with a filter, at most 1.4 and 2.2 ms. Not a load test.
 - Rate limits on by default; request size limits; ProblemDetails without personal values.
 - Accessibility: keyboard navigation and labelled form controls in the SPA (checked by an axe test in E2E).
-- Seed tool: deterministic (fixed random seed), produces 200 customers, 40 of them with a known hit (ADR-0015). Their
-  cases come with Phase 3.
+- Seed tool: deterministic (fixed random seed), produces 200 customers, 40 of them with a known hit (ADR-0015).
+  70 of them open a case.
 
 ## 6. Architecture decisions taken (with rejected options)
 | Topic | Decision | Rejected and why |

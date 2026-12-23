@@ -41,7 +41,7 @@ internal static class SyntheticCustomer
             .. Enumerable.Range(1, strong).Select(number =>
                 ScreeningEntry.Create($"STRONG-{number}", "Sanctions", "Hadrik Lunde", ["Zorvan Quillmar"], "1990-02-03", [])),
             .. Enumerable.Range(1, weak).Select(number =>
-                ScreeningEntry.Create($"WEAK-{number}", "Pep", "Zorvan Quillmar", [], null, [])),
+                ScreeningEntry.Create($"WEAK-{number}", "Pep", "Zorvan Quillmar", [], "1980-01-01", [])),
         ],
         Now);
 

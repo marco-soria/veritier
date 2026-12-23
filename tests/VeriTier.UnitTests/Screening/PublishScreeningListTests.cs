@@ -192,11 +192,14 @@ public sealed class PublishScreeningListTests(ITestOutputHelper output)
         public Task<ScreeningListVersion?> FindActiveAsync(CancellationToken cancellationToken) =>
             Task.FromResult(Lists.MaxBy(list => list.Number));
 
+        public Task<ScreeningListVersion?> FindAsync(Guid id, CancellationToken cancellationToken) =>
+            Task.FromResult(Lists.Find(list => list.Id == id));
+
         public void Add(ScreeningListVersion list) => Lists.Add(list);
 
-        public Task<CommitOutcome> CommitAsync(AuditFact fact, CancellationToken cancellationToken)
+        public Task<CommitOutcome> CommitAsync(AuditFact fact, CancellationToken cancellationToken, params AuditFact[] more)
         {
-            Facts.Add(fact);
+            Facts.AddRange([fact, .. more]);
             return Task.FromResult(CommitOutcome.Saved);
         }
     }

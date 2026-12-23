@@ -14,12 +14,13 @@ ADRs are binding. To change one, write a new ADR that supersedes it and set the 
 | [0007](0007-spa-sign-in-and-runtime-configuration.md) | SPA sign-in and runtime configuration | Accepted |
 | [0008](0008-build-once-and-publish-by-digest.md) | Build once and publish by digest | Accepted |
 | [0009](0009-document-fingerprints.md) | Document fingerprints | Accepted |
-| [0010](0010-appending-to-the-audit-chain.md) | Appending to the audit chain | Accepted; format 2 in 0014 |
+| [0010](0010-appending-to-the-audit-chain.md) | Appending to the audit chain | Accepted; format 2 in 0014, several facts in one commit in 0016 |
 | [0011](0011-styling-and-themes.md) | Styling and themes | Accepted |
 | [0012](0012-name-matching-and-screening-lists.md) | Name matching and screening lists | Accepted |
 | [0013](0013-risk-policy-and-submission.md) | Risk policy and submission | Accepted |
-| [0014](0014-audit-format-2-and-evidence.md) | Audit format 2 and evidence | Accepted |
+| [0014](0014-audit-format-2-and-evidence.md) | Audit format 2 and evidence | Accepted; evidence of cases in 0016 |
 | [0015](0015-demo-data.md) | Demo data | Accepted |
+| [0016](0016-review-cases.md) | Review cases | Accepted |
 
 ## Template
 Name the file `nnnn-short-title.md`, keep it to one page and add it to the index.

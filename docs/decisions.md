@@ -222,3 +222,23 @@ This file is append-only, and CI checks it: the version on the base branch must 
 | ID | Risk | Mitigation |
 | --- | --- | --- |
 | VT-R-022 | The PostgreSQL server is shared with other apps, and the total of their connections is not controlled from this repository | VeriTier takes at most 20 per process, 40 while the seed command runs. The limits of the other apps and of the server belong to `marcosoria-infra` |
+
+## 2026-12-23, Brief #10
+
+| ID | Decision | Notes |
+| --- | --- | --- |
+| VT-D-101 | One case per assessment with a hit or an Enhanced tier, opened in the commit of the submission | ADR-0016. 70 of the 200 demo files open one: 40 with hits and 30 Enhanced without |
+| VT-D-102 | A case is finished in one step with a finding for every hit, and Domain derives the outcome. The outcome is stored once, in its own column | ADR-0016. A later change of the rule does not make old cases look changed |
+| VT-D-103 | The reasons for a false positive are a closed list, without free text, and each must be true for the hit: a value that is the same or that the list does not have is refused | ADR-0016. When none is left, only a confirmed match or unclear is possible |
+| VT-D-104 | Two names are the same when the whole normalized names are equal, not when the score is 1 | ADR-0016; the owner's decision after the review. The token alignment is also 1 when one name only lacks a part. Of the 15 demo cases with only weak hits, 12 can be dismissed |
+| VT-D-105 | The file has no state `UnderReview`: the case has the state of the review | Changes baseline sections 2, 3, 4 and 5 |
+| VT-D-106 | A commit takes one or more audit facts, never none | Extends ADR-0010; ADR-0016 |
+| VT-D-107 | Finished cases have an evidence hash of their own, `veritier-case-evidence-v1`; the audit format stays at 2 | Extends ADR-0014, whose step 4 now selects entries by action. The check also compares state, starter, finisher and outcome with the entries |
+| VT-D-108 | This release knows the states that Brief #11 writes, and no filter offers them | Applies VT-D-084 |
+| VT-D-109 | Cases of earlier submissions are opened by the command `open-cases`, in the name of a system user without roles, at the real time | ADR-0016; `docs/runbooks/open-cases.md`. Run on a database seeded by `bfecb01`: 180 checked, 70 opened, 110 not needed; the second run opens none |
+
+| ID | Risk | Mitigation |
+| --- | --- | --- |
+| VT-R-023 | A release before this one opens no cases, so a rollback can leave files without one | The command opens them and the check finds them; measured with `bfecb01`, `docs/runbooks/release.md` |
+| VT-R-024 | A reviewer who starts a case by mistake cannot decide on it | The page says so before starting |
+| VT-R-025 | When the main name of an entry has one part more than the customer's and another name of the entry is equal, the run keeps the main name and `DifferentName` is accepted | None of the 332 names in edition `2026-12` does this. The solution is a tie-break in favour of the equal name, with a new version of the matching rule; decide it before publishing another edition |

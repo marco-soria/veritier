@@ -12,8 +12,9 @@ internal static class Committing
         IUnitOfWork unitOfWork,
         CustomerFile file,
         AuditFact fact,
-        CancellationToken cancellationToken) =>
-        await unitOfWork.CommitAsync(fact, cancellationToken) switch
+        CancellationToken cancellationToken,
+        params AuditFact[] more) =>
+        await unitOfWork.CommitAsync(fact, cancellationToken, more) switch
         {
             CommitOutcome.Saved => CustomerFileDetails.From(file),
             CommitOutcome.StaleVersion => new StaleVersion(),

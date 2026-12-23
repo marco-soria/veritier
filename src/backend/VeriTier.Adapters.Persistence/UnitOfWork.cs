@@ -12,7 +12,7 @@ internal sealed class UnitOfWork(VeriTierDbContext database) : IUnitOfWork
     /// <summary>Serializes appends to the chain ("VTAUDITC" as bytes). Not the migration lock.</summary>
     public const long AdvisoryLockKey = 0x5654415544495443;
 
-    public async Task<CommitOutcome> CommitAsync(AuditFact fact, CancellationToken cancellationToken)
+    public async Task<CommitOutcome> CommitAsync(AuditFact fact, CancellationToken cancellationToken, params AuditFact[] more)
     {
         // Leaving without a commit rolls back.
         await using var transaction = await database.Database.BeginTransactionAsync(
@@ -25,7 +25,13 @@ internal sealed class UnitOfWork(VeriTierDbContext database) : IUnitOfWork
             .OrderByDescending(entry => entry.Sequence)
             .Select(entry => new AuditLink(entry.Sequence, entry.Hash))
             .FirstOrDefaultAsync(cancellationToken);
-        database.AuditEntries.Add(AuditEntry.Append(last, fact));
+        foreach (var next in more.Prepend(fact))
+        {
+            var entry = AuditEntry.Append(last, next);
+            database.AuditEntries.Add(entry);
+            last = new AuditLink(entry.Sequence, entry.Hash);
+        }
+
         try
         {
             await database.SaveChangesAsync(cancellationToken);
@@ -44,9 +50,14 @@ internal sealed class UnitOfWork(VeriTierDbContext database) : IUnitOfWork
         {
             return CommitOutcome.DuplicateScreeningList;
         }
-        // EF Core inserts a new preparer before it updates the file. When two edits of one version add the same preparer,
-        // the second fails here, before its old version is noticed.
-        catch (DbUpdateException exception) when (ViolatedUnique(exception) == VeriTierDbContext.PreparersKey)
+        catch (DbUpdateException exception) when (ViolatedUnique(exception) == VeriTierDbContext.CaseAssessmentIndex)
+        {
+            return CommitOutcome.DuplicateCase;
+        }
+        // EF Core inserts a new preparer before it updates the file, and the findings before the case. When two requests with
+        // one version add the same row, the second fails here, before its old version is noticed.
+        catch (DbUpdateException exception) when (ViolatedUnique(exception)
+            is VeriTierDbContext.PreparersKey or VeriTierDbContext.FindingsKey)
         {
             return CommitOutcome.StaleVersion;
         }

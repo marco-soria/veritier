@@ -8,8 +8,14 @@ import { Time } from '../components/Time.tsx';
 import { Table } from '../components/ui/Table.tsx';
 import { labelFor, valueLabel } from './labels.ts';
 
+interface ExplanationProps {
+  fileId: string;
+  /** False on a page that shows the hits itself. */
+  hasHits?: boolean;
+}
+
 /** Why a submitted file has its tier: the rules, every point and every hit. */
-export function Explanation({ fileId }: { fileId: string }) {
+export function Explanation({ fileId, hasHits = true }: ExplanationProps) {
   const load = useCallback(
     (getAccessToken: GetAccessToken, signal: AbortSignal) => getAssessment(fileId, getAccessToken, signal),
     [fileId],
@@ -24,12 +30,12 @@ export function Explanation({ fileId }: { fileId: string }) {
         error="The explanation of the tier could not be loaded."
         onRetry={reload}
       />
-      {result?.kind === 'ok' && <Reasons assessment={result.value} />}
+      {result?.kind === 'ok' && <Reasons assessment={result.value} hasHits={hasHits} />}
     </>
   );
 }
 
-function Reasons({ assessment }: { assessment: Assessment }) {
+function Reasons({ assessment, hasHits }: { assessment: Assessment; hasHits: boolean }) {
   const { contributions, points, rules, run, policyVersion, assessedAt } = assessment;
   return (
     <>
@@ -63,9 +69,8 @@ function Reasons({ assessment }: { assessment: Assessment }) {
         Compared with <Link to={`/screening-lists/${run.listId}`}>screening list version {run.listNumber}</Link>. A name
         that scores {run.threshold.toFixed(4)} or more is a hit (matching rule {run.ruleVersion}).
       </p>
-      {run.hits.length === 0 ? (
-        <p>No hits. No name on the list is close enough.</p>
-      ) : (
+      {hasHits && run.hits.length === 0 && <p>No hits. No name on the list is close enough.</p>}
+      {hasHits && run.hits.length > 0 && (
         <ul className="divide-y divide-line border-y border-line">
           {run.hits.map((hit) => (
             <HitRow key={hit.reference} hit={hit} />

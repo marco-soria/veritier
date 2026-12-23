@@ -271,9 +271,9 @@ public sealed class UseCaseTests
 
         public void Add(CustomerFile file) => Files.Add(file);
 
-        public Task<CommitOutcome> CommitAsync(AuditFact fact, CancellationToken cancellationToken)
+        public Task<CommitOutcome> CommitAsync(AuditFact fact, CancellationToken cancellationToken, params AuditFact[] more)
         {
-            Facts.Add(fact);
+            Facts.AddRange([fact, .. more]);
             return Task.FromResult(CommitOutcome.Saved);
         }
     }

@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.Json;
 using VeriTier.Domain;
+using VeriTier.Domain.Cases;
 using VeriTier.Domain.CustomerFiles;
 using VeriTier.Domain.RiskScoring;
 using VeriTier.Domain.Screening;
@@ -15,6 +16,9 @@ public sealed class WebClosedListsTests
         var expected = new Dictionary<string, IEnumerable<string>>
         {
             ["status"] = Enum.GetNames<CustomerFileStatus>(),
+            ["reviewCaseStatus"] = Enum.GetNames<ReviewCaseStatus>(),
+            ["hitFinding"] = Enum.GetNames<HitFinding>(),
+            ["falsePositiveReason"] = Enum.GetNames<FalsePositiveReason>(),
             ["documentType"] = Enum.GetNames<DocumentType>(),
             ["occupation"] = Enum.GetNames<Occupation>(),
             ["expectedMonthlyVolumeUsd"] = Enum.GetNames<MonthlyVolume>(),

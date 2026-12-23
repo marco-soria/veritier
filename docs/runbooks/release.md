@@ -55,6 +55,10 @@ That release was checked on 2026-12-23 on a database of the next one, after subm
 submitted files without their tier, answers 409 to an edit of one, and creates and edits other files. The audit chain
 verified after its entries and again after the return to the newer release.
 
+A release before review cases opens none (ADR-0016). Release `bfecb01` was run on 2026-12-23 on a database of the next one
+that had 70 cases: it starts, lists the files and submits one with a strong hit, without a case. After going back to a release
+with cases, run `open-cases` as in [open-cases.md](open-cases.md). In that measurement it opened exactly the missing one.
+
 ## Variables of the Compose file
 They are set in Dokploy; `deploy/compose/.env.example` lists them all. A release that adds a required variable needs it
 there **before** the merge, because every green merge deploys and the api does not start without it.

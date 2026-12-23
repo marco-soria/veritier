@@ -65,16 +65,25 @@ export async function secondAnalyst(request: APIRequestContext) {
   const { accessToken } = (await answer.json()) as { accessToken: string };
   const headers = { Authorization: `Bearer ${accessToken}` };
 
+  const create = async (change: Partial<ReturnType<typeof syntheticFile>> = {}) => {
+    const response = await request.post('/api/v1/customer-files', {
+      headers,
+      data: { ...syntheticFile(), ...change },
+    });
+    expect(response.status()).toBe(201);
+    return ((await response.json()) as { id: string }).id;
+  };
+
   return {
-    countLists: async () =>
-      ((await (await request.get('/api/v1/screening-lists', { headers })).json()) as unknown[]).length,
-    create: async (change: Partial<ReturnType<typeof syntheticFile>> = {}) => {
-      const response = await request.post('/api/v1/customer-files', {
-        headers,
-        data: { ...syntheticFile(), ...change },
-      });
-      expect(response.status()).toBe(201);
-      return ((await response.json()) as { id: string }).id;
+    create,
+    /** A submitted file that has a case. */
+    submit: async (change: Partial<ReturnType<typeof syntheticFile>>) => {
+      const fileId = await create(change);
+      const path = `/api/v1/customer-files/${fileId}`;
+      const response = await request.post(`${path}/submission`, { headers, data: { version: 1 } });
+      expect(response.status()).toBe(200);
+      const { id } = (await (await request.get(`${path}/case`, { headers })).json()) as { id: string };
+      return { fileId, caseId: id };
     },
     edit: async (id: string, change: object) => {
       const path = `/api/v1/customer-files/${id}`;

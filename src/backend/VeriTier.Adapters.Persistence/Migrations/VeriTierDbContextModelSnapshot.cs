@@ -101,6 +101,67 @@ namespace VeriTier.Adapters.Persistence.Migrations
                     b.ToTable("audit_entries", (string)null);
                 });
 
+            modelBuilder.Entity("VeriTier.Domain.Cases.ReviewCase", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CustomerFileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_file_id");
+
+                    b.Property<DateTimeOffset?>("FinishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("finished_at");
+
+                    b.Property<Guid?>("FinishedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("finished_by");
+
+                    b.Property<DateTimeOffset>("OpenedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("opened_at");
+
+                    b.Property<string>("Outcome")
+                        .HasColumnType("text")
+                        .HasColumnName("outcome");
+
+                    b.Property<Guid>("RiskAssessmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("risk_assessment_id");
+
+                    b.Property<DateTimeOffset?>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<Guid?>("StartedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("started_by");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_review_cases");
+
+                    b.HasIndex("CustomerFileId")
+                        .HasDatabaseName("ix_review_cases_customer_file_id");
+
+                    b.HasIndex("RiskAssessmentId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_review_cases_risk_assessment_id");
+
+                    b.ToTable("review_cases", (string)null);
+                });
+
             modelBuilder.Entity("VeriTier.Domain.CustomerFiles.CustomerFile", b =>
                 {
                     b.Property<Guid>("Id")
@@ -279,6 +340,56 @@ namespace VeriTier.Adapters.Persistence.Migrations
                         .HasDatabaseName("ix_screening_runs_screening_list_id");
 
                     b.ToTable("screening_runs", (string)null);
+                });
+
+            modelBuilder.Entity("VeriTier.Domain.Cases.ReviewCase", b =>
+                {
+                    b.HasOne("VeriTier.Domain.CustomerFiles.CustomerFile", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerFileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_review_cases_customer_files_customer_file_id");
+
+                    b.HasOne("VeriTier.Domain.RiskScoring.RiskAssessment", null)
+                        .WithMany()
+                        .HasForeignKey("RiskAssessmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_review_cases_risk_assessments_risk_assessment_id");
+
+                    b.OwnsMany("VeriTier.Domain.Cases.ReviewCaseFinding", "Findings", b1 =>
+                        {
+                            b1.Property<Guid>("ReviewCaseId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("review_case_id");
+
+                            b1.Property<string>("Reference")
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
+                                .HasColumnName("reference")
+                                .UseCollation("C");
+
+                            b1.Property<string>("Finding")
+                                .IsRequired()
+                                .HasColumnType("text")
+                                .HasColumnName("finding");
+
+                            b1.Property<string>("Reason")
+                                .HasColumnType("text")
+                                .HasColumnName("reason");
+
+                            b1.HasKey("ReviewCaseId", "Reference")
+                                .HasName("pk_review_case_findings");
+
+                            b1.ToTable("review_case_findings", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("ReviewCaseId")
+                                .HasConstraintName("fk_review_case_findings_review_cases_review_case_id");
+                        });
+
+                    b.Navigation("Findings");
                 });
 
             modelBuilder.Entity("VeriTier.Domain.CustomerFiles.CustomerFile", b =>

@@ -31,7 +31,7 @@ Planned: 200 files, 180 of them submitted
 Skipped, already there: 0
 To create: 200
 To submit: 180
-Tiers and hits: known after a real run
+Tiers, cases and hits: known after a real run
 Time: 1.1 s
 Result: ready
 exit code 0
@@ -51,6 +51,7 @@ Skipped, already there: 0
 Created: 200
 Submitted: 180
 Tiers: Simplified 77, Standard 47, Enhanced 56
+Files with a case: 70
 Planted hits found: 40 of 40
 Unplanned hits: 0; planted files that also hit another entry: 8
 Time: 4.6 s

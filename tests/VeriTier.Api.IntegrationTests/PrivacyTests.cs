@@ -224,6 +224,35 @@ public sealed class PrivacyTests(PostgresFixture postgres)
             await SendAsync(analyst, HttpMethod.Get, $"{files}/{id}/assessment", null, 200);
         }
 
+        // Their cases: read, refused with a name where it does not belong, and finished.
+        const string cases = "/api/v1/cases";
+        await SendAsync(admin, HttpMethod.Get, cases, null, 200);
+        foreach (var id in new[] { strong, weak })
+        {
+            await SendAsync(analyst, HttpMethod.Get, $"{files}/{id}/case", null, 200);
+            var reviewCase = await Database.ScalarAsync<Guid>(database, $"SELECT id FROM review_cases WHERE customer_file_id = '{id}'");
+            var references = await Database.ScalarAsync<string>(database, $"""
+                SELECT string_agg('"' || reference || '"', ',') FROM screening_run_hits JOIN screening_runs ON id = screening_run_id
+                WHERE customer_file_id = '{id}'
+                """);
+            await SendAsync(analyst, HttpMethod.Post, $"{cases}/{reviewCase}/start", "{ \"version\": 1 }", 200);
+            await SendAsync(analyst, HttpMethod.Post, $"{cases}/{reviewCase}/findings",
+                "{ \"version\": 2, \"findings\": [{ \"reference\": \"Velumeplo\", \"finding\": \"Oskustra\", \"reason\": \"Quiladran\" }] }", 400);
+            await SendAsync(analyst, HttpMethod.Post, $"{cases}/{reviewCase}/findings",
+                "{ \"version\": 2, \"findings\": [{ \"reference\": \"Velumeplo\", \"finding\": \"Unclear\" }] }", 400);
+            var findings = string.Join(',', references.Split(',').Select(reference =>
+                $"{{ \"reference\": {reference}, \"finding\": \"Unclear\" }}"));
+            await SendAsync(analyst, HttpMethod.Post, $"{cases}/{reviewCase}/findings", $"{{ \"version\": 2, \"findings\": [{findings}] }}", 200);
+            await SendAsync(analyst, HttpMethod.Get, $"{cases}/{reviewCase}", null, 200);
+        }
+
+        await SendAsync(admin, HttpMethod.Get, $"{cases}?status=Velumeplo", null, 400);
+        await using (var printed = new StringWriter())
+        {
+            Assert.Equal(0, await OpenCasesCommand.RunAsync(factory.Services, dryRun: false, printed));
+            output.Entries.Enqueue($"command:{printed}");
+        }
+
         await factory.DisposeAsync();
 
         Assert.Equal("t,t", await Database.ScalarAsync<string>(database,
@@ -234,7 +263,7 @@ public sealed class PrivacyTests(PostgresFixture postgres)
         Assert.Empty(output.Leaks(personal));
 
         // What explains the result, and the audit trail, hold no name, date of birth or document.
-        foreach (var table in new[] { "screening_runs", "screening_run_hits", "risk_assessments", "risk_contributions", "audit_entries" })
+        foreach (var table in new[] { "screening_runs", "screening_run_hits", "risk_assessments", "risk_contributions", "review_cases", "review_case_findings", "audit_entries" })
         {
             foreach (var value in personal.Append("ZZ000001"))
             {

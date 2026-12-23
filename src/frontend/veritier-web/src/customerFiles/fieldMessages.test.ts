@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { findingMessages } from '../cases/findingMessages.ts';
 import closedLists from './closedLists.json';
 import { fieldMessages, messageForField, numberNeededAgain } from './fieldMessages.ts';
 
@@ -20,6 +21,8 @@ const possible: Record<string, string[]> = {
   isPoliticallyExposed: ['required'],
 };
 
+const possibleOfFinding = { finding: list, reason: [...list, 'same_value', 'not_on_the_list'] };
+
 describe('fieldMessages', () => {
   it('have their own wording for every code of every field', () => {
     const codes = Object.entries(fieldMessages).map(([field, messages]) => [field, Object.keys(messages)]);
@@ -29,8 +32,15 @@ describe('fieldMessages', () => {
     expect(new Set(texts).size).toBe(texts.length);
   });
 
+  it('are complete for the finding of a hit', () => {
+    const codes = Object.entries(findingMessages).map(([field, messages]) => [field, Object.keys(messages)]);
+    expect(Object.fromEntries(codes)).toEqual(possibleOfFinding);
+  });
+
   it('use every code of the closed list, and no other', () => {
-    expect(new Set(Object.values(possible).flat())).toEqual(new Set(closedLists.fieldCodes));
+    expect(new Set([...Object.values(possible), ...Object.values(possibleOfFinding)].flat())).toEqual(
+      new Set(closedLists.fieldCodes),
+    );
   });
 
   it('explain why an edit needs the number', () => {

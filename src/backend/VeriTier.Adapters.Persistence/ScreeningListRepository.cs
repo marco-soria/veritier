@@ -18,5 +18,8 @@ internal sealed class ScreeningListRepository(VeriTierDbContext database) : IScr
     public Task<ScreeningListVersion?> FindActiveAsync(CancellationToken cancellationToken) =>
         database.ScreeningLists.AsNoTracking().OrderByDescending(list => list.Number).FirstOrDefaultAsync(cancellationToken);
 
+    public Task<ScreeningListVersion?> FindAsync(Guid id, CancellationToken cancellationToken) =>
+        database.ScreeningLists.AsNoTracking().SingleOrDefaultAsync(list => list.Id == id, cancellationToken);
+
     public void Add(ScreeningListVersion list) => database.ScreeningLists.Add(list);
 }

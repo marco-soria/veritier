@@ -10,7 +10,7 @@ export function RadioGroup({ options, defaultValue, ...field }: RadioGroupProps)
     <fieldset role="radiogroup" className="space-y-1" {...describedBy(field)}>
       <legend className="font-semibold">{field.label}</legend>
       <FieldNotes {...field} />
-      <div className="flex gap-6">
+      <div className="flex flex-wrap gap-x-6">
         {options.map(({ code, label }, index) => (
           <label key={code} className="inline-flex min-h-11 items-center gap-2">
             <input

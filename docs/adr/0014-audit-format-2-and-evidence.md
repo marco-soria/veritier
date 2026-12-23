@@ -1,6 +1,6 @@
 # ADR-0014: Audit format 2 and evidence
 
-- Status: Accepted
+- Status: Accepted; finished cases have evidence of their own in [ADR-0016](0016-review-cases.md)
 - Date: 2026-12-23
 
 ## Context
@@ -30,10 +30,12 @@ The ids tie the evidence to one file, so a good assessment cannot be moved to an
 2. For each assessment, load it with its run and compute the evidence again with `AssessmentEvidence.ComputeHash`.
 3. Find an audit entry whose entity is the file of the assessment and whose evidence hash is the same. Without one, the
    run or the assessment was changed.
-4. For each entry with an evidence hash, find its assessment in the same way. Without one, it was changed or deleted.
+4. For each entry with the action `CustomerFileSubmitted`, find its assessment in the same way. Without one, it was changed
+   or deleted. Select by the action: since ADR-0016 the entry of a finished case has an evidence hash too.
 5. For each submitted file, compare its tier and points with its newest assessment.
 
-Tests do steps 1 to 3 on stored rows. The check that an admin can run comes in Phase 3.
+ADR-0016 adds steps 6 to 8 for cases. `AuditCheck` in the integration tests does all of them. The check that an admin can
+run comes in Phase 3.
 
 ## Consequences
 - A score, a hit, a point, a rule or a tier that changes in the run or the assessment no longer matches the trail.

@@ -76,6 +76,81 @@ export const customerFile = {
 
 export const submittedFile = { ...customerFile, status: 'Submitted', version: 4, tier: 'Enhanced', points: 80 };
 
+/** The answer for a file that no case was opened for. */
+export const noCase = () => Response.json({ code: 'case_not_found' }, { status: 404 });
+
+export const caseId = '01990000-0000-7000-8000-0000000000c1';
+
+export const reviewCaseItem = {
+  id: caseId,
+  customerFileId: fileId,
+  status: 'Open',
+  givenName: 'Zyxwina',
+  familyName: 'Testperson',
+  tier: 'Standard',
+  points: 25,
+  strongHits: 0,
+  weakHits: 2,
+  openedAt: '2026-12-23T10:00:00+00:00',
+};
+
+/** Two weak hits: one with both values on the list, one with none. The names are invented. */
+export const reviewCase = {
+  id: caseId,
+  customerFileId: fileId,
+  status: 'Open',
+  version: 1,
+  openedAt: '2026-12-23T10:00:00+00:00',
+  startedAt: null as string | null,
+  startedByYou: false,
+  finishedAt: null as string | null,
+  finishedByYou: false,
+  outcome: null as string | null,
+  tier: 'Standard',
+  points: 25,
+  customer: { givenName: 'Zyxwina', familyName: 'Testperson', dateOfBirth: '1990-02-03', nationality: 'PE' },
+  hits: [
+    {
+      reference: 'SAN-0001',
+      kind: 'Sanctions',
+      name: 'Zorvan Quillmar',
+      isMainName: true,
+      dateOfBirth: '1960-05-06' as string | null,
+      nationalities: ['CL', 'PE'],
+      score: 0.9556,
+      sameName: false,
+      sameDateOfBirth: false,
+      sameNationality: true,
+      strength: 'Weak',
+      finding: null as string | null,
+      reason: null as string | null,
+    },
+    {
+      reference: 'PEP-0002',
+      kind: 'Pep',
+      name: 'Zorvan Bestrane',
+      isMainName: false,
+      dateOfBirth: null,
+      nationalities: [],
+      score: 0.88,
+      sameName: false,
+      sameDateOfBirth: false,
+      sameNationality: false,
+      strength: 'Weak',
+      finding: null,
+      reason: null,
+    },
+  ],
+};
+
+export const startedCase = {
+  ...reviewCase,
+  status: 'InProgress',
+  version: 2,
+  startedAt: '2026-12-23T11:00:00+00:00',
+  startedByYou: true,
+};
+
 /** The name on the list is invented. */
 export const assessment = {
   policyVersion: 1,
@@ -110,6 +185,7 @@ export const assessment = {
         kind: 'Pep',
         name: 'Zorvan Bestrane',
         isMainName: false,
+        sameName: false,
         sameDateOfBirth: false,
         sameNationality: false,
         score: 0.88,

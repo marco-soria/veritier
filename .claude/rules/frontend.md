@@ -28,10 +28,11 @@ The reasons are in ADR-0007 and ADR-0011.
   `src/theme.ts`.
 - Reusable controls are in `src/components/ui/`, one file each, without knowledge of customer files or the api.
 - Forms have `method="post"`, and personal fields have `autocomplete="off"` and `spellcheck="false"`.
-- The api is the only validator. The SPA sends what was typed and owns the wording in `src/customerFiles/fieldMessages.ts`.
+- The api is the only validator. The SPA sends what was typed and owns the wording in `src/customerFiles/fieldMessages.ts`
+  and, for findings, in `src/cases/findingMessages.ts`.
 - Closed lists, countries and field codes are in `src/customerFiles/closedLists.json`; a .NET test compares it with Domain.
 - An action that cannot be undone uses `src/components/TwoSteps.tsx`. A tier is always text, never colour alone.
-- Filters are closed lists and live in the address. Never put a search term there.
+- Filters are closed lists and live in the address. They offer only values that this release writes (`filterOptions`). Never put a search term there.
 - Lists with pages use `src/components/PagedList.tsx`.
 - A title never has personal data: give `PageHeading` a `title` when its heading does.
 - One `PageHeading` per page: it sets the title and takes the focus. Use landmarks, real buttons and links, a visible
