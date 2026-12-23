@@ -74,16 +74,19 @@ Only the time can differ. A second run shows 200 skipped, 0 created and 0 submit
 | The usage, with exit code 2 | The command was mistyped. Nothing was done |
 
 ## Memory
-The container has a limit of 512 MiB for both processes. Measured on 2026-12-23 with images of the branch that added
-the command (two of the five runs with its final code), on a development machine, without swap, while four clients read the list without a pause:
+The container has a limit of 512 MiB for both processes. Measured on 2026-12-23 with images of the branch that added the
+command (two of the seven runs with its final code), on a development machine, without swap, while four clients read the
+list without a pause:
 
 | | MiB |
 | --- | --- |
-| Peak of the api alone, under that load | 88 to 91 |
-| Peak of the api and the seed together, in five runs | 179 to 185 |
+| Peak of the api alone, under that load | 88 to 91; once 172 |
+| Peak of the api and the seed together | 179 to 185 in six runs; 262 in the one that began at 172 |
 
-There was no out-of-memory event and no restart, and every one of the 14,256 requests of those runs got a 200. The peak
-is below the 400 MiB from which the seed would need a heap limit, so the command has none.
+The memory of the processes themselves (anonymous) was the same in the high run, 81 MiB at its end. There was no
+out-of-memory event and no restart, and every one of the 20,424 requests of those runs got a 200. The peak is below the
+400 MiB from which the seed would need a heap limit, so the command has none.
 
-In one more run the seed did not start, because a setting was missing in the test, and the api alone had reached 172 MiB.
-The seed adds about 95 MiB, so even then both would stay below 300 MiB.
+## Connections
+The api and the seed are two processes, and each opens at most 20 connections to PostgreSQL (VT-D-100). The seed works on
+one customer at a time and was seen with one.

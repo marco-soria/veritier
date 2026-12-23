@@ -212,3 +212,13 @@ This file is append-only, and CI checks it: the version on the base branch must 
 | --- | --- | --- |
 | VT-R-020 | An initial instead of a first name loses 107 of 240 matches, and no measured threshold solves it | Known weakness in ADR-0012; a possible later change of the rule, with a new version |
 | VT-R-021 | Demo data in production cannot be undone until Phase 4 can erase | A dry run and a backup first; `docs/runbooks/demo-data.md` |
+
+## 2026-12-23, connections to PostgreSQL
+
+| ID | Decision | Notes |
+| --- | --- | --- |
+| VT-D-100 | Each process opens at most 20 connections to PostgreSQL; `Maximum Pool Size` in the connection string overrides it | The default of Npgsql is 100, the same as the default `max_connections` of PostgreSQL, and idle connections stay open for 300 seconds. After 105 simultaneous creates the api held 98, and the seed command, a second process, was refused in CI (53300). With the limit it holds 20, all 105 succeed and the chain verifies. Creating a file with 10 at once, measured twice again: 24.6 and 24.0 ms (p50), 31.3 and 29.0 ms (p95); one at a time, 3.9 and 3.8 ms, 7.8 and 6.3 ms. These replace the times in VT-D-099 |
+
+| ID | Risk | Mitigation |
+| --- | --- | --- |
+| VT-R-022 | The PostgreSQL server is shared with other apps, and the total of their connections is not controlled from this repository | VeriTier takes at most 20 per process, 40 while the seed command runs. The limits of the other apps and of the server belong to `marcosoria-infra` |
