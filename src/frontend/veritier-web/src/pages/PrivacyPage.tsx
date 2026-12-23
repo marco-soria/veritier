@@ -15,6 +15,7 @@ export function PrivacyPage() {
         While you are signed in, the Microsoft sign-in library keeps your session in this browser tab. The session can
         include your name and email. It is removed when you sign out or close the tab.
       </p>
+      <p>If you choose a light or dark theme, your browser keeps that choice until you clear the data of this site.</p>
       <h2>The data you see</h2>
       <p>All customer data in VeriTier is synthetic. It describes no real person.</p>
       <h2>Deleting your account</h2>

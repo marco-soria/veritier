@@ -31,6 +31,7 @@ describe('signed out', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Privacy notice');
     expect(screen.getByRole('link', { name: contactEmail })).toHaveAttribute('href', `mailto:${contactEmail}`);
     expect(screen.getByText(/from the address you signed up with/)).toBeVisible();
+    expect(screen.getByText(/your browser keeps that choice/)).toBeVisible();
   });
 
   it.each(['/customer-files', '/customer-files/x', '/access'])('asks for a sign-in at %s', async (path) => {

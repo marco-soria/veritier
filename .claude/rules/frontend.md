@@ -5,15 +5,16 @@ paths:
 
 # Frontend
 
-The reasons are in ADR-0007.
+The reasons are in ADR-0007 and ADR-0011.
 
 - Import MSAL only in `src/auth/msalSession.tsx` and `src/redirect.ts`; ESLint checks it. Everything else uses
   `useAuthSession()`.
 - `/redirect.html` only finishes the redirect: no router, provider or api call.
 - Put no personal data in URLs, the console, or storage beyond MSAL's own session cache. Never render or log the user's
   name or email.
-- Call the api only through `src/api/client.ts`. Check the shape of every response, map each failure to one of its
-  outcomes, and never show text from the server.
+- Call the api only through `src/api/`, where every request uses `send` in `client.ts`. Check the shape of every
+  response, map each failure to one of its outcomes, and never show text from the server.
+- A save never redirects: `send` asks for its token with `redirect: false`. Every failure keeps the typed values.
 - A 401 offers a "Sign in again" button. Nothing redirects by itself after a rejected token.
 - Read ids from `/runtime-config.json`, never from build-time variables. The three patterns are in
   `src/runtimeConfig.ts` and in `docker/40-veritier-config.sh`: change both together.
@@ -21,6 +22,15 @@ The reasons are in ADR-0007.
 - The CSP has no `unsafe-inline`: no inline scripts, `<style>` elements or `style` attributes in HTML.
 - Set response headers only at server level in `docker/nginx.conf`: an `add_header` in a location drops all the others.
 - The access log has five fields. Add none that carries an address, a path or text from the caller.
+- Colours are the tokens in `src/styles.css` only; `vite/colours.test.ts` checks it. A new token has both themes and its
+  contrast in ADR-0011.
+- `public/theme.js` applies the stored theme before the first paint. It is not a module and shares its key with
+  `src/theme.ts`.
+- Reusable controls are in `src/components/ui/`, one file each, without knowledge of customer files or the api.
+- Forms have `method="post"`, and personal fields have `autocomplete="off"` and `spellcheck="false"`.
+- The api is the only validator. The SPA sends what was typed and owns the wording in `src/customerFiles/fieldMessages.ts`.
+- Closed lists, countries and field codes are in `src/customerFiles/closedLists.json`; a .NET test compares it with Domain.
+- A title never has personal data: give `PageHeading` a `title` when its heading does.
 - One `PageHeading` per page: it sets the title and takes the focus. Use landmarks, real buttons and links, a visible
   focus and live regions for status messages.
 - The contact address lives only in `src/contact.ts`. It is the one email address allowed in the repository.
