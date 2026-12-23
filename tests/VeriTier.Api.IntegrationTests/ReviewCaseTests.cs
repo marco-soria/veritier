@@ -2,10 +2,11 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using VeriTier.Adapters.Persistence;
+using VeriTier.Domain;
 
 namespace VeriTier.Api.IntegrationTests;
 
-/// <summary>Cases through the api and their audit trail. Every test has its own database.</summary>
+/// <summary>Cases through the api, their audit trail and the command <c>open-cases</c>. Every test has its own database.</summary>
 public sealed class ReviewCaseTests(PostgresFixture postgres) : IAsyncLifetime
 {
     private const string Files = "/api/v1/customer-files";
@@ -264,6 +265,93 @@ public sealed class ReviewCaseTests(PostgresFixture postgres) : IAsyncLifetime
             [.. (await GetAsync($"{Cases}{query}"))["items"]!.AsArray().Select(item => (Guid)item!["id"]!)];
     }
 
+    [Fact]
+    public async Task OpenCases_DryRunFirstAndSecondRun_OpenEachMissingCaseOnce()
+    {
+        var strong = await SubmitWithoutCaseAsync(StrongBody());
+        var weak = await SubmitWithoutCaseAsync(WeakBody());
+        await SubmitWithoutCaseAsync(Body());
+        await SubmitAsync(PepBody());
+        await CreateAsync(PepBody());
+        Assert.Equal(
+            new[] { $"missing case {strong}", $"missing case {weak}" }.Order(StringComparer.Ordinal),
+            (await AuditCheck.RunAsync(_factory.Services)).Order(StringComparer.Ordinal));
+        var entries = await EntriesAsync();
+
+        Assert.Equal(
+            $"Dry run: nothing is written.|To open: file {strong}|To open: file {weak}|Checked: 4|To open: 2|Already there: 1|Not needed: 1|Result: ready",
+            await OpenCasesAsync(0, dryRun: true));
+        Assert.Equal((1L, entries), (await CasesAsync(), await EntriesAsync()));
+
+        var before = DateTimeOffset.UtcNow;
+        Assert.Equal(
+            $"Opened: file {strong}|Opened: file {weak}|Checked: 4|Opened: 2|Already there: 1|Not needed: 1|Result: complete",
+            await OpenCasesAsync(0));
+        Assert.Equal((3L, entries + 2), (await CasesAsync(), await EntriesAsync()));
+        // In the name of the system, without roles and at the real time.
+        Assert.Equal("00000000-0000-4000-8000-0000000000e1:", await Database.ScalarAsync<string>(
+            _database, "SELECT actor_id || ':' || actor_roles FROM audit_entries ORDER BY sequence DESC LIMIT 1"));
+        Assert.True(await Database.ScalarAsync<DateTime>(
+            _database, "SELECT opened_at FROM review_cases ORDER BY id DESC LIMIT 1") >= before.UtcDateTime.AddMilliseconds(-1));
+        Assert.Empty(await AuditCheck.RunAsync(_factory.Services));
+
+        Assert.Equal("Checked: 4|Opened: 0|Already there: 3|Not needed: 1|Result: complete", await OpenCasesAsync(0));
+        Assert.Equal((3L, entries + 2), (await CasesAsync(), await EntriesAsync()));
+
+        // The case of the system is worked like any other.
+        await SendAsync(_analyst, HttpMethod.Post, $"{Cases}/{await CaseOfAsync(strong)}/start", new { version = 1 }, 200);
+    }
+
+    [Fact]
+    public async Task OpenCases_StoppedHalfWay_IsCompletedByTheNextRun()
+    {
+        var first = await SubmitWithoutCaseAsync(StrongBody());
+        var second = await SubmitWithoutCaseAsync(WeakBody());
+        await Database.ExecuteAsync(_database, $"""
+            ALTER TABLE audit_entries ADD CONSTRAINT synthetic_failure CHECK (sequence <= {await EntriesAsync() + 1})
+            """);
+
+        Assert.Equal(
+            $"Opened: file {first}|Stopped by an unexpected DbUpdateException. Run it again to complete it.", await OpenCasesAsync(1));
+        await Database.ExecuteAsync(_database, "ALTER TABLE audit_entries DROP CONSTRAINT synthetic_failure");
+
+        Assert.Equal(
+            $"Opened: file {second}|Checked: 2|Opened: 1|Already there: 1|Not needed: 0|Result: complete", await OpenCasesAsync(0));
+        Assert.Empty(await AuditCheck.RunAsync(_factory.Services));
+    }
+
+    [Fact]
+    public async Task OpenCases_BesideASubmission_BothSucceed()
+    {
+        var missing = await SubmitWithoutCaseAsync(StrongBody());
+        var draft = await CreateAsync(PepBody());
+
+        var results = await Database.RaceAsync(_database, UnitOfWork.AdvisoryLockKey,
+            () => OpenCasesAsync(0),
+            async () => (await SendAsync(_analyst, HttpMethod.Post, $"{Files}/{draft}/submission", new { version = 1 }, 200)).ToJsonString());
+
+        Assert.Equal($"Opened: file {missing}|Checked: 1|Opened: 1|Already there: 0|Not needed: 0|Result: complete", results[0]);
+        Assert.Equal(2, await CasesAsync());
+        Assert.Empty(await AuditCheck.RunAsync(_factory.Services));
+    }
+
+    [Fact]
+    public async Task OpenCases_TwiceAtOnce_OpenOneCase()
+    {
+        var file = await SubmitWithoutCaseAsync(StrongBody());
+
+        var results = await Database.RaceAsync(_database, UnitOfWork.AdvisoryLockKey, () => OpenCasesAsync(0), () => OpenCasesAsync(0));
+
+        Assert.Equal(
+            [
+                "Checked: 1|Opened: 0|Already there: 1|Not needed: 0|Result: complete",
+                $"Opened: file {file}|Checked: 1|Opened: 1|Already there: 0|Not needed: 0|Result: complete",
+            ],
+            results.Order(StringComparer.Ordinal));
+        Assert.Equal(1, await CasesAsync());
+        Assert.Empty(await AuditCheck.RunAsync(_factory.Services));
+    }
+
     private static JsonObject Body(string given = "Zyxwina", string family = "Testperson", string born = "1990-02-03")
     {
         var body = SyntheticFile.Body(givenName: given);
@@ -347,6 +435,13 @@ public sealed class ReviewCaseTests(PostgresFixture postgres) : IAsyncLifetime
         return id;
     }
 
+    private async Task<Guid> SubmitWithoutCaseAsync(JsonObject body)
+    {
+        var id = await CreateAsync(body);
+        await OlderRelease.SubmitAsync(_factory.Services, id, new Actor(new Guid(Analyst), [Role.Analyst]));
+        return id;
+    }
+
     private async Task<Guid> CaseOfAsync(Guid file) => (Guid)(await GetAsync($"{Files}/{file}/case"))["id"]!;
 
     private async Task<Guid> StartedAsync(JsonObject body)
@@ -378,4 +473,15 @@ public sealed class ReviewCaseTests(PostgresFixture postgres) : IAsyncLifetime
         Task<HttpResponseMessage> PostAsync(HttpClient client) => client.PostAsync(
             new Uri(path, UriKind.Relative), new StringContent(json, System.Text.Encoding.UTF8, "application/json"), _cancellationToken);
     }
+
+    private async Task<string> OpenCasesAsync(int exitCode, bool dryRun = false)
+    {
+        await using var output = new StringWriter();
+        Assert.Equal(exitCode, await OpenCasesCommand.RunAsync(_factory.Services, dryRun, output));
+        return output.ToString().ReplaceLineEndings("|").TrimEnd('|');
+    }
+
+    private Task<long> CasesAsync() => Database.ScalarAsync<long>(_database, "SELECT count(*) FROM review_cases");
+
+    private Task<long> EntriesAsync() => Database.ScalarAsync<long>(_database, "SELECT count(*) FROM audit_entries");
 }

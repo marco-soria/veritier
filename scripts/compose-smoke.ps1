@@ -200,6 +200,9 @@ try {
     $answer = "$(docker exec (Get-Container 'api') dotnet VeriTier.Api.dll seed --dry-run 2>&1)"
     Check 'seed --dry-run without a list refuses with exit code 1' (
         $LASTEXITCODE -eq 1 -and $answer.StartsWith('Refused: no screening list is published.')) "($LASTEXITCODE $answer)"
+    $answer = "$(docker exec (Get-Container 'api') dotnet VeriTier.Api.dll open-cases --dry-run 2>&1)"
+    Check 'open-cases --dry-run finds nothing to open with exit code 0' (
+        $LASTEXITCODE -eq 0 -and $answer -match 'Checked: 0 .*Result: ready') "($LASTEXITCODE $answer)"
     $answer = "$(docker exec (Get-Container 'api') dotnet VeriTier.Api.dll synthetic 2>&1)"
     Check 'An unknown command shows the usage with exit code 2' (
         $LASTEXITCODE -eq 2 -and $answer.StartsWith('Usage:')) "($LASTEXITCODE $answer)"

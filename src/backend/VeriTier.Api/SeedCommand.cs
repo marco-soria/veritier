@@ -8,6 +8,8 @@ internal enum StartMode
     Serve,
     Seed,
     SeedDryRun,
+    OpenCases,
+    OpenCasesDryRun,
     Usage,
 }
 
@@ -19,8 +21,10 @@ internal static class SeedCommand
 
     public const string Usage = """
         Usage:
-          dotnet VeriTier.Api.dll                    Serves the api. Settings can follow as --key=value.
-          dotnet VeriTier.Api.dll seed [--dry-run]   Creates the demo customers and ends. A dry run writes nothing.
+          dotnet VeriTier.Api.dll                          Serves the api. Settings can follow as --key=value.
+          dotnet VeriTier.Api.dll seed [--dry-run]         Creates the demo customers and ends.
+          dotnet VeriTier.Api.dll open-cases [--dry-run]   Opens the cases that submitted files are missing and ends.
+        A dry run writes nothing.
         """;
 
     /// <summary>
@@ -31,13 +35,15 @@ internal static class SeedCommand
     {
         ["seed"] => StartMode.Seed,
         ["seed", "--dry-run"] => StartMode.SeedDryRun,
+        ["open-cases"] => StartMode.OpenCases,
+        ["open-cases", "--dry-run"] => StartMode.OpenCasesDryRun,
         _ when args.All(argument => argument.StartsWith("--", StringComparison.Ordinal) && argument.IndexOf('=', StringComparison.Ordinal) > 2)
             => StartMode.Serve,
         _ => StartMode.Usage,
     };
 
     /// <summary>It does not migrate: the api that is running did.</summary>
-    public static async Task<int> RunAsync(IServiceProvider services, bool dryRun, TextWriter output)
+    public static Task<int> RunAsync(IServiceProvider services, bool dryRun, TextWriter output)
     {
         var seeder = new DemoDataSeeder(
             async work =>
@@ -47,9 +53,15 @@ internal static class SeedCommand
             },
             services.GetRequiredService<TimeProvider>(),
             output);
+        return EndAsync(output, () => seeder.RunAsync(dryRun, CancellationToken.None));
+    }
+
+    /// <summary>Runs a command to its exit code. False is incomplete.</summary>
+    public static async Task<int> EndAsync(TextWriter output, Func<Task<bool>> run)
+    {
         try
         {
-            return await seeder.RunAsync(dryRun, CancellationToken.None) ? 0 : Incomplete;
+            return await run() ? 0 : Incomplete;
         }
 #pragma warning disable CA1031 // The end of the program. The type only: a message could carry a value.
         catch (Exception exception)

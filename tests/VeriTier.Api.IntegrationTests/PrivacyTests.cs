@@ -247,6 +247,11 @@ public sealed class PrivacyTests(PostgresFixture postgres)
         }
 
         await SendAsync(admin, HttpMethod.Get, $"{cases}?status=Velumeplo", null, 400);
+        await using (var printed = new StringWriter())
+        {
+            Assert.Equal(0, await OpenCasesCommand.RunAsync(factory.Services, dryRun: false, printed));
+            output.Entries.Enqueue($"command:{printed}");
+        }
 
         await factory.DisposeAsync();
 

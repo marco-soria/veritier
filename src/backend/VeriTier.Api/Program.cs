@@ -36,7 +36,9 @@ await using var app = builder.Build();
 
 if (mode != StartMode.Serve)
 {
-    return await SeedCommand.RunAsync(app.Services, mode == StartMode.SeedDryRun, Console.Out);
+    return mode is StartMode.OpenCases or StartMode.OpenCasesDryRun
+        ? await OpenCasesCommand.RunAsync(app.Services, mode == StartMode.OpenCasesDryRun, Console.Out)
+        : await SeedCommand.RunAsync(app.Services, mode == StartMode.SeedDryRun, Console.Out);
 }
 
 app.UseForwardedHeaders();
