@@ -23,6 +23,7 @@ leaves open how entries are appended when several requests save at the same time
 - Audited writes run one at a time, so transactions must stay short.
 - An entry has the time at which its use case started. When requests wait for the lock, a later sequence can have a
   slightly earlier time; the sequence is the order.
+- A commit reads only the sequence and the hash of the last entry, so a release tolerates entries written by a newer one.
 - A database owner can drop the triggers or rebuild the whole chain. The chain does not prevent that.
 - Deleting entries from the end is not visible in the chain alone.
 

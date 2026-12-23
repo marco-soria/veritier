@@ -11,6 +11,8 @@ The reasons are in ADR-0002 and ADR-0004.
 - Query side: implement query ports with `AsNoTracking` and project straight to the read model.
 - Save the audit entry in the same transaction as the state change it records. Only `UnitOfWork` saves; it takes the audit
   lock before any row lock (ADR-0010).
+- A commit reads only what the chain needs from the last audit entry, its sequence and hash, so a release tolerates
+  entries written by a newer one.
 - Tell unique violations apart by constraint name, and rethrow the ones that are not expected.
 - Migrations are additive: no dropped or renamed columns or tables that the running version still uses. They run at
   startup under an advisory lock.

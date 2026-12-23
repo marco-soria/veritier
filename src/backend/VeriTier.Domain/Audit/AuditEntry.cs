@@ -20,6 +20,11 @@ public sealed record AuditFact(
     string? StateBefore,
     string? StateAfter);
 
+#pragma warning disable CA1819 // The bytes as PostgreSQL stores them.
+/// <summary>All that the next entry needs from the last one. A newer release may have written the rest (ADR-0010).</summary>
+public sealed record AuditLink(long Sequence, byte[] Hash);
+#pragma warning restore CA1819
+
 /// <summary>One link of the audit chain (ADR-0004, ADR-0010). Entries are only ever added.</summary>
 public sealed class AuditEntry
 {
@@ -57,7 +62,7 @@ public sealed class AuditEntry
     public byte[] Hash { get; private set; } = null!;
 #pragma warning restore CA1819
 
-    public static AuditEntry Append(AuditEntry? last, AuditFact fact)
+    public static AuditEntry Append(AuditLink? last, AuditFact fact)
     {
         ArgumentNullException.ThrowIfNull(fact);
         var entry = new AuditEntry

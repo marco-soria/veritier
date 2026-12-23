@@ -288,6 +288,25 @@ public sealed class CustomerFileTests(PostgresFixture postgres) : IAsyncLifetime
         await AssertRowsAsync(files: 1, entries: 1);
     }
 
+    [Fact]
+    public async Task CreateAndEdit_LastActionUnknownToThisBuild_AppendToIt()
+    {
+        var id = await CreateAsync("ZZ000001");
+
+        await AppendUnknownActionAsync();
+        await AssertStatusAsync(200, PutAsync(_analyst, id, version: 1));
+        await AppendUnknownActionAsync();
+        await CreateAsync("ZZ000002");
+
+        Assert.Equal(
+            "1:CustomerFileCreated,2:ActionOfANewerRelease,3:CustomerFileEdited,4:ActionOfANewerRelease,5:CustomerFileCreated",
+            await Database.ScalarAsync<string>(_database,
+                "SELECT string_agg(sequence || ':' || action, ',' ORDER BY sequence) FROM audit_entries"));
+        Assert.Equal(4, await Database.ScalarAsync<long>(_database,
+            "SELECT count(*) FROM audit_entries AS entry JOIN audit_entries AS last "
+            + "ON last.sequence = entry.sequence - 1 AND last.hash = entry.previous_hash"));
+    }
+
     [Theory]
     [InlineData("UPDATE audit_entries SET action = 'Other'")]
     [InlineData("DELETE FROM audit_entries")]
@@ -356,6 +375,13 @@ public sealed class CustomerFileTests(PostgresFixture postgres) : IAsyncLifetime
 
     private Task<HttpResponseMessage> PutAsync(HttpClient client, Guid id, int version, string? number = null) =>
         client.PutAsJsonAsync($"{Files}/{id}", SyntheticFile.Body(number, version), _cancellationToken);
+
+    // The hash only has to be a new one: this build cannot read the entry to verify it.
+    private Task AppendUnknownActionAsync() => Database.ExecuteAsync(_database, """
+        INSERT INTO audit_entries (sequence, time, actor_id, actor_roles, action, entity_type, entity_id, previous_hash, hash)
+        SELECT sequence + 1, time, actor_id, actor_roles, 'ActionOfANewerRelease', 'Other', entity_id, hash, sha256(hash)
+        FROM audit_entries ORDER BY sequence DESC LIMIT 1
+        """);
 
     private async Task AssertRowsAsync(long files, long entries)
     {

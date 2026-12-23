@@ -47,7 +47,7 @@ public sealed class AuditEntryTests
     public void Append_NextEntry_FollowsTheLast()
     {
         var first = AuditEntry.Append(null, _fact);
-        var second = AuditEntry.Append(first, _fact);
+        var second = AuditEntry.Append(new AuditLink(first.Sequence, first.Hash), _fact);
 
         Assert.Equal(2, second.Sequence);
         Assert.Equal(first.Hash, second.PreviousHash);
