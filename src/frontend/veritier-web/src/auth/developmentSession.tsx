@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
+import { Button } from '../components/Button.tsx';
 import { PageHeading } from '../layout/PageHeading.tsx';
 import { AuthSessionContext, SignInRequiredError, type AuthSession } from './AuthSession.ts';
 
@@ -63,24 +64,21 @@ export function DevelopmentSession({ children }: { children: ReactNode }) {
         <main>
           <PageHeading>Development sign-in</PageHeading>
           <p>Choose an identity. These exist only on a development machine.</p>
-          <ul className="choices">
+          <ul className="grid gap-3">
             {identities.map(({ user, label }) => (
-              <li key={user}>
-                <button type="button" onClick={() => void choose(user)}>
-                  {label}
-                </button>
+              <li key={user} className="grid">
+                <Button onClick={() => void choose(user)}>{label}</Button>
               </li>
             ))}
           </ul>
-          <button
-            type="button"
-            className="secondary"
+          <Button
+            variant="secondary"
             onClick={() => {
               setChoosing(false);
             }}
           >
             Cancel
-          </button>
+          </Button>
         </main>
       ) : (
         children

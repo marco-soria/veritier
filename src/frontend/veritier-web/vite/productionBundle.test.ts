@@ -38,4 +38,16 @@ describe('the production bundle', () => {
       expect(text, name).not.toMatch(/<style|\sstyle=|\son[a-z]+=/i);
     }
   });
+
+  it('applies the theme before the first paint on both pages', () => {
+    for (const { name, text } of files.filter((file) => file.name.endsWith('.html'))) {
+      expect(text, name).toMatch(/<script src="\/theme\.js"><\/script>[^]*<link rel="stylesheet"/);
+    }
+  });
+
+  it('has no data: address, which the CSP refuses', () => {
+    for (const { name, text } of files.filter((file) => /\.(?:html|css)$/.test(file.name))) {
+      expect(text, name).not.toMatch(/data:[a-z]+\//i);
+    }
+  });
 });

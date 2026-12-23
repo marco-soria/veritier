@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getMyAccess, type ApiFailure, type ApiResult, type MyAccess } from '../api/client.ts';
 import { useAuthSession } from '../auth/AuthSession.ts';
+import { Button } from '../components/Button.tsx';
 import { PageHeading } from '../layout/PageHeading.tsx';
 
 export function AccessPage() {
@@ -33,16 +34,8 @@ export function AccessPage() {
         {result?.kind === 'ok' && <Access access={result.value} />}
         {result && result.kind !== 'ok' && <p>{messageFor(result)}</p>}
       </div>
-      {result?.kind === 'signInAgain' && (
-        <button type="button" onClick={() => void signIn()}>
-          Sign in again
-        </button>
-      )}
-      {(result?.kind === 'error' || result?.kind === 'tooManyRequests') && (
-        <button type="button" onClick={retry}>
-          Try again
-        </button>
-      )}
+      {result?.kind === 'signInAgain' && <Button onClick={() => void signIn()}>Sign in again</Button>}
+      {(result?.kind === 'error' || result?.kind === 'tooManyRequests') && <Button onClick={retry}>Try again</Button>}
     </>
   );
 }
@@ -55,7 +48,7 @@ function Access({ access }: { access: MyAccess }) {
       ) : (
         <>
           <p>{access.roles.length === 1 ? 'Your role:' : 'Your roles:'}</p>
-          <ul>
+          <ul className="list-disc pl-6">
             {access.roles.map((role) => (
               <li key={role}>{role}</li>
             ))}

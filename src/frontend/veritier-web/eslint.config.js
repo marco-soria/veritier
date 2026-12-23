@@ -21,6 +21,10 @@ export default defineConfig(
       ],
     },
   },
+  {
+    files: ['public/**/*.js'],
+    languageOptions: { sourceType: 'script', globals: { document: 'readonly', localStorage: 'readonly' } },
+  },
   // Vitest's expect(object.method) takes the method without calling it.
   { files: ['**/*.test.{ts,tsx}'], rules: { '@typescript-eslint/unbound-method': 'off' } },
 );
