@@ -17,6 +17,7 @@ test('sign-in through the bridge, reload, sign-out and Back work under the produ
     tokens.push(route.request().headers().authorization);
     await route.fulfill({ json: { userId: 'synthetic', roles: ['Analyst'], isGuest: false } });
   });
+  await page.route('/api/v1/customer-files', (route) => route.fulfill({ json: { items: [], next: null } }));
   const role = page.getByRole('main').getByRole('listitem');
   const signIn = page.getByRole('button', { name: 'Sign in' });
   const expectNoPersonalData = async () => {
@@ -25,10 +26,11 @@ test('sign-in through the bridge, reload, sign-out and Back work under the produ
     expect(content).not.toContain(syntheticEmail);
   };
 
-  await page.goto('/');
+  // Sign-in comes back to the page it started from.
+  await page.goto('/access');
   await signIn.click();
   await expect(role).toHaveText(['Analyst']);
-  await expect(page).toHaveURL('/');
+  await expect(page).toHaveURL('/access');
   expect(entra.authorize?.searchParams.get('redirect_uri')).toBe(`${origin}/redirect.html`);
   expect(new Set(tokens)).toEqual(new Set(['Bearer synthetic-access-token']));
   await expectNoPersonalData();
@@ -38,13 +40,17 @@ test('sign-in through the bridge, reload, sign-out and Back work under the produ
   await expect(role).toHaveText(['Analyst']);
   await expectNoPersonalData();
 
+  await page.goto('/');
+  await expect(page).toHaveURL('/customer-files');
+  await expect(page.getByText('There are no customer files yet.')).toBeVisible();
+
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(signIn).toBeVisible();
   expect(entra.logout?.searchParams.get('post_logout_redirect_uri')).toBe(`${origin}/`);
 
   await page.goBack();
   await expect(signIn).toBeVisible();
-  await expect(role).toHaveCount(0);
+  await expect(page.getByRole('navigation')).toHaveCount(0);
 
   expect(consoleOutput).toEqual([]);
 });

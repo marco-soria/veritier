@@ -86,6 +86,19 @@ describe('createMsalActions', () => {
     });
   });
 
+  it('never redirects for a save, and still may for the next read', async () => {
+    const client = fakeClient({ acquireTokenSilent: interactionRequired });
+    const actions = createMsalActions(client, scope, 'none');
+
+    await expect(actions.getAccessToken({ redirect: false })).rejects.toThrow(SignInRequiredError);
+    expect(client.acquireTokenRedirect).not.toHaveBeenCalled();
+
+    void actions.getAccessToken();
+    await vi.waitFor(() => {
+      expect(client.acquireTokenRedirect).toHaveBeenCalledOnce();
+    });
+  });
+
   it.each(['succeeded', 'failed'] as const)('does not go back to Entra after a redirect that %s', async (redirect) => {
     const client = fakeClient({ acquireTokenSilent: interactionRequired });
 
@@ -124,9 +137,9 @@ describe('createMsalActions', () => {
 });
 
 describe('MsalSession', () => {
-  const renderApp = (client: IPublicClientApplication, redirect: 'none' | 'failed' = 'none') =>
+  const renderApp = (client: IPublicClientApplication, redirect: 'none' | 'failed' = 'none', path = '/') =>
     render(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[path]}>
         <MsalSession client={client} apiScope={scope} redirect={redirect}>
           <App />
         </MsalSession>
@@ -139,7 +152,7 @@ describe('MsalSession', () => {
     );
     vi.stubGlobal('fetch', () => Promise.resolve(Response.json({ roles: ['Analyst'], isGuest: false })));
 
-    renderApp(fakeClient());
+    renderApp(fakeClient(), 'none', '/access');
 
     expect(await screen.findByText('Analyst')).toBeVisible();
     const output = document.documentElement.outerHTML + JSON.stringify(consoleCalls.map((spy) => spy.mock.calls));

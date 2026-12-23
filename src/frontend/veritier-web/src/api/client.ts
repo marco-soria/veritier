@@ -1,4 +1,4 @@
-import { SignInRequiredError } from '../auth/AuthSession.ts';
+import { SignInRequiredError, type AuthSession } from '../auth/AuthSession.ts';
 
 export type ApiFailure =
   | { kind: 'signInAgain' }
@@ -6,29 +6,47 @@ export type ApiFailure =
   | { kind: 'tooManyRequests'; retryAfterSeconds: number | null }
   | { kind: 'error' };
 
-export type ApiResult<T> = { kind: 'ok'; value: T } | ApiFailure;
+export type ApiResult<T, F = never> = { kind: 'ok'; value: T } | ApiFailure | F;
 
 export interface MyAccess {
   roles: string[];
   isGuest: boolean;
 }
 
-type GetAccessToken = () => Promise<string>;
+export type GetAccessToken = AuthSession['getAccessToken'];
 
-/** Every failure becomes one of four outcomes. The response's own error text is never read. */
-async function get<T>(
-  path: string,
-  getAccessToken: GetAccessToken,
-  parse: (body: unknown) => T | null,
-): Promise<ApiResult<T>> {
+interface ApiRequest<T, F> {
+  path: string;
+  getAccessToken: GetAccessToken;
+  signal?: AbortSignal | undefined;
+  /** Without it the request is a GET. */
+  write?: { method: 'POST' | 'PUT'; body: object };
+  /** Null when the shape is wrong. */
+  parse: (body: unknown) => T | null;
+  /** The outcomes that only this request has. Null for a failure that every request can have. */
+  readFailure?: (response: Response) => Promise<F | null>;
+}
+
+/** Every failure becomes one of the outcomes. The response's own error text is never read. */
+export async function send<T, F = never>(request: ApiRequest<T, F>): Promise<ApiResult<T, F>> {
+  const { write } = request;
   try {
-    const token = await getAccessToken();
-    const response = await fetch(path, { headers: { Accept: 'application/json', Authorization: `Bearer ${token}` } });
+    // A save never leaves the page by itself: the form still holds what the user typed.
+    const token = await (write ? request.getAccessToken({ redirect: false }) : request.getAccessToken());
+    const response = await fetch(request.path, {
+      headers: {
+        Accept: 'application/json',
+        Authorization: `Bearer ${token}`,
+        ...(write && { 'Content-Type': 'application/json' }),
+      },
+      ...(write && { method: write.method, body: JSON.stringify(write.body) }),
+      signal: request.signal ?? null,
+    });
     if (!response.ok) {
-      return failureFor(response);
+      return (await request.readFailure?.(response)) ?? failureFor(response);
     }
 
-    const value = parse(await response.json());
+    const value = request.parse(await response.json());
     return value === null ? { kind: 'error' } : { kind: 'ok', value };
   } catch (error) {
     return { kind: error instanceof SignInRequiredError ? 'signInAgain' : 'error' };
@@ -50,8 +68,11 @@ function failureFor(response: Response): ApiFailure {
   }
 }
 
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null;
+
 function parseMyAccess(body: unknown): MyAccess | null {
-  if (typeof body !== 'object' || !body || !('roles' in body) || !('isGuest' in body)) {
+  if (!isRecord(body)) {
     return null;
   }
 
@@ -63,4 +84,5 @@ function parseMyAccess(body: unknown): MyAccess | null {
     : null;
 }
 
-export const getMyAccess = (getAccessToken: GetAccessToken) => get('/api/v1/me', getAccessToken, parseMyAccess);
+export const getMyAccess = (getAccessToken: GetAccessToken, signal?: AbortSignal) =>
+  send({ path: '/api/v1/me', getAccessToken, signal, parse: parseMyAccess });

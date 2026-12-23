@@ -15,6 +15,7 @@ ADRs are binding. To change one, write a new ADR that supersedes it and set the 
 | [0008](0008-build-once-and-publish-by-digest.md) | Build once and publish by digest | Accepted |
 | [0009](0009-document-fingerprints.md) | Document fingerprints | Accepted |
 | [0010](0010-appending-to-the-audit-chain.md) | Appending to the audit chain | Accepted |
+| [0011](0011-styling-and-themes.md) | Styling and themes | Accepted |
 
 ## Template
 Name the file `nnnn-short-title.md`, keep it to one page and add it to the index.

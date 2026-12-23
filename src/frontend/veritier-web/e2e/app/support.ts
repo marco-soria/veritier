@@ -1,0 +1,70 @@
+import { AxeBuilder } from '@axe-core/playwright';
+import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
+
+/** Opens the page signed out and signs in from there. A reload signs out: the development token is only in memory. */
+export async function signInAs(page: Page, identity: string, path = '/access') {
+  await page.goto(path);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: identity, exact: true }).click();
+  // The identity list is a list too: without this, a test could take it for the page's own.
+  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+}
+
+export async function expectNoViolations(page: Page) {
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+}
+
+export async function tabTo(target: Locator) {
+  await expect(target).toBeVisible();
+  for (let presses = 0; presses < 40; presses++) {
+    await target.page().keyboard.press('Tab');
+    if (await target.evaluate((element) => element === document.activeElement)) {
+      return;
+    }
+  }
+  throw new Error('Tab never reached the control.');
+}
+
+let numbers = 0;
+
+/** Unique in the run's database, and obviously synthetic. */
+export const newDocumentNumber = () => `ZZ${process.pid.toString()}X${(++numbers).toString().padStart(6, '0')}`;
+
+export const syntheticFile = () => ({
+  givenName: 'Zyxwina',
+  familyName: 'Testperson',
+  dateOfBirth: '1990-02-03',
+  nationality: 'PE',
+  countryOfResidence: 'BR',
+  documentType: 'Passport',
+  documentIssuingCountry: 'PE',
+  documentNumber: newDocumentNumber(),
+  occupation: 'Retired',
+  expectedMonthlyVolumeUsd: 'Under1000',
+  sourceOfFunds: 'Pension',
+  isPoliticallyExposed: false,
+});
+
+/** The second analyst, straight at the api. */
+export async function secondAnalyst(request: APIRequestContext) {
+  const answer = await request.post('/dev/token', { data: { user: 'analyst2' } });
+  const { accessToken } = (await answer.json()) as { accessToken: string };
+  const headers = { Authorization: `Bearer ${accessToken}` };
+
+  return {
+    create: async (change: Partial<ReturnType<typeof syntheticFile>> = {}) => {
+      const response = await request.post('/api/v1/customer-files', {
+        headers,
+        data: { ...syntheticFile(), ...change },
+      });
+      expect(response.status()).toBe(201);
+      return ((await response.json()) as { id: string }).id;
+    },
+    edit: async (id: string, change: object) => {
+      const path = `/api/v1/customer-files/${id}`;
+      const current = (await (await request.get(path, { headers })).json()) as object;
+      const response = await request.put(path, { headers, data: { ...current, ...change } });
+      expect(response.status()).toBe(200);
+    },
+  };
+}

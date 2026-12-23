@@ -142,3 +142,16 @@ This file is append-only, and CI checks it: the version on the base branch must 
 | VT-R-012 | Losing the document hash key ends duplicate detection for existing files | Password manager; ADR-0009 |
 | VT-R-013 | Whoever has both the key and the database can recover document numbers by trying them | The key is never in VeriTier's database, that database's backups or the repository. Dokploy's backup holds it in the same private bucket as the database backups, accepted because all data is synthetic |
 | VT-R-014 | Audited writes run one at a time | Short transactions; measured with the seed data in Brief #09 |
+
+## 2026-12-23, Brief #06
+
+| ID | Decision | Notes |
+| --- | --- | --- |
+| VT-D-071 | Tailwind CSS 4 with semantic tokens only; no component library for now | ADR-0011; closes the open part of VT-D-039. shadcn/ui on Base UI is postponed: reconsider it at the first modal dialog, tabs or searchable select, expected in Phase 3 |
+| VT-D-072 | Light and dark themes: the system's until the user chooses, applied before the first paint | ADR-0011 |
+| VT-D-073 | VT monogram in FinGuard's style, as an SVG in the header and the favicon | |
+| VT-D-074 | The server is the only validator; the SPA owns the wording of each code | Follows VT-D-068. An empty document number is left out, because the api answers `required` only to a missing one |
+| VT-D-075 | Closed lists are one JSON file in the SPA, compared with Domain by a test | |
+| VT-D-076 | Page titles never carry personal data, and forms never use GET | |
+| VT-D-077 | Saving never redirects to Entra by itself, and every failure keeps the typed values; signing in again clears the form | ADR-0011. Reads may still redirect, as in ADR-0007 |
+| VT-D-078 | The loaded access belongs to one signed-in user and is dropped on sign-out or when the user changes | `AuthSession` has an opaque `userKey` for this, never shown or logged |

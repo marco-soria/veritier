@@ -113,6 +113,7 @@ try {
         @('/assets/missing.js', 404, 'no-cache'),
         @('/missing.png', 404, 'no-cache'),
         @('/dev/token', 404, 'no-cache'),
+        @('/theme.js', 200, 'no-cache'),
         @('/version.json', 200, 'no-store'),
         @('/runtime-config.json', 200, 'no-store'),
         @('/redirect.html', 200, 'no-store'),

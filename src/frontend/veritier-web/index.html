@@ -4,13 +4,17 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
+    <!-- The page token of each theme. -->
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#09090b" media="(prefers-color-scheme: dark)" />
     <meta name="description" content="A KYC/AML onboarding workbench with synthetic data. Portfolio project." />
+    <script src="/theme.js"></script>
     <title>VeriTier</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <script type="module" src="/src/main.tsx"></script>
   </head>
   <body>
-    <div id="root"><p>Loading…</p></div>
-    <noscript>VeriTier needs JavaScript.</noscript>
+    <div id="root"><p class="p-4">Loading…</p></div>
+    <noscript><p class="p-4">VeriTier needs JavaScript.</p></noscript>
   </body>
 </html>

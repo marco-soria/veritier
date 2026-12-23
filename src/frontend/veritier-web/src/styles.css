@@ -1,112 +1,66 @@
-:root {
-  color-scheme: light dark;
-  --background: #ffffff;
-  --surface: #f1f4f8;
-  --text: #1a2230;
-  --muted: #4a5568;
-  --accent: #1d4f91;
-  --on-accent: #ffffff;
-  --border: #6b7688;
+@import 'tailwindcss' source(none);
+@source './';
+@source not './**/*.test.*';
+@source '../index.html';
+@source '../redirect.html';
 
-  font-family: system-ui, sans-serif;
-  line-height: 1.5;
+/* The only colours there are (ADR-0011). The first value is the light theme's. */
+@theme {
+  --color-*: initial;
+  --color-page: light-dark(#ffffff, #09090b);
+  --color-surface: light-dark(#f4f4f5, #18181b);
+  --color-ink: light-dark(#18181b, #fafafa);
+  --color-ink-muted: light-dark(#52525c, #9f9fa9);
+  --color-line: light-dark(#d4d4d8, #3f3f46);
+  --color-control: light-dark(#71717b, #71717b);
+  --color-accent: light-dark(#432dd7, #7c86ff);
+  --color-accent-hover: light-dark(#372aac, #a3b3ff);
+  --color-on-accent: light-dark(#ffffff, #09090b);
+  --color-danger: light-dark(#c10007, #ff6467);
+  --color-danger-surface: light-dark(#fef2f2, #460809);
+  --color-danger-link: light-dark(#432dd7, #ffffff);
+  --color-focus: light-dark(#432dd7, #7c86ff);
 }
 
-@media (prefers-color-scheme: dark) {
+@layer base {
+  /* Rules, not script: the build rewrites light-dark() and has to see each color-scheme. */
   :root {
-    --background: #11161f;
-    --surface: #1b2331;
-    --text: #e8ecf2;
-    --muted: #b3bdcc;
-    --accent: #9cc3f5;
-    --on-accent: #11161f;
-    --border: #8592a6;
+    color-scheme: light dark;
   }
-}
 
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
+  :root[data-theme='light'] {
+    color-scheme: light;
+  }
 
-body {
-  margin: 0;
-  background: var(--background);
-  color: var(--text);
-}
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+  }
 
-header,
-main,
-footer {
-  max-width: 44rem;
-  margin: 0 auto;
-  padding: 1rem;
-}
+  body {
+    @apply bg-page text-ink;
+  }
 
-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  min-height: 4.5rem;
-}
+  main {
+    @apply mx-auto max-w-4xl space-y-4 p-4;
+  }
 
-footer {
-  margin-top: 2rem;
-  border-top: 1px solid var(--border);
-  color: var(--muted);
-}
+  h1 {
+    @apply text-2xl font-bold wrap-break-word;
+  }
 
-a {
-  color: var(--accent);
-}
+  h2 {
+    @apply pt-2 text-lg font-semibold;
+  }
 
-.brand {
-  font-size: 1.25rem;
-  font-weight: 700;
-  text-decoration: none;
-}
+  a {
+    @apply text-accent underline hover:text-accent-hover;
+  }
 
-.notice {
-  padding: 0.75rem 1rem;
-  border-left: 4px solid var(--accent);
-  background: var(--surface);
-}
+  button {
+    @apply cursor-pointer;
+  }
 
-button {
-  min-height: 2.75rem;
-  padding: 0.5rem 1.25rem;
-  border: 1px solid var(--accent);
-  border-radius: 0.375rem;
-  background: var(--accent);
-  color: var(--on-accent);
-  font: inherit;
-  cursor: pointer;
-}
-
-button.secondary {
-  background: transparent;
-  color: var(--accent);
-}
-
-:focus-visible {
-  outline: 3px solid var(--accent);
-  outline-offset: 3px;
-}
-
-.choices {
-  display: grid;
-  gap: 0.75rem;
-  padding: 0;
-  list-style: none;
-}
-
-.choices button {
-  width: 100%;
-}
-
-[hidden] {
-  display: none;
+  :focus-visible {
+    @apply outline-3 outline-offset-2 outline-focus;
+  }
 }

@@ -54,7 +54,7 @@ export function createMsalActions(
   return {
     signIn: () => client.loginRedirect(request),
     signOut: () => client.logoutRedirect({ account: currentAccount() }),
-    async getAccessToken() {
+    async getAccessToken(options) {
       const account = currentAccount();
       if (!account) {
         throw new SignInRequiredError();
@@ -69,7 +69,7 @@ export function createMsalActions(
           throw error;
         }
 
-        if (!mayRedirect) {
+        if (!mayRedirect || options?.redirect === false) {
           throw new SignInRequiredError();
         }
       }
@@ -106,17 +106,21 @@ function Session({ client, apiScope, redirect, children }: MsalSessionProps) {
   const actions = useMemo(() => createMsalActions(client, apiScope, redirect), [client, apiScope, redirect]);
   const state = inProgress !== InteractionStatus.None ? 'loading' : accounts.length > 0 ? 'signedIn' : 'signedOut';
 
+  // MSAL's id for the account: no name and no email.
+  const userKey = (client.getActiveAccount() ?? accounts[0])?.homeAccountId ?? null;
+
   const session = useMemo<AuthSession>(
     () => ({
       ...actions,
       state,
+      userKey,
       signInFailed,
       signIn: () =>
         actions.signIn().catch(() => {
           setSignInFailed(true);
         }),
     }),
-    [actions, state, signInFailed],
+    [actions, state, userKey, signInFailed],
   );
 
   return <AuthSessionContext value={session}>{children}</AuthSessionContext>;

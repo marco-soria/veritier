@@ -7,10 +7,11 @@ workflow: screening, explainable risk scoring, four-eyes approval and a tamper-e
 > product and gives no legal advice.
 
 ## Status
-The api creates, edits and lists customer files in draft, and every change adds one entry to a tamper-evident audit trail
-in the same transaction. The web app signs in with Entra External ID and shows what the user may do; it has no customer
-screens yet. Both are in a generated Compose file, and every green commit on `main` publishes their tested images and
-deploys them to <https://veritier.marcosoria.dev>. There are no screening, risk or case features yet.
+The api creates, edits and lists customer files in draft, and every change adds one entry to a tamper-evident audit
+trail in the same transaction. The web app signs in with Entra External ID: analysts and reviewers list, open, create
+and edit files, everyone else reads them, and it has a light and a dark theme. Both are in a generated Compose file, and
+every green commit on `main` publishes their tested images and deploys them to <https://veritier.marcosoria.dev>. There
+are no screening, risk or case features yet.
 
 ## Run it locally
 You need the .NET SDK from `global.json`, Docker, PowerShell 7, the Aspire CLI 17.0.1, Node 26 and pnpm 12.
