@@ -16,7 +16,7 @@ COPY vite ./vite
 COPY src ./src
 RUN pnpm run build
 
-FROM nginxinc/nginx-unprivileged:stable-alpine@sha256:e2a8fca8aa356d66159aaf8a877a9c126773635adf210503eefaaeaffeed6ad7
+FROM nginxinc/nginx-unprivileged:stable-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03
 COPY --from=build /src/dist /usr/share/nginx/html
 # The full commit SHA from CI; "dev" for local builds.
 ARG VERITIER_SHA=dev
