@@ -1,0 +1,18 @@
+<!doctype html>
+<!-- The MSAL redirect bridge (ADR-0007): no router, no provider, no api call. Served without COOP. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Signing in to VeriTier</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script type="module" src="/src/redirect.ts"></script>
+  </head>
+  <body>
+    <main>
+      <p id="progress" role="status">Completing sign-in…</p>
+      <p id="failure" role="alert" hidden>Sign-in could not be completed. <a href="/">Go to VeriTier</a></p>
+    </main>
+  </body>
+</html>
