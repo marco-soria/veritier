@@ -1,0 +1,54 @@
+namespace VeriTier.Domain;
+
+/// <summary>A value, or an expected failure. Bugs and infrastructure faults throw instead.</summary>
+/// <remarks>Not a record, so <c>ToString()</c> never prints the value.</remarks>
+public sealed class Result<T>
+{
+    private readonly T? _value;
+
+    private Result(T? value, Failure? failure)
+    {
+        _value = value;
+        Failure = failure;
+    }
+
+    public Failure? Failure { get; }
+
+    public T Value => Failure is null ? _value! : throw new InvalidOperationException("A failed result has no value.");
+
+#pragma warning disable CA2225 // The conversions are the only way to make a result, so named alternatives would add a second one.
+    public static implicit operator Result<T>(T value) => new(value, null);
+
+    public static implicit operator Result<T>(Failure failure) => new(default, failure);
+#pragma warning restore CA2225
+}
+
+/// <summary>Holds codes and ids only, never a submitted value.</summary>
+public abstract record Failure;
+
+public sealed record InvalidFields(IReadOnlyList<FieldError> Errors) : Failure
+{
+    public InvalidFields(string field, string code)
+        : this([new FieldError(field, code)])
+    {
+    }
+}
+
+public sealed record NotFound : Failure;
+
+public sealed record StaleVersion : Failure;
+
+public sealed record DuplicateDocument(Guid ExistingId) : Failure;
+
+public sealed record FieldError(string Field, string Code);
+
+/// <summary>What is wrong with a field. The SPA owns the wording.</summary>
+public static class FieldCodes
+{
+    public const string Required = "required";
+    public const string Invalid = "invalid";
+    public const string TooShort = "too_short";
+    public const string TooLong = "too_long";
+    public const string UnderAge = "under_age";
+    public const string OverAge = "over_age";
+}
