@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
@@ -44,6 +44,14 @@ describe('signed out', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(session.signIn).toHaveBeenCalledOnce();
+  });
+
+  it('has one link home, named by its text', () => {
+    renderApp('/privacy');
+
+    const link = within(screen.getByRole('banner')).getByRole('link', { name: 'VeriTier' });
+    expect(link).toHaveAttribute('href', '/');
+    expect(link.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
   });
 
   it('shows the privacy page with the deletion contact', () => {
