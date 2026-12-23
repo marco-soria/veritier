@@ -1,0 +1,37 @@
+using Microsoft.AspNetCore.Http.HttpResults;
+using VeriTier.Domain;
+
+namespace VeriTier.Api.Endpoints;
+
+/// <summary>The response for each expected failure.</summary>
+internal static class Problems
+{
+    // Codes and ids only: a failure never repeats a submitted value.
+    public static ProblemHttpResult From(Failure failure) => failure switch
+    {
+        InvalidFields invalid => Problem(
+            StatusCodes.Status400BadRequest, "Some fields are not valid.", "invalid_fields", ("errors", invalid.Errors)),
+        CustomerFileNotFound => Problem(StatusCodes.Status404NotFound, "The customer file does not exist.", "customer_file_not_found"),
+        StaleVersion => Problem(
+            StatusCodes.Status409Conflict, "The customer file changed since it was read.", "stale_version"),
+        DuplicateDocument duplicate => Problem(
+            StatusCodes.Status409Conflict,
+            "Another customer file has this document.",
+            "duplicate_document",
+            ("existingId", duplicate.ExistingId)),
+        ScreeningListNotFound => Problem(
+            StatusCodes.Status404NotFound, "The screening list does not exist.", "screening_list_not_found"),
+        EditionAlreadyPublished published => Problem(
+            StatusCodes.Status409Conflict,
+            "This edition is already published.",
+            "edition_already_published",
+            ("existingId", published.ExistingId)),
+        EditionChanged => Problem(
+            StatusCodes.Status409Conflict, "The available edition is another one.", "edition_changed"),
+        _ => throw new InvalidOperationException($"No response for the failure {failure.GetType().Name}."),
+    };
+
+    private static ProblemHttpResult Problem(int status, string title, string code, params (string Key, object? Value)[] extensions) =>
+        TypedResults.Problem(statusCode: status, title: title, extensions:
+            [new("code", code), .. extensions.Select(item => KeyValuePair.Create(item.Key, item.Value))]);
+}

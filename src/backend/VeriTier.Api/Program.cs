@@ -38,6 +38,7 @@ app.MapHealthEndpoints();
 app.MapVersionEndpoint();
 app.MapMeEndpoint();
 app.MapCustomerFileEndpoints();
+app.MapScreeningListEndpoints();
 app.MapDevelopmentSignIn();
 
 await app.Services.MigrateDatabaseAsync(app.Lifetime.ApplicationStopping);

@@ -11,6 +11,7 @@ using Microsoft.Extensions.Options;
 using OpenTelemetry;
 using OpenTelemetry.Trace;
 using VeriTier.Adapters.Persistence;
+using VeriTier.Adapters.ScreeningLists;
 
 namespace VeriTier.Api.IntegrationTests;
 
@@ -133,6 +134,56 @@ public sealed class PrivacyTests(PostgresFixture postgres)
             var text = response.IsSuccessStatusCode ? string.Empty : await response.Content.ReadAsStringAsync(_cancellationToken);
             output.Entries.Enqueue($"response:{response.Headers}{response.Content.Headers}{text}");
             return response;
+        }
+    }
+
+    [Fact]
+    public async Task ScreeningLists_PublishedReadAndRefused_LeaveNoListNameOutsideSuccessBodies()
+    {
+        const string lists = "/api/v1/screening-lists";
+        var database = await postgres.CreateDatabaseAsync();
+        using var output = new CapturedOutput();
+        await using var factory = Factory(output, database);
+        factory.UseKestrel(0);
+        using var admin = factory.CreateClient().WithToken(TestTokens.Create(roles: ["Admin"]));
+        var edition = await new EmbeddedScreeningListSource().GetEditionAsync(_cancellationToken);
+        var names = edition.Entries.SelectMany(entry => entry.OtherNames.Append(entry.Name)).ToArray();
+        var body = $"{{ \"edition\": \"{edition.Edition}\" }}";
+
+        // The first insert of the entries fails, after EF Core has seen every name.
+        await SendAsync(HttpMethod.Get, $"{lists}/available", null, 200);
+        await Database.ExecuteAsync(database, "ALTER TABLE screening_entries ADD CONSTRAINT synthetic_failure CHECK (kind = 'None')");
+        await SendAsync(HttpMethod.Post, lists, body, 500);
+        await Database.ExecuteAsync(database, "ALTER TABLE screening_entries DROP CONSTRAINT synthetic_failure");
+        await SendAsync(HttpMethod.Post, lists, body, 201);
+        await SendAsync(HttpMethod.Post, lists, body, 409);
+        var id = await Database.ScalarAsync<Guid>(database, "SELECT id FROM screening_lists");
+        await SendAsync(HttpMethod.Get, lists, null, 200);
+        await SendAsync(HttpMethod.Get, $"{lists}/{id}/entries", null, 200);
+        await SendAsync(HttpMethod.Get, $"{lists}/{id}/entries?after=PEP-0050", null, 200);
+        // Names where a caller must not put them.
+        await SendAsync(HttpMethod.Post, lists, $"{{ \"edition\": \"{names[0]}\" }}", 409);
+        await SendAsync(HttpMethod.Post, lists, $"{{ \"edition\": [\"{names[0]}\"] }}", 400);
+
+        await factory.DisposeAsync();
+
+        Assert.True(await AnyRowContainsAsync(database, names[0]));
+        Assert.Contains(output.Entries, entry => entry.StartsWith("trace:", StringComparison.Ordinal));
+        Assert.Contains(output.Entries, entry => entry.Contains("INSERT INTO screening_entries", StringComparison.Ordinal));
+        Assert.Empty(output.Leaks(names));
+
+        async Task SendAsync(HttpMethod method, string path, string? json, int expected)
+        {
+            using var request = new HttpRequestMessage(method, path);
+            if (json is not null)
+            {
+                request.Content = new StringContent(json, Encoding.UTF8, "application/json");
+            }
+
+            using var response = await admin.SendAsync(request, _cancellationToken);
+            Assert.Equal(expected, (int)response.StatusCode);
+            var text = response.IsSuccessStatusCode ? string.Empty : await response.Content.ReadAsStringAsync(_cancellationToken);
+            output.Entries.Enqueue($"response:{response.Headers}{response.Content.Headers}{text}");
         }
     }
 
