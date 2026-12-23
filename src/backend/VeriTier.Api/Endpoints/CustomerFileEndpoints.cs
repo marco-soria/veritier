@@ -1,5 +1,6 @@
 using VeriTier.Api.Security;
 using VeriTier.Application.CustomerFiles;
+using VeriTier.Application.RiskScoring;
 using VeriTier.Domain;
 
 namespace VeriTier.Api.Endpoints;
@@ -27,6 +28,17 @@ internal static class CustomerFileEndpoints
             .RequireAuthorization(Policies.PrepareCustomerFiles)
             .WithNoStore();
 
+        endpoints.MapPost(Path + "/{id:guid}/submission", async (
+                Guid id, SubmitRequest request, HttpContext context, SubmitCustomerFile submit, CancellationToken cancellationToken) =>
+            Answer(await submit.ExecuteAsync(TokenClaims.ToActor(context.User), id, request.Version, cancellationToken)))
+            .RequireAuthorization(Policies.PrepareCustomerFiles)
+            .WithNoStore();
+
+        endpoints.MapGet(Path + "/{id:guid}/assessment", async (Guid id, GetAssessment get, CancellationToken cancellationToken) =>
+            Answer(await get.ExecuteAsync(id, cancellationToken)))
+            .RequireAuthorization(Policies.SignedIn)
+            .WithNoStore();
+
         endpoints.MapGet(Path + "/{id:guid}", async (Guid id, GetCustomerFile get, CancellationToken cancellationToken) =>
             Answer(await get.ExecuteAsync(id, cancellationToken)))
             .RequireAuthorization(Policies.SignedIn)
@@ -38,6 +50,9 @@ internal static class CustomerFileEndpoints
             .WithNoStore();
     }
 
-    private static IResult Answer(Result<CustomerFileDetails> result) =>
+    private static IResult Answer<T>(Result<T> result) =>
         result.Failure is null ? TypedResults.Ok(result.Value) : Problems.From(result.Failure);
+
+    /// <param name="Version">The one that the user saw.</param>
+    private sealed record SubmitRequest(int? Version);
 }

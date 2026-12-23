@@ -15,6 +15,10 @@ internal static class Problems
         StaleVersion => Problem(
             StatusCodes.Status409Conflict, "The customer file changed since it was read.", "stale_version"),
         NotADraft => Problem(StatusCodes.Status409Conflict, "The customer file is not a draft.", "not_a_draft"),
+        NoScreeningList => Problem(
+            StatusCodes.Status409Conflict, "No screening list is published yet.", "no_screening_list"),
+        AssessmentNotFound => Problem(
+            StatusCodes.Status404NotFound, "The customer file has no assessment.", "assessment_not_found"),
         DuplicateDocument duplicate => Problem(
             StatusCodes.Status409Conflict,
             "Another customer file has this document.",

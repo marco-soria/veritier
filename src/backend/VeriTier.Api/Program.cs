@@ -39,6 +39,7 @@ app.MapVersionEndpoint();
 app.MapMeEndpoint();
 app.MapCustomerFileEndpoints();
 app.MapScreeningListEndpoints();
+app.MapRiskPolicyEndpoint();
 app.MapDevelopmentSignIn();
 
 await app.Services.MigrateDatabaseAsync(app.Lifetime.ApplicationStopping);
