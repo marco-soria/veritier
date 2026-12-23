@@ -1,6 +1,6 @@
 # ADR-0003: Deterministic screening and risk scoring
 
-- Status: Accepted
+- Status: Accepted; its comparison rule is replaced by [ADR-0012](0012-name-matching-and-screening-lists.md)
 - Date: 2026-12-22
 
 ## Context

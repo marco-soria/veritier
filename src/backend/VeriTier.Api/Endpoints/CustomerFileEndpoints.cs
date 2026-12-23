@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.Http.HttpResults;
 using VeriTier.Api.Security;
 using VeriTier.Application.CustomerFiles;
 using VeriTier.Domain;
@@ -17,7 +16,7 @@ internal static class CustomerFileEndpoints
                 var result = await create.ExecuteAsync(TokenClaims.ToActor(context.User), input, cancellationToken);
                 return result.Failure is null
                     ? TypedResults.Created($"{Path}/{result.Value.Id}", result.Value)
-                    : Problem(result.Failure);
+                    : Problems.From(result.Failure);
             })
             .RequireAuthorization(Policies.PrepareCustomerFiles)
             .WithNoStore();
@@ -40,25 +39,5 @@ internal static class CustomerFileEndpoints
     }
 
     private static IResult Answer(Result<CustomerFileDetails> result) =>
-        result.Failure is null ? TypedResults.Ok(result.Value) : Problem(result.Failure);
-
-    // Codes and ids only: a failure never repeats a submitted value.
-    private static ProblemHttpResult Problem(Failure failure) => failure switch
-    {
-        InvalidFields invalid => Problem(
-            StatusCodes.Status400BadRequest, "Some fields are not valid.", "invalid_fields", ("errors", invalid.Errors)),
-        CustomerFileNotFound => Problem(StatusCodes.Status404NotFound, "The customer file does not exist.", "customer_file_not_found"),
-        StaleVersion => Problem(
-            StatusCodes.Status409Conflict, "The customer file changed since it was read.", "stale_version"),
-        DuplicateDocument duplicate => Problem(
-            StatusCodes.Status409Conflict,
-            "Another customer file has this document.",
-            "duplicate_document",
-            ("existingId", duplicate.ExistingId)),
-        _ => throw new InvalidOperationException($"No response for the failure {failure.GetType().Name}."),
-    };
-
-    private static ProblemHttpResult Problem(int status, string title, string code, params (string Key, object? Value)[] extensions) =>
-        TypedResults.Problem(statusCode: status, title: title, extensions:
-            [new("code", code), .. extensions.Select(item => KeyValuePair.Create(item.Key, item.Value))]);
+        result.Failure is null ? TypedResults.Ok(result.Value) : Problems.From(result.Failure);
 }

@@ -30,6 +30,7 @@ export const labels = {
     Inheritance: 'Inheritance',
     PropertySale: 'Sale of property',
   },
+  screeningEntryKind: { Sanctions: 'Sanctions', Pep: 'Politically exposed person' },
 } satisfies Record<string, Record<string, string>>;
 
 export type ListName = keyof typeof labels;

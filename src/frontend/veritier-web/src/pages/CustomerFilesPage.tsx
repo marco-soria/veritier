@@ -1,12 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { canPrepareFiles, useMyAccess } from '../access/MyAccess.tsx';
-import type { ApiFailure } from '../api/client.ts';
-import { listCustomerFiles, type CustomerFileListItem, type CustomerFilePage } from '../api/customerFiles.ts';
+import { listCustomerFiles, type CustomerFileListItem } from '../api/customerFiles.ts';
 import { useLoad } from '../api/useLoad.ts';
-import { useAuthSession } from '../auth/AuthSession.ts';
-import { Button, buttonClass } from '../components/ui/Button.tsx';
+import { buttonClass } from '../components/ui/Button.tsx';
 import { LoadStatus } from '../components/LoadStatus.tsx';
+import { PagedList } from '../components/PagedList.tsx';
 import { Time } from '../components/Time.tsx';
 import { labelFor } from '../customerFiles/labels.ts';
 import { PageHeading } from '../layout/PageHeading.tsx';
@@ -36,86 +34,14 @@ export function CustomerFilesPage() {
         error="The customer files could not be loaded."
         onRetry={reload}
       />
-      {result?.kind === 'ok' && !isEmpty && <FileList firstPage={result.value} />}
-    </>
-  );
-}
-
-function FileList({ firstPage }: { firstPage: CustomerFilePage }) {
-  const { getAccessToken } = useAuthSession();
-  const [{ items, next }, setLoaded] = useState(firstPage);
-  const [isLoading, setIsLoading] = useState(false);
-  const [failure, setFailure] = useState<ApiFailure | null>(null);
-  const [added, setAdded] = useState(0);
-  const request = useRef<AbortController>(null);
-  const end = useRef<HTMLParagraphElement>(null);
-  const hasEnded = added > 0 && next === null;
-
-  useEffect(
-    () => () => {
-      request.current?.abort();
-    },
-    [],
-  );
-
-  // The button that had the focus is gone after the last page. Its replacement is in the same place.
-  useEffect(() => {
-    if (hasEnded) {
-      end.current?.focus({ preventScroll: true });
-    }
-  }, [hasEnded]);
-
-  const showMore = async () => {
-    if (isLoading || next === null) {
-      return;
-    }
-
-    const { signal } = (request.current = new AbortController());
-    setIsLoading(true);
-    setFailure(null);
-    setAdded(0);
-    const result = await listCustomerFiles(getAccessToken, signal, next);
-    if (signal.aborted) {
-      return;
-    }
-
-    setIsLoading(false);
-    if (result.kind === 'ok') {
-      setLoaded({ items: [...items, ...result.value.items], next: result.value.next });
-      setAdded(result.value.items.length);
-    } else {
-      setFailure(result);
-    }
-  };
-
-  return (
-    <>
-      <ul className="divide-y divide-line border-y border-line">
-        {items.map((file) => (
-          <FileRow key={file.id} file={file} />
-        ))}
-      </ul>
-      <p role="status">
-        {isLoading && 'Loading more files…'}
-        {added > 0 && `${added.toString()} more ${added === 1 ? 'file' : 'files'} shown.`}
-      </p>
-      {failure && (
-        <LoadStatus
-          result={failure}
-          loading=""
-          error="The next files could not be loaded."
-          onRetry={() => void showMore()}
+      {result?.kind === 'ok' && !isEmpty && (
+        <PagedList
+          firstPage={result.value}
+          loadPage={listCustomerFiles}
+          one="file"
+          many="files"
+          renderItem={(file) => <FileRow key={file.id} file={file} />}
         />
-      )}
-      {next !== null && !failure && (
-        <Button variant="secondary" aria-disabled={isLoading} onClick={() => void showMore()}>
-          Show more
-        </Button>
-      )}
-      {hasEnded && (
-        <p ref={end} tabIndex={-1}>
-          These are all the files.
-        </p>
       )}
     </>
   );

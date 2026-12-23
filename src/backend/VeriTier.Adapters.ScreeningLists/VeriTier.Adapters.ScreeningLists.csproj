@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The available edition. A published edition never changes: a correction is a new file. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Editions\2026-12.json" LogicalName="edition.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\VeriTier.Application\VeriTier.Application.csproj" />
+  </ItemGroup>
+
+</Project>

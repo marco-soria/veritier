@@ -40,6 +40,13 @@ public sealed record StaleVersion : Failure;
 
 public sealed record DuplicateDocument(Guid ExistingId) : Failure;
 
+public sealed record ScreeningListNotFound : Failure;
+
+public sealed record EditionAlreadyPublished(Guid ExistingId) : Failure;
+
+/// <summary>The source offers another edition than the one that the caller saw.</summary>
+public sealed record EditionChanged : Failure;
+
 public sealed record FieldError(string Field, string Code);
 
 /// <summary>What is wrong with a field. The SPA owns the wording.</summary>

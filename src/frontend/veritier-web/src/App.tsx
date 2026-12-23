@@ -10,6 +10,8 @@ import { HomePage } from './pages/HomePage.tsx';
 import { NewCustomerFilePage } from './pages/NewCustomerFilePage.tsx';
 import { NotFoundPage } from './pages/NotFoundPage.tsx';
 import { PrivacyPage } from './pages/PrivacyPage.tsx';
+import { ScreeningListPage } from './pages/ScreeningListPage.tsx';
+import { ScreeningListsPage } from './pages/ScreeningListsPage.tsx';
 
 export function App() {
   return (
@@ -23,6 +25,8 @@ export function App() {
             <Route path="customer-files/:id/edit" element={<EditCustomerFilePage />} />
           </Route>
           <Route path="customer-files/:id" element={<CustomerFilePage />} />
+          <Route path="screening-lists" element={<ScreeningListsPage />} />
+          <Route path="screening-lists/:id" element={<ScreeningListPage />} />
           <Route path="access" element={<AccessPage />} />
         </Route>
         <Route path="privacy" element={<PrivacyPage />} />

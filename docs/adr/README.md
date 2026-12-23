@@ -7,7 +7,7 @@ ADRs are binding. To change one, write a new ADR that supersedes it and set the 
 | --- | --- | --- |
 | [0001](0001-hexagonal-architecture.md) | Hexagonal architecture in one monolith | Accepted |
 | [0002](0002-cqrs-with-ef-core-and-no-messaging.md) | CQRS at the port level with EF Core, and no messaging | Accepted |
-| [0003](0003-deterministic-screening-and-risk-scoring.md) | Deterministic screening and risk scoring | Accepted |
+| [0003](0003-deterministic-screening-and-risk-scoring.md) | Deterministic screening and risk scoring | Accepted; comparison rule replaced by 0012 |
 | [0004](0004-four-eyes-and-tamper-evident-audit.md) | Four-eyes control and tamper-evident audit | Accepted |
 | [0005](0005-identity-roles-and-demo-access.md) | Identity, roles and demo access | Accepted |
 | [0006](0006-deployment-shape-and-request-trust.md) | Deployment shape and request trust | Accepted |
@@ -16,6 +16,7 @@ ADRs are binding. To change one, write a new ADR that supersedes it and set the 
 | [0009](0009-document-fingerprints.md) | Document fingerprints | Accepted |
 | [0010](0010-appending-to-the-audit-chain.md) | Appending to the audit chain | Accepted |
 | [0011](0011-styling-and-themes.md) | Styling and themes | Accepted |
+| [0012](0012-name-matching-and-screening-lists.md) | Name matching and screening lists | Accepted |
 
 ## Template
 Name the file `nnnn-short-title.md`, keep it to one page and add it to the index.

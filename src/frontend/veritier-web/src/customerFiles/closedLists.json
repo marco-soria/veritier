@@ -22,6 +22,7 @@
     "Inheritance",
     "PropertySale"
   ],
+  "screeningEntryKind": ["Sanctions", "Pep"],
   "fieldCodes": ["required", "invalid", "too_short", "too_long", "under_age", "over_age"],
   "countries": [
     "AD",

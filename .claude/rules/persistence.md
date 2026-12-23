@@ -16,5 +16,7 @@ The reasons are in ADR-0002 and ADR-0004.
 - Tell unique violations apart by constraint name, and rethrow the ones that are not expected.
 - Migrations are additive: no dropped or renamed columns or tables that the running version still uses. They run at
   startup under an advisory lock.
+- Conventions do not reach the elements of a list: give each `PrimitiveCollection` its element converter.
+- A published screening list never changes: no update or delete path.
 - Do not use database extensions (`pg_trgm`, `fuzzystrmatch` or any other).
 - Store a document number only as its HMAC-SHA256 plus the last 4 characters (baseline section 6).

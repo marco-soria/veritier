@@ -8,6 +8,10 @@ export type ApiFailure =
 
 export type ApiResult<T, F = never> = { kind: 'ok'; value: T } | ApiFailure | F;
 
+export interface NotFound {
+  kind: 'notFound';
+}
+
 export interface MyAccess {
   roles: string[];
   isGuest: boolean;
@@ -70,6 +74,13 @@ function failureFor(response: Response): ApiFailure {
 
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
+
+export const isText = (value: unknown): value is string => typeof value === 'string';
+// Ids become part of addresses, and dates are formatted: both must be what they claim to be.
+export const isId = (value: unknown): value is string =>
+  isText(value) && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
+export const isTime = (value: unknown) => isText(value) && !Number.isNaN(Date.parse(value));
+export const isDate = (value: unknown) => isTime(value) && /^\d{4}-\d\d-\d\d$/.test(String(value));
 
 function parseMyAccess(body: unknown): MyAccess | null {
   if (!isRecord(body)) {
