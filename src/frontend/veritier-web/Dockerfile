@@ -2,7 +2,7 @@
 # written at start. Build context: this folder. Base images are pinned by digest (linux/amd64).
 
 # pnpm at the version in package.json's packageManager field: change both together.
-FROM ghcr.io/pnpm/pnpm:12.29.0-alpine@sha256:229a28466b2ddbbad316c8251170de8805b8f0bdc3dd4fd1717926b8359062f0 AS pnpm
+FROM ghcr.io/pnpm/pnpm:12.30.1-alpine@sha256:1443aab87df6cdd11036df204751e92238a136d08a82869b4dd27d5d4c675c13 AS pnpm
 
 FROM node:26-alpine@sha256:01355dab29982267565decbea1a3aa4a033dc5ab3452ad4df1fe412562b4bbbf AS build
 WORKDIR /src
