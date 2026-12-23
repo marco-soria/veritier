@@ -17,13 +17,13 @@ that touches a row.
 | 9 | Entra JWT from env; dev auth only in Development | Api: authority and audience from `ENTRA_*`; `/dev/token` only in Development without an authority. Web: Entra only; real sign-in passed (VT-D-042) | Done |
 | 10 | `runtime-config.json` written at container start | `docker/40-veritier-config.sh`, from the three `ENTRA_*` variables of `web` (ADR-0007) | Done |
 | 11 | Non-root, digest-pinned base images, pnpm multi-stage SPA build | Web: `src/frontend/veritier-web/Dockerfile`. Api: SDK container on the chiseled base, in `VeriTier.Api.csproj` (ADR-0008) | Done |
-| 12 | Memory measured (api within 512m, web within 64m); no model containers | The Compose smoke runs under both limits. Measured on 2026-12-22 at the end of the smoke (about 10 requests, one api restart, one database loss): api 52 MiB, web 25 MiB. No model containers | Done; not measured under load |
+| 12 | Memory measured (api within 512m, web within 64m); no model containers | The Compose smoke runs under both limits. Measured on 2026-12-22 at the end of the smoke (about 10 requests, one api restart, one database loss): api 52 MiB, web 25 MiB. In production at rest on 2026-12-22: api 66 MiB, web 5.4 MiB. No model containers | Done; not measured under load |
 | 13 | Rate limits and body limits on by default | 120 requests per minute per user, 20 per anonymous address, 64 KB bodies | Done |
-| 14 | `images.yml` after green CI on main; deploy job gated by `DEPLOY_ENABLED` | `.github/workflows/images.yml`; the gate skips the deploy job while it is off | Built; first run after the merge, deploy job proven at the first deploy |
+| 14 | `images.yml` after green CI on main; deploy job gated by `DEPLOY_ENABLED` | `.github/workflows/images.yml`; the gate skips the deploy job while it is off | Done; deploy job proven on 2026-12-22 (VT-D-062) |
 | 15 | Full SHA baked in; `/version.json` and `/api/v1/version` return only `{ "sha" }` | Api: `-p:VeriTierSha`, served by `/api/v1/version`. Web: `VERITIER_SHA` build argument, served by `/version.json`. The Compose smoke compares both and the revision labels | Done |
-| 16 | Build once, smoke exact images, immutable SHA tag + `main` on one digest | `images.yml` with `scripts/ghcr-tag-state.sh`; `main` moves only for the head of the branch (ADR-0008) | Built; first run after the merge |
-| 17 | Deploy verification: `verify-release` passes against the expected SHA | | Planned: first deploy |
-| 18 | Operational acceptance: backup job, freshness, restore drill MATCH, uptime monitor DOWN/UP tested | Backup job and freshness ready (INF-D-029) | Planned: first deploy |
+| 16 | Build once, smoke exact images, immutable SHA tag + `main` on one digest | `images.yml` with `scripts/ghcr-tag-state.sh`; `main` moves only for the head of the branch (ADR-0008) | Done |
+| 17 | Deploy verification: `verify-release` passes against the expected SHA | `verify-release.ps1` in `marcosoria-infra`: 8/8 on `c366670`, for the first deploy by hand and for the first one from CI. The deploy job runs it every time | Done |
+| 18 | Operational acceptance: backup job, freshness, restore drill MATCH, uptime monitor DOWN/UP tested | Freshness 4/4, restore drill MATCH, monitor DOWN and UP received (VT-D-062); receipts in `docs/operating-state.md` of `marcosoria-infra` | Done; repeat the drill when the database holds customer files |
 
 Reserved values: subdomain `veritier.marcosoria.dev` (DNS only), subnet `10.91.0.0/24`, database and role `veritier`,
 network `veritier-db-net`, backup prefix `postgres/veritier/`, images `ghcr.io/marco-soria/veritier-{api,web}`
