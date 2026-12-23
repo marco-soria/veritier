@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { App } from './App.tsx';
 import { AuthSessionContext, type AuthSession } from './auth/AuthSession.ts';
+import { contactEmail } from './contact.ts';
 
 function renderApp(path: string, overrides: Partial<AuthSession> = {}) {
   const session: AuthSession = {
@@ -49,10 +50,7 @@ describe('signed out', () => {
     renderApp('/privacy');
 
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Privacy notice');
-    expect(screen.getByRole('link', { name: 'contact@marcosoria.dev' })).toHaveAttribute(
-      'href',
-      'mailto:contact@marcosoria.dev',
-    );
+    expect(screen.getByRole('link', { name: contactEmail })).toHaveAttribute('href', `mailto:${contactEmail}`);
     expect(screen.getByText(/from the address you signed up with/)).toBeVisible();
   });
 
