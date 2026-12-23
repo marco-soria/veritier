@@ -12,6 +12,7 @@ paths:
 - Use obviously synthetic values in test data and snapshots.
 - Give every threshold a boundary table: just below, exactly at and just above. This covers the name-match score, the
   risk score bands and the 18+ check.
+- `AuditCheck.RunAsync` does the whole check of ADR-0014 and ADR-0016. Use it after a test that writes to the trail.
 - Start the Api with `ApiFactory`. Get a token from `TestTokens.Create` (Production, local signing key) or from
   `POST /dev/token` (Development).
 - A measurement is a `[Fact(Explicit = true)]` test: a normal run skips it. Its summary has the command.

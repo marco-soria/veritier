@@ -15,7 +15,8 @@ The dependency rules are in `AGENTS.md`; the reasons are in ADR-0001 and ADR-000
 - Hold personal values in classes, never in records: a record's `ToString()` prints every member.
 - Give an invalid field a code from `FieldCodes`, never text or the value. Closed lists match by exact name.
 - Cut every stored time with `StoredTime.Cut`, so an answer equals the next read.
-- Pass an `AuditFact` to `IUnitOfWork.CommitAsync` for every change (ADR-0010).
+- Pass an `AuditFact` to `IUnitOfWork.CommitAsync` for every change, and one more for each other aggregate that changes in
+  the same commit (ADR-0010, ADR-0016).
 - A change that can change a name score raises `NameMatching.RuleVersion` and updates ADR-0012.
 - A change to a weight, a band or a rule raises `RiskPolicy.Version` and updates ADR-0013.
 - A new field in an audit entry or in the evidence needs a new format version (ADR-0010, ADR-0014).
@@ -24,4 +25,6 @@ The dependency rules are in `AGENTS.md`; the reasons are in ADR-0001 and ADR-000
 - Keep domain services deterministic: the same file, list version and policy version always give the same result. No
   I/O, randomness or culture-dependent string operations.
 - Screening and risk results carry the version they used and every contribution (ADR-0003).
+- A person never chooses the outcome of a case: Domain derives it and stores it once (ADR-0016).
+- Whether two names are equal is `ScreeningRunHit.SameName`, never a score of 1 (ADR-0016).
 - Check four-eyes in Domain, even when a policy or the UI also checks it (ADR-0004).

@@ -5,7 +5,7 @@ paths:
 
 # Api
 
-The reasons are in ADR-0001 and ADR-0005.
+The reasons are in ADR-0001, ADR-0005 and ADR-0016.
 
 - An endpoint does three things: bind the request, call one use case, map the result to a response.
 - Return failures as ProblemDetails. Its title, detail and extensions never repeat a submitted value.
@@ -21,4 +21,5 @@ The reasons are in ADR-0001 and ADR-0005.
   policy replaces the fallback. The only anonymous endpoints are `/health`, `/alive`,
   `/api/v1/version` and, in Development, `/dev/token`; adding one means changing the list in `HostingTests`.
 - `SeedCommand.Parse` decides what an argument means. A new command or option is added there, with its exit code.
+- User ids never leave the api. An answer says only whether **you** did something.
 - Register use cases in `UseCaseRegistration.cs`.

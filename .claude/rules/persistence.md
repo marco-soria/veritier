@@ -20,6 +20,7 @@ The reasons are in ADR-0002 and ADR-0004.
   stored value is taught in one release and written in a later one (VT-D-084).
 - Runs and assessments never change, and hits keep references, never names (ADR-0013).
 - Conventions do not reach the elements of a list: give each `PrimitiveCollection` its element converter.
+- A case is written only by its own transitions; its outcome and findings never change after the end (ADR-0016).
 - A published screening list never changes: no update or delete path.
 - Do not use database extensions (`pg_trgm`, `fuzzystrmatch` or any other).
 - Store a document number only as its HMAC-SHA256 plus the last 4 characters (baseline section 6).

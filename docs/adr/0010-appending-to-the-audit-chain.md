@@ -1,6 +1,7 @@
 # ADR-0010: Appending to the audit chain
 
-- Status: Accepted; new entries use format 2 of [ADR-0014](0014-audit-format-2-and-evidence.md)
+- Status: Accepted; new entries use format 2 of [ADR-0014](0014-audit-format-2-and-evidence.md), and one commit can
+  append several entries ([ADR-0016](0016-review-cases.md))
 - Date: 2026-12-22
 
 ## Context
