@@ -113,6 +113,49 @@ namespace VeriTier.Adapters.Persistence.Migrations
                     b.ToTable("customer_files", (string)null);
                 });
 
+            modelBuilder.Entity("VeriTier.Domain.Screening.ScreeningListVersion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Edition")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("edition");
+
+                    b.Property<DateOnly>("EditionDate")
+                        .HasColumnType("date")
+                        .HasColumnName("edition_date");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer")
+                        .HasColumnName("number");
+
+                    b.Property<DateTimeOffset>("PublishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("published_at");
+
+                    b.Property<decimal>("Threshold")
+                        .HasPrecision(5, 4)
+                        .HasColumnType("numeric(5,4)")
+                        .HasColumnName("threshold");
+
+                    b.HasKey("Id")
+                        .HasName("pk_screening_lists");
+
+                    b.HasIndex("Edition")
+                        .IsUnique()
+                        .HasDatabaseName("ix_screening_lists_edition");
+
+                    b.HasIndex("Number")
+                        .IsUnique()
+                        .HasDatabaseName("ix_screening_lists_number");
+
+                    b.ToTable("screening_lists", (string)null);
+                });
+
             modelBuilder.Entity("VeriTier.Domain.CustomerFiles.CustomerFile", b =>
                 {
                     b.OwnsOne("VeriTier.Domain.CustomerFiles.DeclaredRiskData", "Risk", b1 =>
@@ -267,6 +310,58 @@ namespace VeriTier.Adapters.Persistence.Migrations
 
                     b.Navigation("Risk")
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("VeriTier.Domain.Screening.ScreeningListVersion", b =>
+                {
+                    b.OwnsMany("VeriTier.Domain.Screening.ScreeningEntry", "Entries", b1 =>
+                        {
+                            b1.Property<Guid>("ScreeningListId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("screening_list_id");
+
+                            b1.Property<string>("Reference")
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
+                                .HasColumnName("reference")
+                                .UseCollation("C");
+
+                            b1.Property<DateOnly?>("DateOfBirth")
+                                .HasColumnType("date")
+                                .HasColumnName("date_of_birth");
+
+                            b1.Property<string>("Kind")
+                                .IsRequired()
+                                .HasColumnType("text")
+                                .HasColumnName("kind");
+
+                            b1.Property<string>("Name")
+                                .IsRequired()
+                                .HasMaxLength(100)
+                                .HasColumnType("character varying(100)")
+                                .HasColumnName("name");
+
+                            b1.PrimitiveCollection<string[]>("Nationalities")
+                                .IsRequired()
+                                .HasColumnType("text[]")
+                                .HasColumnName("nationalities");
+
+                            b1.PrimitiveCollection<string[]>("OtherNames")
+                                .IsRequired()
+                                .HasColumnType("text[]")
+                                .HasColumnName("other_names");
+
+                            b1.HasKey("ScreeningListId", "Reference")
+                                .HasName("pk_screening_entries");
+
+                            b1.ToTable("screening_entries", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("ScreeningListId")
+                                .HasConstraintName("fk_screening_entries_screening_lists_screening_list_id");
+                        });
+
+                    b.Navigation("Entries");
                 });
 #pragma warning restore 612, 618
         }

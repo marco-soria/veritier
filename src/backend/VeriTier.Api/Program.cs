@@ -1,8 +1,10 @@
 using VeriTier.Adapters.Persistence;
+using VeriTier.Adapters.ScreeningLists;
 using VeriTier.Api;
 using VeriTier.Api.Endpoints;
 using VeriTier.Api.Hosting;
 using VeriTier.Api.Security;
+using VeriTier.Application.Screening;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -14,6 +16,7 @@ builder.WebHost.ConfigureKestrel(options =>
 });
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddPersistence(builder.Configuration.GetConnectionString(PersistenceRegistration.ConnectionStringName));
+builder.Services.AddSingleton<IScreeningListSource, EmbeddedScreeningListSource>();
 builder.AddDocumentHasher();
 builder.Services.AddUseCases();
 builder.AddTelemetry();

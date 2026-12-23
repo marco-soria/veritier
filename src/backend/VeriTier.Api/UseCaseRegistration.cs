@@ -1,5 +1,6 @@
 using VeriTier.Application;
 using VeriTier.Application.CustomerFiles;
+using VeriTier.Application.Screening;
 
 namespace VeriTier.Api;
 
@@ -12,5 +13,9 @@ internal static class UseCaseRegistration
             .AddScoped<CreateCustomerFile>()
             .AddScoped<EditCustomerFile>()
             .AddScoped<GetCustomerFile>()
-            .AddScoped<ListCustomerFiles>();
+            .AddScoped<ListCustomerFiles>()
+            .AddScoped<GetAvailableEdition>()
+            .AddScoped<PublishScreeningList>()
+            .AddScoped<ListScreeningLists>()
+            .AddScoped<ListScreeningEntries>();
 }

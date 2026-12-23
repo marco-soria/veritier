@@ -13,12 +13,13 @@ public sealed class DependencyRulesTests
     private const string Application = "VeriTier.Application";
     private const string Api = "VeriTier.Api";
     private const string Persistence = "VeriTier.Adapters.Persistence";
+    private const string ScreeningLists = "VeriTier.Adapters.ScreeningLists";
     private const string AppHost = "VeriTier.AppHost";
 
     private static readonly string[] _persistencePackages = ["Microsoft.EntityFrameworkCore", "Npgsql", "EFCore."];
 
     // The AppHost is an orchestration project that no code references, so only its project file is checked.
-    private static readonly string[] _assemblies = [Domain, Application, Api, Persistence];
+    private static readonly string[] _assemblies = [Domain, Application, Api, Persistence, ScreeningLists];
 
     public static TheoryData<string> Assemblies => [.. _assemblies];
 
@@ -31,7 +32,7 @@ public sealed class DependencyRulesTests
     {
         var onDisk = Directory.GetDirectories(BackendPath()).Select(Path.GetFileName).Order(StringComparer.Ordinal);
 
-        Assert.Equal(new[] { Persistence, Api, AppHost, Application, Domain }.Order(StringComparer.Ordinal), onDisk);
+        Assert.Equal(_assemblies.Append(AppHost).Order(StringComparer.Ordinal), onDisk);
     }
 
     [Theory]
@@ -57,13 +58,10 @@ public sealed class DependencyRulesTests
 
     [Theory]
     [MemberData(nameof(Adapters))]
-    public void Adapter_References_NoOtherAdapterNorApi(string name)
-    {
-        Assert.DoesNotContain(AllReferences(name), IsForbidden);
-
-        static bool IsForbidden(string reference) =>
-            reference == Api || reference.StartsWith("VeriTier.Adapters.", StringComparison.Ordinal);
-    }
+    public void Adapter_ReferencesInTheSolution_AreApplicationAndDomainOnly(string name) =>
+        Assert.Empty(AllReferences(name)
+            .Where(reference => reference.StartsWith("VeriTier.", StringComparison.Ordinal))
+            .Except([Application, Domain]));
 
     [Theory]
     [MemberData(nameof(Projects))]

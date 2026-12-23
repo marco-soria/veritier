@@ -1,7 +1,7 @@
 using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
-using VeriTier.Application.CustomerFiles;
+using VeriTier.Application;
 using VeriTier.Domain.Audit;
 
 namespace VeriTier.Adapters.Persistence;
@@ -37,6 +37,12 @@ internal sealed class UnitOfWork(VeriTierDbContext database) : IUnitOfWork
         catch (DbUpdateException exception) when (ViolatedUnique(exception) == VeriTierDbContext.FingerprintIndex)
         {
             return CommitOutcome.DuplicateDocument;
+        }
+        // A version is new in its number and in its edition. PostgreSQL reports the index that it checks first.
+        catch (DbUpdateException exception) when (ViolatedUnique(exception)
+            is VeriTierDbContext.ListNumberIndex or VeriTierDbContext.ListEditionIndex)
+        {
+            return CommitOutcome.DuplicateScreeningList;
         }
         // EF Core inserts a new preparer before it updates the file. When two edits of one version add the same preparer,
         // the second fails here, before its old version is noticed.

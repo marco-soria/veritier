@@ -1,7 +1,10 @@
+using VeriTier.Application;
 using VeriTier.Application.CustomerFiles;
+using VeriTier.Application.Screening;
 using VeriTier.Domain;
 using VeriTier.Domain.Audit;
 using VeriTier.Domain.CustomerFiles;
+using VeriTier.Domain.Screening;
 
 namespace VeriTier.UnitTests.CustomerFiles;
 
@@ -156,7 +159,7 @@ public sealed class UseCaseTests
     public void CustomerFileTypes_All_AreNotRecords()
     {
         // The compiler gives every record this method. New types in these namespaces are covered without being listed.
-        var records = new[] { typeof(CustomerFile), typeof(CustomerFileDetails) }
+        var records = new[] { typeof(CustomerFile), typeof(CustomerFileDetails), typeof(ScreeningEntry), typeof(ScreeningListSummary) }
             .SelectMany(type => type.Assembly.GetTypes().Where(other => other.Namespace == type.Namespace))
             .Where(type => type.GetMethod("<Clone>$") is not null);
 

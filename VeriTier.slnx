@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/backend/VeriTier.Adapters.Persistence/VeriTier.Adapters.Persistence.csproj" />
+    <Project Path="src/backend/VeriTier.Adapters.ScreeningLists/VeriTier.Adapters.ScreeningLists.csproj" />
     <Project Path="src/backend/VeriTier.Api/VeriTier.Api.csproj" />
     <Project Path="src/backend/VeriTier.AppHost/VeriTier.AppHost.csproj" />
     <Project Path="src/backend/VeriTier.Application/VeriTier.Application.csproj" />

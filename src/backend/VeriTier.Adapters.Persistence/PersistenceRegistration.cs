@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using VeriTier.Application;
 using VeriTier.Application.CustomerFiles;
+using VeriTier.Application.Screening;
 
 namespace VeriTier.Adapters.Persistence;
 
@@ -21,6 +23,8 @@ public static class PersistenceRegistration
             .EnableSensitiveDataLogging(false));
         services.AddScoped<ICustomerFileRepository, CustomerFileRepository>();
         services.AddScoped<ICustomerFileQueries, CustomerFileQueries>();
+        services.AddScoped<IScreeningListRepository, ScreeningListRepository>();
+        services.AddScoped<IScreeningListQueries, ScreeningListQueries>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddHealthChecks().AddDbContextCheck<VeriTierDbContext>("database");
         return services;

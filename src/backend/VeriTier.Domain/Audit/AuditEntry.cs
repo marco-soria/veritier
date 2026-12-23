@@ -8,6 +8,7 @@ public enum AuditAction
 {
     CustomerFileCreated,
     CustomerFileEdited,
+    ScreeningListPublished,
 }
 
 /// <summary>What happened, before it has a place in the chain. It never holds personal values.</summary>

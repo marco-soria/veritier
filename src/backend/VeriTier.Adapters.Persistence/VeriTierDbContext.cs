@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using VeriTier.Domain.Audit;
 using VeriTier.Domain.CustomerFiles;
+using VeriTier.Domain.Screening;
 
 namespace VeriTier.Adapters.Persistence;
 
@@ -10,7 +11,12 @@ public sealed class VeriTierDbContext(DbContextOptions<VeriTierDbContext> option
     internal const string FingerprintIndex = "ix_customer_files_document_fingerprint";
     internal const string PreparersKey = "pk_customer_file_preparers";
 
+    internal const string ListNumberIndex = "ix_screening_lists_number";
+    internal const string ListEditionIndex = "ix_screening_lists_edition";
+
     public DbSet<CustomerFile> CustomerFiles => Set<CustomerFile>();
+
+    public DbSet<ScreeningListVersion> ScreeningLists => Set<ScreeningListVersion>();
 
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 
@@ -62,6 +68,29 @@ public sealed class VeriTierDbContext(DbContextOptions<VeriTierDbContext> option
                 preparer.WithOwner().HasForeignKey("CustomerFileId");
                 preparer.HasKey("CustomerFileId", nameof(Preparer.UserId)).HasName(PreparersKey);
                 preparer.Property(item => item.UserId).ValueGeneratedNever();
+            });
+        });
+
+        modelBuilder.Entity<ScreeningListVersion>(list =>
+        {
+            list.ToTable("screening_lists");
+            list.Property(item => item.Id).ValueGeneratedNever();
+            list.Property(item => item.Edition).HasMaxLength(ScreeningListVersion.MaxEditionLength);
+            list.Property(item => item.Threshold).HasPrecision(5, 4);
+            list.HasIndex(item => item.Number).IsUnique().HasDatabaseName(ListNumberIndex);
+            list.HasIndex(item => item.Edition).IsUnique().HasDatabaseName(ListEditionIndex);
+            list.OwnsMany(item => item.Entries, entry =>
+            {
+                entry.ToTable("screening_entries");
+                entry.WithOwner().HasForeignKey("ScreeningListId");
+                entry.HasKey("ScreeningListId", nameof(ScreeningEntry.Reference));
+                // Bytewise, so that paging does not depend on the server's language.
+                entry.Property(item => item.Reference).HasMaxLength(ScreeningEntry.MaxReferenceLength).UseCollation("C");
+                // The conventions above do not reach the elements of a list.
+                entry.PrimitiveCollection(item => item.OtherNames)
+                    .ElementType(name => name.HasConversion<PersonNameConverter>());
+                entry.PrimitiveCollection(item => item.Nationalities)
+                    .ElementType(country => country.HasConversion<CountryConverter>());
             });
         });
 

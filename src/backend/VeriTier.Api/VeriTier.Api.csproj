@@ -45,6 +45,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\VeriTier.Adapters.Persistence\VeriTier.Adapters.Persistence.csproj" />
+    <ProjectReference Include="..\VeriTier.Adapters.ScreeningLists\VeriTier.Adapters.ScreeningLists.csproj" />
     <ProjectReference Include="..\VeriTier.Application\VeriTier.Application.csproj" />
     <ProjectReference Include="..\VeriTier.Domain\VeriTier.Domain.csproj" />
   </ItemGroup>

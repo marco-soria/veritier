@@ -1,4 +1,3 @@
-using VeriTier.Domain.Audit;
 using VeriTier.Domain.CustomerFiles;
 
 namespace VeriTier.Application.CustomerFiles;
@@ -19,20 +18,4 @@ public interface ICustomerFileQueries
 
     /// <summary>Newest first, starting after <paramref name="after"/> or at the newest file.</summary>
     Task<IReadOnlyList<CustomerFileListItem>> ListAsync(Guid? after, int count, CancellationToken cancellationToken);
-}
-
-public enum CommitOutcome
-{
-    Saved,
-    StaleVersion,
-    DuplicateDocument,
-}
-
-public interface IUnitOfWork
-{
-    /// <summary>
-    /// Saves every change together with its audit entry, or neither. The fact is a parameter so that no change can be
-    /// saved without one (ADR-0010).
-    /// </summary>
-    Task<CommitOutcome> CommitAsync(AuditFact fact, CancellationToken cancellationToken);
 }
