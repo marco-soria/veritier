@@ -10,7 +10,10 @@ COPY --from=pnpm /opt/pnpm /opt/pnpm
 ENV PATH="/opt/pnpm:$PATH"
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
-COPY . .
+COPY index.html redirect.html vite.config.ts tsconfig*.json ./
+COPY public ./public
+COPY vite ./vite
+COPY src ./src
 RUN pnpm run build
 
 FROM nginxinc/nginx-unprivileged:stable-alpine@sha256:e2a8fca8aa356d66159aaf8a877a9c126773635adf210503eefaaeaffeed6ad7
