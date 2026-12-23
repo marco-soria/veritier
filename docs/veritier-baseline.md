@@ -64,11 +64,12 @@ personal values into them.
 
 Screening
 - Names are normalized (case fold, diacritics removed, punctuation and honorifics stripped, tokens sorted) and
-  compared with a deterministic similarity (Jaro–Winkler on the normalized form, implemented in Domain; no database
-  extension). Threshold per list version, proposed 0.88.
+  compared in Domain, without a database extension. The higher of two scores counts: Jaro–Winkler over the sorted text,
+  and the average of the best token pairs, where every pair needs 0.80 (ADR-0012). Threshold per list version: 0.88.
+- A list entry gives at most one hit, with its best name. The newest list version is the active one.
 - A hit is **strong** when the name score passes the threshold and date of birth or nationality also matches;
   **weak** when only the name matches. Any hit opens a case.
-- Each run stores the list version it used. A new list version does not change past runs (re-screening is Phase 4).
+- Each run stores the list version and the version of the matching rule it used. A new list version does not change past runs (re-screening is Phase 4).
 
 Risk scoring
 - Deterministic weighted factors (country risk, occupation, volume band, source of funds, PEP status, screening

@@ -161,3 +161,17 @@ This file is append-only, and CI checks it: the version on the base branch must 
 | ID | Decision | Notes |
 | --- | --- | --- |
 | VT-D-079 | A commit reads only the sequence and the hash of the last audit entry, so a release keeps saving after a newer one has written an action it does not know | Refines VT-D-067; ADR-0010. The canonical form and the stored data do not change. This release is the oldest safe rollback once a new action has been written; `docs/runbooks/release.md` |
+
+## 2026-12-23, Brief #07
+
+| ID | Decision | Notes |
+| --- | --- | --- |
+| VT-D-080 | Names are compared by the higher of sorted text and token alignment (pair minimum 0.80); threshold 0.88 | ADR-0012; replaces the comparison rule of VT-D-006. Neither the direction nor the word order changes a score |
+| VT-D-081 | The list comes through a port from an embedded, synthetic edition; publishing copies it into an unchangeable version | ADR-0012. No code path changes a version; there is no database trigger |
+| VT-D-082 | The newest version is active; only an Admin publishes | |
+| VT-D-083 | The matching rule has a version number, stored with each run from Brief #08 on | |
+
+| ID | Risk | Mitigation |
+| --- | --- | --- |
+| VT-R-015 | Names in other alphabets do not match their Latin form | Known limit in ADR-0012; the synthetic list is in Latin letters |
+| VT-R-016 | Common names give many weak hits | Measured with the seed data in Brief #09; the threshold belongs to the list version |

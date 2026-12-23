@@ -9,6 +9,7 @@ The reasons are in ADR-0001 and ADR-0005.
 
 - An endpoint does three things: bind the request, call one use case, map the result to a response.
 - Return failures as ProblemDetails. Its title, detail and extensions never repeat a submitted value.
+- Map every failure in `Endpoints/Problems.cs`.
 - Give every failure a stable `code`; a 400 for invalid fields lists field and code. A 400 from the framework gets
   `malformed_request`.
 - Bind dates and closed-list values as text, so that a bad one gets its field code.

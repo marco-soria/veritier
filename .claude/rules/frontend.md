@@ -30,6 +30,7 @@ The reasons are in ADR-0007 and ADR-0011.
 - Forms have `method="post"`, and personal fields have `autocomplete="off"` and `spellcheck="false"`.
 - The api is the only validator. The SPA sends what was typed and owns the wording in `src/customerFiles/fieldMessages.ts`.
 - Closed lists, countries and field codes are in `src/customerFiles/closedLists.json`; a .NET test compares it with Domain.
+- Lists with pages use `src/components/PagedList.tsx`.
 - A title never has personal data: give `PageHeading` a `title` when its heading does.
 - One `PageHeading` per page: it sets the title and takes the focus. Use landmarks, real buttons and links, a visible
   focus and live regions for status messages.

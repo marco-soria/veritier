@@ -24,6 +24,8 @@ only. Scope and domain rules: `docs/veritier-baseline.md`. Current state: the la
 ## Layout
 - `src/backend/VeriTier.{Domain,Application,Api,Adapters.*,AppHost}`, `src/frontend/veritier-web`,
   `tests/VeriTier.*Tests`
+- Synthetic screening lists: `src/backend/VeriTier.Adapters.ScreeningLists/Editions/`, made by
+  `scripts/new-screening-edition.ps1`. A released edition never changes
 - `scripts/`, `deploy/compose/` (generated Compose file and `.env.example`)
 - `docs/adr/`, `docs/briefs/`, `docs/decisions.md`, `docs/deployment-conventions.md`, `docs/git-workflow.md`
 

@@ -41,9 +41,10 @@ The first deploy is by hand. Then set `DEPLOY_ENABLED` to `true` and run the wor
 
 Migrations are not rolled back; they are additive, so the earlier version runs on the newer schema.
 
-The audit trail sets a limit. After a newer release has written a new audit action, roll back only to the release of
-VT-D-079 (`fix: append to the audit chain without reading the last action`) or a later one. An older one cannot read that
-entry, so every save fails.
+The audit trail sets a limit. After a newer release has written a new audit action, roll back only to
+`aed45f54463b512bc024f8f0ea6b5d6c655c605a` (VT-D-079) or a later release. An older one cannot read that entry, so every
+save fails. Publishing a screening list writes the first such action. This release was checked on 2026-12-23: it creates
+and edits files on the newer schema after a list was published.
 
 ## Variables of the Compose file
 They are set in Dokploy; `deploy/compose/.env.example` lists them all. A release that adds a required variable needs it

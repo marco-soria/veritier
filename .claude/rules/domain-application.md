@@ -16,6 +16,8 @@ The dependency rules are in `AGENTS.md`; the reasons are in ADR-0001 and ADR-000
 - Give an invalid field a code from `FieldCodes`, never text or the value. Closed lists match by exact name.
 - Cut every stored time with `StoredTime.Cut`, so an answer equals the next read.
 - Pass an `AuditFact` to `IUnitOfWork.CommitAsync` for every change (ADR-0010).
+- A change that can change a name score raises `NameMatching.RuleVersion` and updates ADR-0012.
+- Names on a screening list are personal data too: a fault of the source is reported by reference, never by name.
 - Take the time from `TimeProvider` or the clock port. Never call `DateTime.UtcNow` or `DateTimeOffset.UtcNow`.
 - Keep domain services deterministic: the same file, list version and policy version always give the same result. No
   I/O, randomness or culture-dependent string operations.
