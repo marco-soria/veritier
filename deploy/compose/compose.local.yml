@@ -1,0 +1,29 @@
+# Only for scripts/compose-smoke.ps1 and local runs, on top of docker-compose.yaml. Never deployed: the platform has its
+# own PostgreSQL server and sets the same memory limits. The data is in tmpfs and is gone when the container stops.
+services:
+  postgres:
+    # The same digest as tests/VeriTier.Api.IntegrationTests/PostgresFixture.cs.
+    image: "postgres:18-trixie@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
+    environment:
+      POSTGRES_PASSWORD: "${LOCAL_POSTGRES_PASSWORD:?}"
+    tmpfs:
+      - "/var/lib/postgresql"
+    volumes:
+      - "./postgres-init.local.sh:/docker-entrypoint-initdb.d/10-veritier.sh:ro"
+    healthcheck:
+      # Over TCP: the image's setup phase answers on the socket only.
+      test: ["CMD", "pg_isready", "--quiet", "--host=127.0.0.1", "--username=veritier", "--dbname=veritier"]
+      interval: "1s"
+      timeout: "3s"
+      retries: 60
+    networks:
+      - "aspire"
+  api:
+    mem_limit: "512m"
+    depends_on:
+      postgres:
+        condition: "service_healthy"
+  web:
+    mem_limit: "64m"
+    ports:
+      - "127.0.0.1:${LOCAL_WEB_PORT:?}:8080"
