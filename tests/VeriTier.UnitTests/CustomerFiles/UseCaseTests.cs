@@ -128,6 +128,26 @@ public sealed class UseCaseTests
     }
 
     [Fact]
+    public async Task Edit_NotADraft_IsRefusedAndChangesNothing()
+    {
+        var first = (await CreateAsync(Input())).Value.Id;
+        await CreateAsync(Input(number: "ZZ999999"));
+        var file = _store.Files[0];
+        typeof(CustomerFile).GetProperty(nameof(CustomerFile.Status))!.SetValue(file, CustomerFileStatus.Submitted);
+
+        Assert.IsType<StaleVersion>((await EditAsync(_other, first, Edit(2))).Failure);
+        Assert.IsType<NotADraft>((await EditAsync(_other, first, Edit(1, givenName: "Yxwina"))).Failure);
+        // Not asked for a number, and not told about another file: no correction would help.
+        Assert.IsType<NotADraft>((await EditAsync(_other, first, Edit(1, country: "CL"))).Failure);
+        Assert.IsType<NotADraft>((await EditAsync(_other, first, Edit(1, number: "ZZ999999"))).Failure);
+
+        Assert.Throws<InvalidOperationException>(() => file.Edit(file.Person, file.Document, file.Risk, _other, _now));
+        Assert.Equal((1, "Zyxwina"), (file.Version, file.Person.GivenName.Value));
+        Assert.Equal([_analyst.UserId], file.Preparers.Select(preparer => preparer.UserId));
+        Assert.Equal(2, _store.Facts.Count);
+    }
+
+    [Fact]
     public async Task ToString_TypesWithPersonalValues_ShowNone()
     {
         string[] personal = ["Zyxwina", "Testperson", "1990", "ZZ", "3456", "PE", "BR", "Retired", "Pension", "Under1000"];

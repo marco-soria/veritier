@@ -103,6 +103,7 @@ describe('saving', () => {
       { kind: 'invalidFields', errors: [{ field: 'givenName', code: 'required' }] },
     ],
     [409, { code: 'stale_version' }, { kind: 'staleVersion' }],
+    [409, { code: 'not_a_draft' }, { kind: 'notADraft' }],
     [409, { code: 'duplicate_document', existingId: fileId }, { kind: 'duplicateDocument', existingId: fileId }],
     [404, { code: 'customer_file_not_found' }, { kind: 'notFound' }],
     [401, {}, { kind: 'signInAgain' }],

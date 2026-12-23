@@ -55,7 +55,8 @@ Closed lists
 - Expected monthly volume in USD: `Under1000`, `From1000To4999`, `From5000To19999`, `From20000`.
 - Source of funds: `Salary`, `BusinessIncome`, `Savings`, `Investments`, `Pension`, `FamilySupport`, `Inheritance`,
   `PropertySale`.
-- Countries: ISO 3166-1 alpha-2.
+- Countries: ISO 3166-1 alpha-2, plus two invented ones with codes that ISO reserves for private use: `XV` "Kelvaria
+  (invented)" and `XY` "Zefronia (invented)".
 
 There is one file per document. A saved draft is complete and valid.
 

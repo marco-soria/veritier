@@ -114,6 +114,7 @@ export function CustomerFileForm({ file, save, loadCurrent, isCurrentVersion, ca
             outcome={outcome}
             errors={errors}
             hasUnknown={hasUnknown}
+            cancelTo={cancelTo}
             onLoadCurrent={() => void replaceWithCurrent()}
           />
         </Message>
@@ -225,10 +226,11 @@ interface SummaryProps {
   outcome: Outcome;
   errors: FieldErrors;
   hasUnknown: boolean;
+  cancelTo: string;
   onLoadCurrent: () => void;
 }
 
-function Summary({ outcome, errors, hasUnknown, onLoadCurrent }: SummaryProps) {
+function Summary({ outcome, errors, hasUnknown, cancelTo, onLoadCurrent }: SummaryProps) {
   const { signIn } = useAuthSession();
 
   switch (outcome.kind) {
@@ -265,6 +267,15 @@ function Summary({ outcome, errors, hasUnknown, onLoadCurrent }: SummaryProps) {
           <Button variant="secondary" onClick={onLoadCurrent}>
             Load the current version
           </Button>
+        </>
+      );
+    case 'notADraft':
+      return (
+        <>
+          <p className="font-semibold">The file was not saved. It is not a draft any more, so nobody can edit it.</p>
+          <p>
+            <Link to={cancelTo}>Open the file</Link>
+          </p>
         </>
       );
     case 'duplicateDocument':

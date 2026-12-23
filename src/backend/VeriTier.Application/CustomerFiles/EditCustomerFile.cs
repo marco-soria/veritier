@@ -4,7 +4,7 @@ using VeriTier.Domain.CustomerFiles;
 
 namespace VeriTier.Application.CustomerFiles;
 
-/// <summary>Replaces every field of a file. The caller names the version they saw.</summary>
+/// <summary>Replaces every field of a draft. The caller names the version they saw.</summary>
 public sealed class EditCustomerFile(
     ICustomerFileRepository files, IUnitOfWork unitOfWork, DocumentHasher hasher, TimeProvider clock)
 {
@@ -29,6 +29,11 @@ public sealed class EditCustomerFile(
         if (file.Version != input.Version)
         {
             return new StaleVersion();
+        }
+
+        if (!file.IsEditable)
+        {
+            return new NotADraft();
         }
 
         var valid = validated.Value;

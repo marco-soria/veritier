@@ -175,3 +175,9 @@ This file is append-only, and CI checks it: the version on the base branch must 
 | --- | --- | --- |
 | VT-R-015 | Names in other alphabets do not match their Latin form | Known limit in ADR-0012; the synthetic list is in Latin letters |
 | VT-R-016 | Common names give many weak hits | Measured with the seed data in Brief #09; the threshold belongs to the list version |
+
+## 2026-12-23, Brief #08
+
+| ID | Decision | Notes |
+| --- | --- | --- |
+| VT-D-084 | Releases learn a stored value before any release writes it. This one knows the status `Submitted`, which nothing creates yet, and refuses to edit a file that is not a draft. It also knows two invented countries, `XV` and `XY`, which can be chosen from now on | Extends VT-D-079 to every closed list; adds to baseline section 4. Measured with a `Submitted` row on release `186d86a`: the list and the detail answer 200 and only the edit fails, with a 500. Brief #08 expected the reads to fail. The risk of the two countries comes with the risk policy; `docs/runbooks/release.md` |

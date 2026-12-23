@@ -2,7 +2,7 @@ import closedLists from './closedLists.json';
 
 /** The wording of each code in closedLists.json. A .NET test compares that file with Domain, and labels.test.ts this one. */
 export const labels = {
-  status: { Draft: 'Draft' },
+  status: { Draft: 'Draft', Submitted: 'Submitted' },
   documentType: { Passport: 'Passport', NationalId: 'National identity card', ResidencePermit: 'Residence permit' },
   occupation: {
     Salaried: 'Salaried employee',
@@ -45,8 +45,14 @@ export function labelFor(list: ListName, code: string): string {
 
 const countryNames = new Intl.DisplayNames('en', { type: 'region' });
 
+/** Codes for private use, which the browser cannot name. */
+const inventedCountries = new Map([
+  ['XV', 'Kelvaria (invented)'],
+  ['XY', 'Zefronia (invented)'],
+]);
+
 export const countryName = (code: string): string =>
-  closedLists.countries.includes(code) ? (countryNames.of(code) ?? unknown) : unknown;
+  closedLists.countries.includes(code) ? (inventedCountries.get(code) ?? countryNames.of(code) ?? unknown) : unknown;
 
 export interface Option {
   code: string;

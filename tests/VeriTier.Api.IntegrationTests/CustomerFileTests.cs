@@ -181,6 +181,33 @@ public sealed class CustomerFileTests(PostgresFixture postgres) : IAsyncLifetime
         await AssertRowsAsync(files: 2, entries: 2);
     }
 
+    // Nothing creates this status yet. A release learns it before one writes it (VT-D-084).
+    [Fact]
+    public async Task SubmittedFile_ReadAndEdited_IsShownAndRefused()
+    {
+        var id = await CreateAsync("ZZ000001");
+        var other = await CreateAsync("ZZ000002");
+        await Database.ExecuteAsync(_database, $"UPDATE customer_files SET status = 'Submitted' WHERE id = '{id}'");
+
+        var before = await GetAsync($"{Files}/{id}");
+        Assert.Equal("Submitted", (string?)before["status"]);
+        var items = (await GetAsync(Files))["items"]!.AsArray();
+        Assert.Equal([$"{other}:Draft", $"{id}:Submitted"], items.Select(item => $"{item!["id"]}:{item["status"]}"));
+
+        await ProblemAsync(await PutAsync(_analyst, id, version: 1), HttpStatusCode.Conflict, "not_a_draft");
+        await ProblemAsync(await PutAsync(_analyst, id, version: 2), HttpStatusCode.Conflict, "stale_version");
+        var duplicate = await ProblemAsync(
+            await _analyst.PostAsJsonAsync(Files, SyntheticFile.Body("ZZ000001"), _cancellationToken),
+            HttpStatusCode.Conflict,
+            "duplicate_document");
+        Assert.Equal(id, (Guid)duplicate["existingId"]!);
+
+        AssertJson(before, await GetAsync($"{Files}/{id}"));
+        await AssertStatusAsync(200, PutAsync(_analyst, other, version: 1));
+        await AssertRowsAsync(files: 2, entries: 3);
+        await AssertChainAsync(3);
+    }
+
     [Fact]
     public async Task Get_Unknown_IsNotFound() => await ProblemAsync(
         await _analyst.GetAsync(Relative($"{Files}/{Guid.CreateVersion7()}"), _cancellationToken),

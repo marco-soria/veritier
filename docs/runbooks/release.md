@@ -46,6 +46,11 @@ The audit trail sets a limit. After a newer release has written a new audit acti
 save fails. Publishing a screening list writes the first such action. This release was checked on 2026-12-23: it creates
 and edits files on the newer schema after a list was published.
 
+The status `Submitted` sets another limit. Once a customer file has been submitted, roll back only to the release that
+brought VT-D-084 or a later one. An older one was measured on 2026-12-23 with such a file: it still lists and shows it, and
+saves other files, but an edit of the submitted file is a 500. By its code, its web app shows the status as "Unknown" and
+still offers "Edit".
+
 ## Variables of the Compose file
 They are set in Dokploy; `deploy/compose/.env.example` lists them all. A release that adds a required variable needs it
 there **before** the merge, because every green merge deploys and the api does not start without it.

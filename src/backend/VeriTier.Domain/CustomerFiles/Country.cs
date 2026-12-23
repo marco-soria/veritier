@@ -1,8 +1,12 @@
 namespace VeriTier.Domain.CustomerFiles;
 
-/// <summary>An ISO 3166-1 alpha-2 code. The list is fixed here: the machine's culture data varies between systems.</summary>
+/// <summary>
+/// An ISO 3166-1 alpha-2 code, or one of two invented countries. The list is fixed here: the machine's culture data varies
+/// between systems.
+/// </summary>
 public sealed class Country
 {
+    // XV and XY are invented. ISO 3166 reserves XA to XZ for private use, so no real country gets them.
     private static readonly HashSet<string> _codes = [.. """
         AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ
         BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ
@@ -27,6 +31,7 @@ public sealed class Country
         UA UG UM US UY UZ
         VA VC VE VG VI VN VU
         WF WS
+        XV XY
         YE YT
         ZA ZM ZW
         """.Split([' ', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries)];

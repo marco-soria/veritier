@@ -1,5 +1,5 @@
 {
-  "status": ["Draft"],
+  "status": ["Draft", "Submitted"],
   "documentType": ["Passport", "NationalId", "ResidencePermit"],
   "occupation": [
     "Salaried",
@@ -269,6 +269,8 @@
     "VU",
     "WF",
     "WS",
+    "XV",
+    "XY",
     "YE",
     "YT",
     "ZA",

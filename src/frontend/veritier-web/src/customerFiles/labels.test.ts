@@ -14,6 +14,8 @@ describe('labels', () => {
       expect(label, code).not.toBe('Unknown');
     }
     expect(countryName('PE')).toBe('Peru');
+    expect(countryName('XV')).toBe('Kelvaria (invented)');
+    expect(countryName('XY')).toBe('Zefronia (invented)');
     expect(countryOptions[0]?.label).toBe('Afghanistan');
   });
 

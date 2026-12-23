@@ -106,9 +106,11 @@ public sealed class FieldRuleTests
         AssertInvalid(DateOfBirth.Parse("dateOfBirth", text, new DateOnly(2026, 6, 15)), "dateOfBirth", code);
 
     [Fact]
-    public void Country_List_HasThe249AssignedCodes()
+    public void Country_List_HasThe249AssignedCodesAndTheTwoInventedOnes()
     {
-        Assert.Equal(249, Country.Codes.Count);
+        Assert.Equal(249 + 2, Country.Codes.Count);
+        Assert.Equal("XV", Country.Parse("nationality", "XV").Value.Code);
+        Assert.Equal("XY", Country.Parse("nationality", "XY").Value.Code);
         Assert.All(Country.Codes, code => Assert.Matches("^[A-Z]{2}$", code));
         Assert.Equal("PE", Country.Parse("nationality", "PE").Value.Code);
     }
@@ -118,6 +120,7 @@ public sealed class FieldRuleTests
     [InlineData("pe", FieldCodes.Invalid)]
     [InlineData("PER", FieldCodes.Invalid)]
     [InlineData("ZZ", FieldCodes.Invalid)]
+    [InlineData("XX", FieldCodes.Invalid)]
     [InlineData("UK", FieldCodes.Invalid)]
     [InlineData("604", FieldCodes.Invalid)]
     public void Country_NotInTheList_GivesItsCode(string? text, string code) =>
