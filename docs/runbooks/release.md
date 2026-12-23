@@ -7,7 +7,8 @@ The reasons are in ADR-0008. This file holds names only, never values.
 2. It builds both images, runs the Compose smoke on them and pushes `ghcr.io/marco-soria/veritier-{api,web}:<full sha>`.
 3. If the commit is still the head of `main`, the `main` tags move to the same digests. If not, the summary says so, the
    run stays green, nothing is deployed and the run of the newer commit moves them.
-4. The deploy job runs its gate. It says "Skipped: disabled" until `DEPLOY_ENABLED` is `true`.
+4. The deploy job runs its gate, asks Dokploy to deploy and runs `verify-release`. It says "Skipped: disabled" while
+   `DEPLOY_ENABLED` is not `true`.
 
 GitHub keeps one waiting run. When merges come faster than the workflow, a commit in between can end without images.
 
@@ -25,8 +26,8 @@ Actions → `images` → Run workflow, on `main`. It publishes the head of `main
 deploys only with `deploy` checked and `DEPLOY_ENABLED` set to `true`.
 
 ## First deploy
-Follow Part B of `docs/runbooks/add-app.md` in `marcosoria-infra`, in its order, with the full SHA of a green run. Two
-differences for VeriTier:
+Done on 2026-12-22 (VT-D-062) with `docs/runbooks/veritier-first-deploy.md` in `marcosoria-infra`. To repeat it on a new
+server, follow that runbook with the full SHA of a green run. Two points differ from the older apps:
 - Register two redirect URIs in Entra, `/redirect.html` and `/`, as in [entra-setup.md](entra-setup.md).
 - `DOKPLOY_COMPOSE_ID` is a secret, because GitHub prints variables in the public log.
 

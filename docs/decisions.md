@@ -117,3 +117,9 @@ This file is append-only, and CI checks it: the version on the base branch must 
 | --- | --- | --- |
 | VT-R-010 | Old SHA images stay in GHCR forever | Accepted now; revisit when storage or clutter matters |
 | VT-R-011 | The deploy job is unproven until the first deploy | First deploy is by hand; then one manual run with `deploy: true` |
+
+## 2026-12-22, first deploy
+
+| ID | Decision | Notes |
+| --- | --- | --- |
+| VT-D-062 | VeriTier is live at `veritier.marcosoria.dev` and every green merge to `main` deploys. Contract rows 14 and 16–18 are done, so the exit gate of Phase 1 is met | Release `c366670`: `verify-release` 8/8 by hand and from CI, sign-in passed for the three roles and a guest, restore drill MATCH (1 table, 1 row), freshness 4/4, monitor DOWN and UP received. Closes VT-R-011. The drill is repeated when the database holds customer files |
