@@ -1,0 +1,54 @@
+# Release
+
+The reasons are in ADR-0008. This file holds names only, never values.
+
+## What a merge does
+1. CI runs on `main`. When it is green, the `images` workflow starts on the same commit.
+2. It builds both images, runs the Compose smoke on them and pushes `ghcr.io/marco-soria/veritier-{api,web}:<full sha>`.
+3. If the commit is still the head of `main`, the `main` tags move to the same digests. If not, the summary says so, the
+   run stays green, nothing is deployed and the run of the newer commit moves them.
+4. The deploy job runs its gate. It says "Skipped: disabled" until `DEPLOY_ENABLED` is `true`.
+
+GitHub keeps one waiting run. When merges come faster than the workflow, a commit in between can end without images.
+
+## Read the digests
+The summary of the `images` run lists image, tag and digest. To check a tag:
+
+```powershell
+docker buildx imagetools inspect ghcr.io/marco-soria/veritier-api:<full sha>
+```
+
+`main` shows the same digest while that commit is the released one.
+
+## Run it by hand
+Actions → `images` → Run workflow, on `main`. It publishes the head of `main`; images that exist are not rebuilt. It
+deploys only with `deploy` checked and `DEPLOY_ENABLED` set to `true`.
+
+## First deploy
+Follow Part B of `docs/runbooks/add-app.md` in `marcosoria-infra`, in its order, with the full SHA of a green run. Two
+differences for VeriTier:
+- Register two redirect URIs in Entra, `/redirect.html` and `/`, as in [entra-setup.md](entra-setup.md).
+- `DOKPLOY_COMPOSE_ID` is a secret, because GitHub prints variables in the public log.
+
+The first deploy is by hand. Then set `DEPLOY_ENABLED` to `true` and run the workflow once with `deploy` checked.
+
+## Roll back
+1. Set `DEPLOY_ENABLED` to `false`.
+2. In Dokploy, set `IMAGE_TAG` to an earlier full SHA and deploy.
+3. Run `verify-release.ps1` from `marcosoria-infra` with that SHA.
+4. After the fix is merged, set `IMAGE_TAG` to `main`, deploy, verify, and set `DEPLOY_ENABLED` to `true`.
+
+Migrations are not rolled back; they are additive, so the earlier version runs on the newer schema.
+
+## Settings of the `production` environment
+| Name | Kind | For |
+| --- | --- | --- |
+| `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET` | Secret | Joining the tailnet as `tag:ci` |
+| `DOKPLOY_API_KEY`, `DOKPLOY_COMPOSE_ID` | Secret | Dokploy's deploy endpoint |
+| `DOKPLOY_HOST` | Variable | Dokploy's name in the tailnet |
+| `APP_URL` | Variable | The address that `verify-release.ps1` checks |
+| `DEPLOY_ENABLED` | Variable | Only `true` lets the job deploy |
+
+## Test it locally
+`pwsh scripts/compose-smoke.ps1` builds both images and runs the same checks. `-SkipBuild` tests the images of the last
+run. It needs Docker and the network `10.91.0.0/24` free.

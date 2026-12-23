@@ -7,21 +7,21 @@ that touches a row.
 | # | Requirement | How this repo meets it | Status |
 | --- | --- | --- | --- |
 | 1 | Aspire Compose publish target, dashboard off | `VeriTier.AppHost` with `scripts/compose-publish.ps1`; `PublishModelTests` checks the committed file | Done |
-| 2 | One entry container (`web`), api private, no host ports | Services `web` and `api` in the Compose file; `PublishModelTests` checks that neither has host ports | Done |
+| 2 | One entry container (`web`), api private, no host ports | Services `web` and `api` in the Compose file; `PublishModelTests` checks that neither has host ports; `scripts/compose-smoke.ps1` runs it | Done |
 | 3 | Config from env only, `.env.example` | Every variable is in `deploy/compose/.env.example`; missing or malformed values stop the start | Done |
 | 4 | `/health` (DB-aware) and `/alive` | `Hosting/HealthEndpoints.cs`: `/health` checks the database, `/alive` checks nothing | Done |
 | 5 | Migrations at startup under an advisory lock | `MigrateDatabaseAsync`, lock wait of 60 seconds (ADR-0006) | Done |
 | 6 | Own database and role (`veritier`), connection from env | `ConnectionStrings__veritier` from `VERITIER_DB_CONNECTION_STRING`. Platform side ready (INF-D-029) | Done |
-| 7 | Forwarded headers: nginx trusts `TRUSTED_PROXY_CIDR` and replaces XFF; api trusts `10.91.0.0/24`, ForwardLimit 1 | Api: `Hosting/TrustedForwardedHeaders.cs`, network set in the Compose file. Web: `docker/40-veritier-config.sh` and `docker/nginx.conf` | Built; the visitor address through both proxies is tested in Brief #04 |
-| 8 | JSON console logs outside Development, no personal data | Api: built-in JSON console formatter; `PrivacyTests`. Web: JSON access log with five fields, checked by `scripts/web-image-smoke.ps1` | Done |
+| 7 | Forwarded headers: nginx trusts `TRUSTED_PROXY_CIDR` and replaces XFF; api trusts `10.91.0.0/24`, ForwardLimit 1 | Api: `Hosting/TrustedForwardedHeaders.cs`, network set in the Compose file. Web: `docker/40-veritier-config.sh` and `docker/nginx.conf`. The Compose smoke checks the visitor address through nginx with and without a trusted proxy | Done |
+| 8 | JSON console logs outside Development, no personal data | Api: built-in JSON console formatter; `PrivacyTests`. Web: JSON access log with five fields, checked by `scripts/web-image-smoke.ps1`. The Compose smoke checks both containers | Done |
 | 9 | Entra JWT from env; dev auth only in Development | Api: authority and audience from `ENTRA_*`; `/dev/token` only in Development without an authority. Web: Entra only; real sign-in passed (VT-D-042) | Done |
 | 10 | `runtime-config.json` written at container start | `docker/40-veritier-config.sh`, from the three `ENTRA_*` variables of `web` (ADR-0007) | Done |
-| 11 | Non-root, digest-pinned base images, pnpm multi-stage SPA build | Web: `src/frontend/veritier-web/Dockerfile` | Web done; api planned: Brief #04 |
-| 12 | Memory measured (api within 512m, web within 64m); no model containers | | Planned: Brief #04 |
+| 11 | Non-root, digest-pinned base images, pnpm multi-stage SPA build | Web: `src/frontend/veritier-web/Dockerfile`. Api: SDK container on the chiseled base, in `VeriTier.Api.csproj` (ADR-0008) | Done |
+| 12 | Memory measured (api within 512m, web within 64m); no model containers | The Compose smoke runs under both limits. Measured on 2026-12-22 at the end of the smoke (about 10 requests, one api restart, one database loss): api 52 MiB, web 25 MiB. No model containers | Done; not measured under load |
 | 13 | Rate limits and body limits on by default | 120 requests per minute per user, 20 per anonymous address, 64 KB bodies | Done |
-| 14 | `images.yml` after green CI on main; deploy job gated by `DEPLOY_ENABLED` | | Planned: Brief #04 |
-| 15 | Full SHA baked in; `/version.json` and `/api/v1/version` return only `{ "sha" }` | Api: `-p:VeriTierSha`, served by `/api/v1/version`. Web: `VERITIER_SHA` build argument, served by `/version.json` | Done |
-| 16 | Build once, smoke exact images, immutable SHA tag + `main` on one digest | | Planned: Brief #04 |
+| 14 | `images.yml` after green CI on main; deploy job gated by `DEPLOY_ENABLED` | `.github/workflows/images.yml`; the gate skips the deploy job while it is off | Built; first run after the merge, deploy job proven at the first deploy |
+| 15 | Full SHA baked in; `/version.json` and `/api/v1/version` return only `{ "sha" }` | Api: `-p:VeriTierSha`, served by `/api/v1/version`. Web: `VERITIER_SHA` build argument, served by `/version.json`. The Compose smoke compares both and the revision labels | Done |
+| 16 | Build once, smoke exact images, immutable SHA tag + `main` on one digest | `images.yml` with `scripts/ghcr-tag-state.sh`; `main` moves only for the head of the branch (ADR-0008) | Built; first run after the merge |
 | 17 | Deploy verification: `verify-release` passes against the expected SHA | | Planned: first deploy |
 | 18 | Operational acceptance: backup job, freshness, restore drill MATCH, uptime monitor DOWN/UP tested | Backup job and freshness ready (INF-D-029) | Planned: first deploy |
 

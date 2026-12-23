@@ -99,3 +99,21 @@ This file is append-only, and CI checks it: the version on the base branch must 
 | ID | Risk | Mitigation |
 | --- | --- | --- |
 | VT-R-009 | The ignore rules also hide security updates for Aspire and the pnpm image | Monthly manual check in the runbook; CI fails on High and Critical NuGet advisories |
+
+## 2026-12-22, Brief #04
+
+| ID | Decision | Notes |
+| --- | --- | --- |
+| VT-D-054 | The api image is built by the .NET SDK on the chiseled base with ICU, pinned by digest and updated with the .NET version | ADR-0008. The platform is set with `ContainerRuntimeIdentifier` only, so normal builds do not change |
+| VT-D-055 | Images are built once, smoked, then pushed as an immutable full-SHA tag and `main` on one digest; no `latest` | ADR-0008; contract row 16 |
+| VT-D-056 | `main` moves only while the commit is the head of the `main` branch; otherwise the run keeps the SHA tags, stays green and does not deploy. A head that cannot be read fails the run | ADR-0008. Differs from FinGuard |
+| VT-D-057 | The Compose smoke migrates as an unprivileged role that owns its database, like the platform | ADR-0008 |
+| VT-D-058 | The smoke runs under the platform's memory limits: api 52 MiB of 512, `web` 25 MiB of 64 | Measured on 2026-12-22 at the end of the smoke: about 10 requests, one api restart and one database loss. Not a load test |
+| VT-D-059 | The deploy job exists and stays off until `DEPLOY_ENABLED` is `true`; `DOKPLOY_COMPOSE_ID` is a secret | Contract row 14. FinGuard has it as a variable, which GitHub prints in the public log |
+| VT-D-060 | The api never tries Kerberos encryption with PostgreSQL | The chiseled image has no Kerberos library, and the attempt wrote plain text among the JSON logs. Found by the smoke |
+| VT-D-061 | An oversized body to the api is a 401 for an anonymous caller, because no anonymous endpoint reads a body; above 128 KB nginx answers 413 with its own page | No endpoint is added to show the api's 413 |
+
+| ID | Risk | Mitigation |
+| --- | --- | --- |
+| VT-R-010 | Old SHA images stay in GHCR forever | Accepted now; revisit when storage or clutter matters |
+| VT-R-011 | The deploy job is unproven until the first deploy | First deploy is by hand; then one manual run with `deploy: true` |
