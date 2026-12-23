@@ -76,8 +76,13 @@ public sealed class SubmissionTests(PostgresFixture postgres) : IAsyncLifetime
             _database, $"SELECT submitted_by = '{Reviewer}' AND submitted_at = updated_at FROM customer_files"));
         Assert.Equal("CustomerFileSubmitted:Draft:Submitted:2:1:1:32", await Database.ScalarAsync<string>(_database,
             "SELECT concat_ws(':', action, state_before, state_after, format, list_version, policy_version, length(evidence_hash)) "
-            + "FROM audit_entries ORDER BY sequence DESC LIMIT 1"));
-        await AssertChainAsync(3);
+            + "FROM audit_entries WHERE sequence = 3"));
+        // The case has its own entry, by the same user at the same time.
+        Assert.Equal($"ReviewCaseOpened:ReviewCase:Open:{Reviewer}", await Database.ScalarAsync<string>(_database,
+            "SELECT concat_ws(':', opened.action, opened.entity_type, opened.state_before, opened.state_after, opened.actor_id) "
+            + "FROM audit_entries AS opened JOIN audit_entries AS submitted ON submitted.sequence = 3 AND submitted.time = opened.time "
+            + "JOIN review_cases ON review_cases.id = opened.entity_id WHERE opened.sequence = 4 AND opened.evidence_hash IS NULL"));
+        await AssertChainAsync(4);
     }
 
     /// <summary>The second name of PEP-0004, whose entry has no nationality, and another date of birth.</summary>
@@ -113,6 +118,8 @@ public sealed class SubmissionTests(PostgresFixture postgres) : IAsyncLifetime
         var assessment = await GetAsync($"{Files}/{id}/assessment");
         Assert.Equal(("Simplified", 5, "[]", "[]"), ((string?)assessment["tier"], (int)assessment["points"]!,
             assessment["rules"]!.ToJsonString(), assessment["run"]!["hits"]!.ToJsonString()));
+        Assert.Equal(0, await Database.ScalarAsync<long>(_database, "SELECT count(*) FROM review_cases"));
+        await AssertChainAsync(3);
     }
 
     [Fact]
@@ -188,7 +195,9 @@ public sealed class SubmissionTests(PostgresFixture postgres) : IAsyncLifetime
     [InlineData("screening_run_hits", "reference <> 'PEP-0033'")]
     [InlineData("risk_assessments", "points < 0")]
     [InlineData("risk_contributions", "position < 7")]
+    [InlineData("review_cases", "status <> 'Open'")]
     [InlineData("audit_entries", "action <> 'CustomerFileSubmitted'")]
+    [InlineData("audit_entries", "action <> 'ReviewCaseOpened'")]
     public async Task Submit_OnePartCannotBeSaved_SavesNothing(string table, string check)
     {
         await PublishAsync();
@@ -200,6 +209,7 @@ public sealed class SubmissionTests(PostgresFixture postgres) : IAsyncLifetime
         await AssertSubmittedAsync(0);
         Assert.Equal("Draft:1:1", await Database.ScalarAsync<string>(_database,
             "SELECT concat_ws(':', status, version, (SELECT count(*) FROM customer_file_preparers)) FROM customer_files"));
+        Assert.Equal(0, await Database.ScalarAsync<long>(_database, "SELECT count(*) FROM review_cases"));
         await AssertChainAsync(2);
     }
 
@@ -219,7 +229,7 @@ public sealed class SubmissionTests(PostgresFixture postgres) : IAsyncLifetime
         await ProblemAsync(
             Assert.Single(responses, response => response.StatusCode != HttpStatusCode.OK), HttpStatusCode.Conflict, "stale_version");
         await AssertSubmittedAsync(1);
-        await AssertChainAsync(3);
+        await AssertChainAsync(4);
     }
 
     [Fact]
@@ -238,7 +248,7 @@ public sealed class SubmissionTests(PostgresFixture postgres) : IAsyncLifetime
         await AssertSubmittedAsync(submitted ? 1 : 0);
         Assert.Equal(submitted ? "Submitted Velumeplo" : "Draft Zyxwina", await Database.ScalarAsync<string>(
             _database, "SELECT status || ' ' || given_name FROM customer_files"));
-        await AssertChainAsync(3);
+        await AssertChainAsync(submitted ? 4 : 3);
     }
 
     [Theory]
@@ -301,9 +311,9 @@ public sealed class SubmissionTests(PostgresFixture postgres) : IAsyncLifetime
         await AppendFormat1Async(older);
         await AssertStatusAsync(200, SubmitAsync(_analyst, older, 1));
 
-        Assert.Equal("1,2,2,2,1,2", await Database.ScalarAsync<string>(
+        Assert.Equal("1,2,2,2,2,1,2", await Database.ScalarAsync<string>(
             _database, "SELECT string_agg(format::text, ',' ORDER BY sequence) FROM audit_entries"));
-        await AssertChainAsync(6);
+        await AssertChainAsync(7);
     }
 
     [Theory]
@@ -323,7 +333,7 @@ public sealed class SubmissionTests(PostgresFixture postgres) : IAsyncLifetime
         await Database.ExecuteAsync(_database, sql);
 
         Assert.False(await HasEvidenceAsync(id));
-        await AssertChainAsync(3);
+        await AssertChainAsync(4);
     }
 
     [Fact]

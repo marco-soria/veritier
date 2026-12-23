@@ -74,9 +74,11 @@ internal static class DemoList
 
         public Task<ScreeningListVersion?> FindActiveAsync(CancellationToken cancellationToken) => Task.FromResult(List);
 
+        public Task<ScreeningListVersion?> FindAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(List);
+
         public void Add(ScreeningListVersion list) => List = list;
 
-        public Task<CommitOutcome> CommitAsync(AuditFact fact, CancellationToken cancellationToken) =>
+        public Task<CommitOutcome> CommitAsync(AuditFact fact, CancellationToken cancellationToken, params AuditFact[] more) =>
             Task.FromResult(CommitOutcome.Saved);
     }
 }

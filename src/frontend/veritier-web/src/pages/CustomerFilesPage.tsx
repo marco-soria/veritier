@@ -9,20 +9,22 @@ import { Select } from '../components/ui/Select.tsx';
 import { LoadStatus } from '../components/LoadStatus.tsx';
 import { PagedList } from '../components/PagedList.tsx';
 import { Time } from '../components/Time.tsx';
-import { labelFor, optionsFor, type ListName } from '../customerFiles/labels.ts';
+import { filterOptions, labelFor, optionsFor, type Option } from '../customerFiles/labels.ts';
 import { PageHeading } from '../layout/PageHeading.tsx';
 
 /** A code from the address that the list does not have is no filter. */
-const known = (list: ListName, code: FormDataEntryValue | null) =>
-  optionsFor(list).find((option) => option.code === code)?.code;
+const known = (options: Option[], code: FormDataEntryValue | null) =>
+  options.find((option) => option.code === code)?.code;
+
+const tiers = optionsFor('dueDiligenceTier');
 
 const queryOf = (status?: string, tier?: string) =>
   new URLSearchParams({ ...(status && { status }), ...(tier && { tier }) }).toString();
 
 export function CustomerFilesPage() {
   const [address, setAddress] = useSearchParams();
-  const status = known('status', address.get('status'));
-  const tier = known('dueDiligenceTier', address.get('tier'));
+  const status = known(filterOptions.status, address.get('status'));
+  const tier = known(tiers, address.get('tier'));
   const query = queryOf(status, tier);
   const apply = useRef<HTMLButtonElement>(null);
 
@@ -47,7 +49,7 @@ export function CustomerFilesPage() {
   const applyFilters = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const chosen = queryOf(known('status', form.get('status')), known('dueDiligenceTier', form.get('tier')));
+    const chosen = queryOf(known(filterOptions.status, form.get('status')), known(tiers, form.get('tier')));
     if (chosen === query) {
       reload();
     } else {
@@ -76,18 +78,11 @@ export function CustomerFilesPage() {
           key={`status ${query}`}
           name="status"
           label="Status"
-          options={optionsFor('status')}
+          options={filterOptions.status}
           defaultValue={status}
           emptyLabel="All"
         />
-        <Select
-          key={`tier ${query}`}
-          name="tier"
-          label="Tier"
-          options={optionsFor('dueDiligenceTier')}
-          defaultValue={tier}
-          emptyLabel="All"
-        />
+        <Select key={`tier ${query}`} name="tier" label="Tier" options={tiers} defaultValue={tier} emptyLabel="All" />
         <div className="flex flex-wrap gap-3">
           <Button ref={apply} type="submit" variant="secondary">
             Apply

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using VeriTier.Domain.Audit;
+using VeriTier.Domain.Cases;
 using VeriTier.Domain.CustomerFiles;
 using VeriTier.Domain.RiskScoring;
 using VeriTier.Domain.Screening;
@@ -15,6 +16,9 @@ public sealed class VeriTierDbContext(DbContextOptions<VeriTierDbContext> option
     internal const string ListNumberIndex = "ix_screening_lists_number";
     internal const string ListEditionIndex = "ix_screening_lists_edition";
 
+    internal const string CaseAssessmentIndex = "ix_review_cases_risk_assessment_id";
+    internal const string FindingsKey = "pk_review_case_findings";
+
     public DbSet<CustomerFile> CustomerFiles => Set<CustomerFile>();
 
     public DbSet<ScreeningListVersion> ScreeningLists => Set<ScreeningListVersion>();
@@ -22,6 +26,8 @@ public sealed class VeriTierDbContext(DbContextOptions<VeriTierDbContext> option
     public DbSet<ScreeningRun> ScreeningRuns => Set<ScreeningRun>();
 
     public DbSet<RiskAssessment> RiskAssessments => Set<RiskAssessment>();
+
+    public DbSet<ReviewCase> ReviewCases => Set<ReviewCase>();
 
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 
@@ -134,6 +140,25 @@ public sealed class VeriTierDbContext(DbContextOptions<VeriTierDbContext> option
                 contribution.HasKey("RiskAssessmentId", nameof(RiskContribution.Position));
                 contribution.Property(item => item.Position).ValueGeneratedNever();
                 contribution.PrimitiveCollection(item => item.Causes).ElementType(cause => cause.HasConversion<string>());
+            });
+        });
+
+        modelBuilder.Entity<ReviewCase>(reviewCase =>
+        {
+            reviewCase.ToTable("review_cases");
+            reviewCase.Property(item => item.Id).ValueGeneratedNever();
+            reviewCase.Property(item => item.Version).IsConcurrencyToken();
+            reviewCase.HasOne<CustomerFile>().WithMany().HasForeignKey(item => item.CustomerFileId)
+                .OnDelete(DeleteBehavior.Restrict);
+            reviewCase.HasOne<RiskAssessment>().WithMany().HasForeignKey(item => item.RiskAssessmentId)
+                .OnDelete(DeleteBehavior.Restrict);
+            reviewCase.HasIndex(item => item.RiskAssessmentId).IsUnique().HasDatabaseName(CaseAssessmentIndex);
+            reviewCase.OwnsMany(item => item.Findings, finding =>
+            {
+                finding.ToTable("review_case_findings");
+                finding.WithOwner().HasForeignKey("ReviewCaseId");
+                finding.HasKey("ReviewCaseId", nameof(ReviewCaseFinding.Reference)).HasName(FindingsKey);
+                finding.Property(item => item.Reference).HasMaxLength(ScreeningEntry.MaxReferenceLength).UseCollation("C");
             });
         });
 

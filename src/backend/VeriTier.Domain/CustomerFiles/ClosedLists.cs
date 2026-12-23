@@ -5,6 +5,11 @@ public enum CustomerFileStatus
 {
     Draft,
     Submitted,
+
+    // Known since this release and written by the next one (VT-D-084).
+    InformationRequested,
+    Approved,
+    Rejected,
 }
 
 public enum DocumentType

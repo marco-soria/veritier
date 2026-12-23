@@ -2,7 +2,31 @@ import closedLists from './closedLists.json';
 
 /** The wording of each code in closedLists.json. A .NET test compares that file with Domain, and labels.test.ts this one. */
 export const labels = {
-  status: { Draft: 'Draft', Submitted: 'Submitted' },
+  status: {
+    Draft: 'Draft',
+    Submitted: 'Submitted',
+    InformationRequested: 'Information requested',
+    Approved: 'Approved',
+    Rejected: 'Rejected',
+  },
+  reviewCaseStatus: {
+    Open: 'Open',
+    InProgress: 'In progress',
+    Dismissed: 'Dismissed',
+    Escalated: 'Sent to a reviewer',
+    Approved: 'Approved',
+    Rejected: 'Rejected',
+  },
+  hitFinding: {
+    FalsePositive: 'Another person (false positive)',
+    ConfirmedMatch: 'The same person (confirmed match)',
+    Unclear: 'Unclear',
+  },
+  falsePositiveReason: {
+    DifferentName: 'Different name',
+    DifferentDateOfBirth: 'Different date of birth',
+    DifferentNationality: 'Different nationality',
+  },
   documentType: { Passport: 'Passport', NationalId: 'National identity card', ResidencePermit: 'Residence permit' },
   occupation: {
     Salaried: 'Salaried employee',
@@ -105,6 +129,12 @@ export interface Option {
 /** In the order of Domain. */
 export const optionsFor = (list: ListName): Option[] =>
   closedLists[list].map((code) => ({ code, label: labelFor(list, code) }));
+
+/** This release writes only these states. The others are known for the next one (VT-D-084), so no filter offers them yet. */
+export const filterOptions = {
+  status: optionsFor('status').filter(({ code }) => ['Draft', 'Submitted'].includes(code)),
+  reviewCaseStatus: optionsFor('reviewCaseStatus').filter(({ code }) => !['Approved', 'Rejected'].includes(code)),
+};
 
 export const countryOptions: Option[] = closedLists.countries
   .map((code) => ({ code, label: countryName(code) }))

@@ -4,8 +4,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using VeriTier.Adapters.Persistence;
 using VeriTier.Domain.Audit;
+using VeriTier.Domain.Cases;
 using VeriTier.Domain.CustomerFiles;
-using VeriTier.Domain.RiskScoring;
 
 namespace VeriTier.Api.IntegrationTests;
 
@@ -14,9 +14,9 @@ public sealed class PhaseGateTests(PostgresFixture postgres)
 {
     private readonly CancellationToken _cancellationToken = TestContext.Current.CancellationToken;
 
-    /// <summary>Steps 1 to 5 of ADR-0014 over the whole seeded database.</summary>
+    /// <summary>The whole check of ADR-0014 and ADR-0016 over a seeded database.</summary>
     [Fact]
-    public async Task SeededDatabase_ChainEvidenceAndCopies_AllVerify()
+    public async Task SeededDatabase_ChainEvidenceCopiesAndCases_AllVerify()
     {
         var connection = await postgres.CreateDatabaseAsync();
         await using var factory = new ApiFactory(connection);
@@ -28,37 +28,17 @@ public sealed class PhaseGateTests(PostgresFixture postgres)
 
         Assert.Equal(0, await SeedCommand.RunAsync(factory.Services, dryRun: false, TextWriter.Null));
 
+        Assert.Empty(await AuditCheck.RunAsync(factory.Services));
+
         await using var scope = factory.Services.CreateAsyncScope();
         var database = scope.ServiceProvider.GetRequiredService<VeriTierDbContext>();
         var files = await database.CustomerFiles.AsNoTracking().ToListAsync(_cancellationToken);
-        var runs = await database.ScreeningRuns.AsNoTracking().ToDictionaryAsync(run => run.Id, _cancellationToken);
-        var assessments = await database.RiskAssessments.AsNoTracking().ToListAsync(_cancellationToken);
         var entries = await database.AuditEntries.AsNoTracking().OrderBy(entry => entry.Sequence).ToListAsync(_cancellationToken);
-        Assert.Equal((200, 180, 180, 381), (files.Count, runs.Count, assessments.Count, entries.Count));
-
-        // 1. The chain.
-        var previous = new byte[32];
-        foreach (var (index, entry) in entries.Index())
-        {
-            Assert.Equal(index + 1, entry.Sequence);
-            Assert.Equal(previous, entry.PreviousHash);
-            Assert.Equal(entry.ComputeHash(), entry.Hash);
-            previous = entry.Hash;
-        }
-
-        // 2 to 4. Every assessment has its audit entry, and every entry with evidence has its assessment.
-        var expected = assessments.Select(assessment => (
-            assessment.CustomerFileId, Convert.ToHexString(AssessmentEvidence.ComputeHash(runs[assessment.ScreeningRunId], assessment))));
-        var audited = entries.Where(entry => entry.EvidenceHash is not null)
-            .Select(entry => (entry.EntityId, Convert.ToHexString(entry.EvidenceHash!)));
-        Assert.Equal(expected.Order(), audited.Order());
-
-        // 5. The copy on the file.
-        var newest = assessments.GroupBy(assessment => assessment.CustomerFileId)
-            .ToDictionary(group => group.Key, group => group.MaxBy(assessment => assessment.AssessedAt)!);
-        Assert.All(files, file => Assert.Equal(
-            newest.TryGetValue(file.Id, out var assessment) ? (assessment.Tier, assessment.Points) : (null, null),
-            (file.Tier, file.Points)));
+        Assert.Equal((200, 180, 70, 451), (
+            files.Count,
+            await database.RiskAssessments.CountAsync(_cancellationToken),
+            await database.ReviewCases.CountAsync(_cancellationToken),
+            entries.Count));
 
         // Each file was created, and each submitted one went from draft to submitted once.
         var history = entries.Where(entry => entry.EntityType == nameof(CustomerFile)).ToLookup(entry => entry.EntityId);
@@ -67,5 +47,12 @@ public sealed class PhaseGateTests(PostgresFixture postgres)
                 ? [(AuditAction.CustomerFileCreated, null, "Draft")]
                 : [(AuditAction.CustomerFileCreated, null, "Draft"), (AuditAction.CustomerFileSubmitted, "Draft", "Submitted")],
             history[file.Id].Select(entry => (entry.Action, entry.StateBefore, entry.StateAfter))));
+
+        // The entry of a case follows the one of the submission that opened it.
+        Assert.All(
+            entries.Index().Where(item => item.Item.EntityType == nameof(ReviewCase)),
+            item => Assert.Equal(
+                (AuditAction.CustomerFileSubmitted, item.Item.ActorId, item.Item.Time),
+                (entries[item.Index - 1].Action, entries[item.Index - 1].ActorId, entries[item.Index - 1].Time)));
     }
 }

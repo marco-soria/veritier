@@ -53,9 +53,9 @@ public sealed class DemoDataTests(PostgresFixture postgres) : IAsyncLifetime
         var before = DateTimeOffset.UtcNow;
         (exitCode, output) = await SeedAsync();
         Assert.Equal(0, exitCode);
-        AssertLines(output, "Created: 200", "Submitted: 180", "Planted hits found: 40 of 40",
+        AssertLines(output, "Created: 200", "Submitted: 180", "Files with a case: 70", "Planted hits found: 40 of 40",
             "Unplanned hits: 0; planted files that also hit another entry: 8", "Result: complete");
-        Assert.Equal("200,180,381", await CountsAsync());
+        Assert.Equal("200,180,451", await CountsAsync());
         Assert.Equal(
             "00000000-0000-4000-8000-0000000000d1:200,00000000-0000-4000-8000-0000000000d2:180",
             await Database.ScalarAsync<string>(_database, """
@@ -70,7 +70,7 @@ public sealed class DemoDataTests(PostgresFixture postgres) : IAsyncLifetime
         (exitCode, output) = await SeedAsync();
         Assert.Equal(0, exitCode);
         AssertLines(output, "Skipped, already there: 200", "Created: 0", "Submitted: 0", "Planted hits found: 40 of 40", tiers.Trim());
-        Assert.Equal("200,180,381", await CountsAsync());
+        Assert.Equal("200,180,451", await CountsAsync());
     }
 
     [Fact]
@@ -97,7 +97,7 @@ public sealed class DemoDataTests(PostgresFixture postgres) : IAsyncLifetime
         (exitCode, output) = await SeedAsync();
         Assert.Equal(0, exitCode);
         AssertLines(output, $"Submitted: {180 - counts[1]}", "Planted hits found: 40 of 40", "Result: complete");
-        Assert.Equal("200,180,381", await CountsAsync());
+        Assert.Equal("200,180,451", await CountsAsync());
     }
 
     [Fact]
@@ -149,7 +149,7 @@ public sealed class DemoDataTests(PostgresFixture postgres) : IAsyncLifetime
 
         Assert.Equal(0, exitCode);
         AssertLines(output, "Created: 0", "Submitted: 0", "Result: complete");
-        Assert.Equal("200,181,383", await CountsAsync());
+        Assert.Equal("200,181,453", await CountsAsync());
     }
 
     private static void AssertLines(string output, params string[] expected)

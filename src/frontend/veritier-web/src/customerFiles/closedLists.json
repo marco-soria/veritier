@@ -1,5 +1,8 @@
 {
-  "status": ["Draft", "Submitted"],
+  "status": ["Draft", "Submitted", "InformationRequested", "Approved", "Rejected"],
+  "reviewCaseStatus": ["Open", "InProgress", "Dismissed", "Escalated", "Approved", "Rejected"],
+  "hitFinding": ["FalsePositive", "ConfirmedMatch", "Unclear"],
+  "falsePositiveReason": ["DifferentName", "DifferentDateOfBirth", "DifferentNationality"],
   "documentType": ["Passport", "NationalId", "ResidencePermit"],
   "occupation": [
     "Salaried",
@@ -40,7 +43,16 @@
   "screeningOutcome": ["NoHit", "OnlyWeakHits", "StrongHit"],
   "yesOrNo": ["No", "Yes"],
   "tierRule": ["DeclaredPep", "HighRiskCountry", "StrongHit", "WeakHit"],
-  "fieldCodes": ["required", "invalid", "too_short", "too_long", "under_age", "over_age"],
+  "fieldCodes": [
+    "required",
+    "invalid",
+    "too_short",
+    "too_long",
+    "under_age",
+    "over_age",
+    "same_value",
+    "not_on_the_list"
+  ],
   "countries": [
     "AD",
     "AE",

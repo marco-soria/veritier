@@ -36,6 +36,7 @@ public sealed record InvalidFields(IReadOnlyList<FieldError> Errors) : Failure
 
 public sealed record CustomerFileNotFound : Failure;
 
+/// <summary>Somebody changed the customer file or the case since the caller read it.</summary>
 public sealed record StaleVersion : Failure;
 
 /// <summary>The customer file was submitted, so it cannot be edited.</summary>
@@ -46,6 +47,15 @@ public sealed record NoScreeningList : Failure;
 
 /// <summary>There is no such customer file, or it is a draft.</summary>
 public sealed record AssessmentNotFound : Failure;
+
+/// <summary>There is no such case, or the customer file has none.</summary>
+public sealed record CaseNotFound : Failure;
+
+/// <summary>Only an open case can be started.</summary>
+public sealed record CaseNotOpen : Failure;
+
+/// <summary>Only a case in progress can be finished.</summary>
+public sealed record CaseNotInProgress : Failure;
 
 public sealed record DuplicateDocument(Guid ExistingId) : Failure;
 
@@ -67,4 +77,10 @@ public static class FieldCodes
     public const string TooLong = "too_long";
     public const string UnderAge = "under_age";
     public const string OverAge = "over_age";
+
+    /// <summary>The reason says that a value is different, and the screening found it the same.</summary>
+    public const string SameValue = "same_value";
+
+    /// <summary>The reason says that a value is different, and the list entry does not have it.</summary>
+    public const string NotOnTheList = "not_on_the_list";
 }
