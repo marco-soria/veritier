@@ -31,6 +31,10 @@ only. Scope and domain rules: `docs/veritier-baseline.md`. Current state: the la
 - Build: `dotnet build`. Test: `dotnet test` (needs Docker). Format: `dotnet format --verify-no-changes`.
 - Run: `pwsh scripts/dev-session.ps1 -Snapshot`, then `-StartAspire`; finish with `-Stop`.
   Agents never start Aspire another way.
+- Frontend, in `src/frontend/veritier-web`: `pnpm install --frozen-lockfile`, then `pnpm format:check`, `pnpm lint`,
+  `pnpm test`, `pnpm build`.
+- E2E: `pwsh scripts/e2e.ps1`. Web image: `pwsh scripts/web-image-smoke.ps1`. Both need Docker, the installed frontend
+  packages and, once per machine, `pnpm exec playwright install chromium`.
 - After an AppHost change: `pwsh scripts/compose-publish.ps1`, and commit the generated file.
 - New migration: `dotnet tool restore`, then
   `dotnet ef migrations add <Name> --project src/backend/VeriTier.Adapters.Persistence`.

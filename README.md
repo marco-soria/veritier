@@ -7,11 +7,12 @@ workflow: screening, explainable risk scoring, four-eyes approval and a tamper-e
 > product and gives no legal advice.
 
 ## Status
-The backend skeleton runs: health, version, sign-in with roles, database migrations and a generated Compose file. There
-are no customer, screening or case features yet. The web app and the first deployment come next.
+The skeleton runs: an api with health, version, roles and database migrations, and a web app that signs in with Entra
+External ID and shows what the user may do. Both are in a generated Compose file. There are no customer, screening or
+case features yet. The first deployment comes next.
 
 ## Run it locally
-You need the .NET SDK from `global.json`, Docker, PowerShell 7 and the Aspire CLI 17.0.1.
+You need the .NET SDK from `global.json`, Docker, PowerShell 7, the Aspire CLI 17.0.1, Node 26 and pnpm 12.
 
 ```powershell
 pwsh scripts/dev-session.ps1 -Snapshot      # note what is already running
@@ -19,18 +20,32 @@ pwsh scripts/dev-session.ps1 -StartAspire   # prints the dashboard address
 pwsh scripts/dev-session.ps1 -Stop
 ```
 
-The dashboard shows the address of the api. In Development, `POST /dev/token` with `{ "user": "analyst" }` returns a
-token for `GET /api/v1/me`. The other users are `analyst2`, `reviewer`, `admin` and `guest`.
+Open <http://localhost:5173>. There are two kinds of sign-in, and the api and the web app always use the same one:
+
+- **Development (default):** choose one of five identities. It needs no account and exists only on a development machine.
+- **Entra External ID:** set four values in the AppHost's secret store. See the
+  [Entra setup](docs/runbooks/entra-setup.md).
 
 The first start on an empty database logs one harmless EF Core error about the missing migrations history table.
 
-Run the tests with `dotnet test`; they need Docker.
+## Test it
+All but the unit tests need Docker.
+
+```powershell
+dotnet test
+pnpm --dir src/frontend/veritier-web install --frozen-lockfile
+pnpm --dir src/frontend/veritier-web test
+pnpm --dir src/frontend/veritier-web exec playwright install chromium   # once per machine
+pwsh scripts/e2e.ps1               # the web app with the real api
+pwsh scripts/web-image-smoke.ps1   # the web container with a mocked Entra
+```
 
 ## Documentation
 - [Baseline](docs/veritier-baseline.md): scope, domain rules and roadmap
 - [Architecture decision records](docs/adr/README.md)
 - [Decisions log](docs/decisions.md)
 - [Deployment conventions](docs/deployment-conventions.md)
+- [Entra setup](docs/runbooks/entra-setup.md)
 - [Git workflow](docs/git-workflow.md)
 
 ## License

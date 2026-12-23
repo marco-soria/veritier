@@ -61,3 +61,28 @@ This file is append-only, and CI checks it: the version on the base branch must 
 | --- | --- | --- |
 | VT-R-005 | Rate-limit counters live in one process; more replicas multiply the limit | One replica on the VPS |
 | VT-R-006 | `EFCore.NamingConventions` is a community package and can lag behind EF Core majors | Check it before any EF Core major; explicit names are the fallback |
+
+## 2026-12-22, Brief #03
+
+| ID | Decision | Notes |
+| --- | --- | --- |
+| VT-D-035 | Node 26 LTS, TypeScript 6.0.x until `typescript-eslint` supports 7, pnpm pinned and never installed with npm | Completes VT-D-011 |
+| VT-D-036 | Redirect sign-in through the MSAL v5 bridge page `/redirect.html`, served without COOP; tokens in `sessionStorage` | ADR-0007 |
+| VT-D-037 | One runtime config from the same environment variables in development and in the container | ADR-0007 |
+| VT-D-038 | Development sign-in is not in the production bundle, and `web` never forwards `/dev/` | ADR-0007 |
+| VT-D-039 | CSP without `unsafe-inline`; no UI kit until Phase 2 | |
+| VT-D-040 | E2E runs in CI against the real api with development sign-in | |
+| VT-D-041 | Frontend packages must be 3 days old; install scripts are denied by default; `pnpm audit` fails on high and critical | |
+| VT-D-042 | The `roles` claim reaches the api. The owner's real sign-in passed for Analyst, Reviewer, Admin and a guest without a role; reload and sign-out with Back passed too. The fallback of ADR-0005 is not needed | Closes VT-R-001 |
+| VT-D-043 | The `web` access log is JSON with only time, method, status, upstream status and request time; unknown methods are logged as `other`; the error log is at `crit` | ADR-0007; checked by the image smoke |
+| VT-D-044 | Account deletion requests go to the owner's public contact address, written from the sign-up address. It is the only email address allowed in the repository and lives in one constant | Differs from Brief #03, which linked the site |
+| VT-D-045 | "No personal data in storage" excludes MSAL's own session cache, which can hold a name and email in the browser tab; the privacy notice says so | ADR-0007 |
+| VT-D-046 | A 401, or a need for interaction right after a redirect, shows "Sign in again" and never redirects by itself | ADR-0007; prevents loops |
+| VT-D-047 | Aspire stays at 17.0.1 although 17.0.2 exists | Follows VT-D-028 |
+| VT-D-048 | `TRUSTED_PROXY_CIDR` refuses a `/0` range | It would trust every caller (ADR-0006) |
+| VT-D-049 | CI signs in to the production container in a browser against a mocked Entra | Covers part of VT-R-008 |
+
+| ID | Risk | Mitigation |
+| --- | --- | --- |
+| VT-R-007 | GitHub may raise no security alerts for a pnpm 12 lockfile written as two YAML documents | `pnpm audit` in CI; monthly servicing |
+| VT-R-008 | CI cannot run a real Entra sign-in, so a tenant change can break it unseen | Partly covered by VT-D-049, which finds faults in the app, its headers and its configuration, but not in the tenant. The owner repeats the table in `docs/runbooks/entra-setup.md` after each deploy that touches sign-in |
