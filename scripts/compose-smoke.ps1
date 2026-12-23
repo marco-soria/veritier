@@ -137,6 +137,7 @@ $variables = @{
     LOCAL_WEB_PORT                = "$port"
     LOCAL_POSTGRES_PASSWORD       = $password
     VERITIER_DB_CONNECTION_STRING = "Host=postgres;Database=veritier;Username=veritier;Password=$password;Timeout=5"
+    VERITIER_DOCUMENT_HASH_KEY    = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
     ENTRA_TENANT_ID               = $tenant
     ENTRA_TENANT_SUBDOMAIN        = 'example'
     ENTRA_API_CLIENT_ID           = $apiClient
@@ -171,6 +172,8 @@ try {
     $owner = docker exec (Get-Container 'postgres') psql --username postgres --dbname veritier --tuples-only --no-align --command `
         "SELECT rolname, rolsuper, rolcreatedb, rolcreaterole FROM pg_class JOIN pg_roles ON pg_roles.oid = relowner WHERE relname = '__EFMigrationsHistory'"
     Check 'The unprivileged role ran the migrations' ($owner -ceq 'veritier|f|f|f') "($owner)"
+    $refused = docker exec (Get-Container 'postgres') psql --username veritier --dbname veritier --command 'TRUNCATE audit_entries' 2>&1
+    Check 'The audit triggers refuse even the role that owns the table' ("$refused" -match 'audit_entries is append-only') "($refused)"
     $statuses = foreach ($visitor in '203.0.113.1', '203.0.113.2', '203.0.113.3') { (Get-Url '/api/v1/version' $visitor).StatusCode }
     Check 'Forwarded addresses are ignored: all callers share one limit' ("$statuses" -ceq '200 200 429') "($statuses)"
     Complete-Round

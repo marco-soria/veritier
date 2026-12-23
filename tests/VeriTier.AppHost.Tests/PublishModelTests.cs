@@ -97,6 +97,7 @@ public sealed class PublishModelTests
         Assert.Equal("8080", environment["HTTP_PORTS"]);
         Assert.Equal("10.91.0.0/24", environment["ForwardedHeaders__KnownNetworks"]);
         Assert.Equal("${VERITIER_DB_CONNECTION_STRING}", environment["ConnectionStrings__veritier"]);
+        Assert.Equal("${VERITIER_DOCUMENT_HASH_KEY}", environment["DocumentHash__Key"]);
         Assert.Equal("${ENTRA_API_CLIENT_ID}", environment["Authentication__Schemes__Bearer__Audience"]);
         Assert.Equal(
             "https://${ENTRA_TENANT_SUBDOMAIN}.ciamlogin.com/${ENTRA_TENANT_ID}/v2.0",
