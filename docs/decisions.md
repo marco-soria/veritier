@@ -181,3 +181,18 @@ This file is append-only, and CI checks it: the version on the base branch must 
 | ID | Decision | Notes |
 | --- | --- | --- |
 | VT-D-084 | Releases learn a stored value before any release writes it. This one knows the status `Submitted`, which nothing creates yet, and refuses to edit a file that is not a draft. It also knows two invented countries, `XV` and `XY`, which can be chosen from now on | Extends VT-D-079 to every closed list; adds to baseline section 4. Measured with a `Submitted` row on release `186d86a`: the list and the detail answer 200 and only the edit fails, with a 500. Brief #08 expected the reads to fail. The risk of the two countries comes with the risk policy; `docs/runbooks/release.md` |
+| VT-D-085 | Risk policy version 1: eight factors, three bands and the rules that raise a tier | ADR-0013; demo values. Settles the numbers that ADR-0003 and the baseline had as proposals |
+| VT-D-086 | The risk policy is code, changed by pull request; an Admin does not publish it | ADR-0013; changes baseline section 2 |
+| VT-D-087 | Real countries are not ranked; the two invented ones carry the country risk, `XV` increased and `XY` high | ADR-0013; adds to baseline section 4. A contribution stores the risk and the fields that caused it, never the country |
+| VT-D-088 | Submitting makes a preparer | Extends VT-D-066; the file also records who submitted it and when |
+| VT-D-089 | Runs keep references to list entries, not names | ADR-0013. A read joins the list version, which never changes |
+| VT-D-090 | Audit format 2: list version, policy version and an evidence hash that covers the ids of the file, the run and the assessment | ADR-0014; extends VT-D-067. Entries of both formats verify in one chain, in any order |
+| VT-D-091 | A name with nothing to compare is refused on saving and again on submission, as `invalid` on both names | ADR-0012, ADR-0013. A draft that has one must be corrected before it is submitted |
+| VT-D-092 | `b1ff35ba903a98ef299a2d24424850f9237f94fa` is the oldest safe rollback once a file has been submitted | Completes VT-D-084; `docs/runbooks/release.md`. That build was run on 2026-12-23 on a database of the new release after submissions: it starts, reads the submitted file, answers 409 to its edit, and creates and edits others. The chain verified with its format 1 entries after format 2, and again after the return to the new release (220 entries, checked by a separate script) |
+| VT-D-093 | The run, the assessment and the evidence are computed before the commit takes the audit lock | Refines VT-R-014. Measured on 2026-12-23 with 100 submissions, one after another, against 240 entries: 13 ms median, 16 ms at 95 %, 28 ms at most; the lock is held for 5, 6 and 15 ms. Development machine, Debug build, every SQL statement logged. Not a load test |
+
+| ID | Risk | Mitigation |
+| --- | --- | --- |
+| VT-R-017 | A file submitted by mistake cannot be corrected until Phase 3 | The second step says so; all data is synthetic |
+| VT-R-018 | The weights are not calibrated against real outcomes | Demo values, labelled as such on the page and in ADR-0013 |
+| VT-R-019 | `customer_files` keeps a copy of the tier and the points, which the evidence hash does not cover. A change of that copy alone goes unseen | The check in Phase 3 must also compare the copy with the newest assessment (ADR-0014) |

@@ -16,6 +16,9 @@ The reasons are in ADR-0002 and ADR-0004.
 - Tell unique violations apart by constraint name, and rethrow the ones that are not expected.
 - Migrations are additive: no dropped or renamed columns or tables that the running version still uses. They run at
   startup under an advisory lock.
+- A new column of an existing table is nullable or has a default, because an older release still writes to it. A new
+  stored value is taught in one release and written in a later one (VT-D-084).
+- Runs and assessments never change, and hits keep references, never names (ADR-0013).
 - Conventions do not reach the elements of a list: give each `PrimitiveCollection` its element converter.
 - A published screening list never changes: no update or delete path.
 - Do not use database extensions (`pg_trgm`, `fuzzystrmatch` or any other).

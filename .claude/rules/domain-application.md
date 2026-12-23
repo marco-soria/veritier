@@ -17,6 +17,8 @@ The dependency rules are in `AGENTS.md`; the reasons are in ADR-0001 and ADR-000
 - Cut every stored time with `StoredTime.Cut`, so an answer equals the next read.
 - Pass an `AuditFact` to `IUnitOfWork.CommitAsync` for every change (ADR-0010).
 - A change that can change a name score raises `NameMatching.RuleVersion` and updates ADR-0012.
+- A change to a weight, a band or a rule raises `RiskPolicy.Version` and updates ADR-0013.
+- A new field in an audit entry or in the evidence needs a new format version (ADR-0010, ADR-0014).
 - Names on a screening list are personal data too: a fault of the source is reported by reference, never by name.
 - Take the time from `TimeProvider` or the clock port. Never call `DateTime.UtcNow` or `DateTimeOffset.UtcNow`.
 - Keep domain services deterministic: the same file, list version and policy version always give the same result. No
