@@ -312,6 +312,46 @@ public sealed class CustomerFileTests(PostgresFixture postgres) : IAsyncLifetime
         HttpStatusCode.BadRequest,
         "malformed_request");
 
+    /// <summary>As the end-to-end tests do. PostgreSQL is shared with other apps, so the api must not take its connections.</summary>
+    [Fact]
+    public async Task Create_ManyAtOnce_AllSucceedWithinThePoolLimit()
+    {
+        const int limit = 20;
+        const int count = 105;
+        await using var holder = await Database.OpenAsync(_database);
+        await using (var take = new NpgsqlCommand($"SELECT pg_advisory_lock({UnitOfWork.AdvisoryLockKey})", holder))
+        {
+            await take.ExecuteNonQueryAsync(_cancellationToken);
+        }
+
+        // No commit can end before the lock is free, so every request that gets a connection keeps it.
+        var running = Enumerable.Range(0, count).Select(index => Task.Run(
+            () => _analyst.PostAsJsonAsync(Files, SyntheticFile.Body($"ZZ{index:000000}"), _cancellationToken), _cancellationToken)).ToArray();
+        var connections = $"SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND pid NOT IN (pg_backend_pid(), {holder.ProcessID})";
+        while (await Database.ScalarAsync<long>(_database, connections + " AND wait_event_type = 'Lock'") < limit)
+        {
+            Assert.DoesNotContain(running, task => task.IsCompleted);
+            await Task.Delay(50, _cancellationToken);
+        }
+
+        // Time for a pool without the limit to grow.
+        await Task.Delay(500, _cancellationToken);
+        Assert.Equal(limit, await Database.ScalarAsync<long>(_database, connections));
+        await holder.DisposeAsync();
+
+        foreach (var response in await Task.WhenAll(running))
+        {
+            using (response)
+            {
+                Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            }
+        }
+
+        // Idle connections stay open, so a later peak would still show.
+        Assert.Equal(limit, await Database.ScalarAsync<long>(_database, connections));
+        await AssertChainAsync(count);
+    }
+
     [Fact]
     public async Task Create_SameDocumentTwiceAtOnce_OneIsSavedAndTheOtherGetsItsId()
     {

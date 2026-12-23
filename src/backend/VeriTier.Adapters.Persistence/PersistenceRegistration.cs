@@ -12,6 +12,12 @@ public static class PersistenceRegistration
 {
     public const string ConnectionStringName = "veritier";
 
+    /// <summary>
+    /// The server is shared with other apps and its connections are few, so the 100 of Npgsql are too many. The seed command
+    /// is a second process with a pool of its own.
+    /// </summary>
+    private const int DefaultMaxPoolSize = 20;
+
     /// <summary>One data source, the context, the ports it implements and a database health check. A bad connection string stops the start.</summary>
     public static IServiceCollection AddPersistence(this IServiceCollection services, string? connectionString)
     {
@@ -43,13 +49,20 @@ public static class PersistenceRegistration
 
         try
         {
-            return new NpgsqlConnectionStringBuilder(connectionString)
+            var builder = new NpgsqlConnectionStringBuilder(connectionString)
             {
                 // Error detail can carry row values.
                 IncludeErrorDetail = false,
                 // Signs in with a password. Trying Kerberos in an image without it writes plain text among the JSON logs.
                 GssEncryptionMode = GssEncryptionMode.Disable,
-            }.ConnectionString;
+            };
+            // True only for what the string sets, under any of its names.
+            if (!builder.ShouldSerialize("Maximum Pool Size"))
+            {
+                builder.MaxPoolSize = DefaultMaxPoolSize;
+            }
+
+            return builder.ConnectionString;
         }
         catch (Exception exception) when (exception is ArgumentException or FormatException or InvalidCastException)
         {
