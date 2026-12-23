@@ -34,7 +34,7 @@ public sealed record InvalidFields(IReadOnlyList<FieldError> Errors) : Failure
     }
 }
 
-public sealed record NotFound : Failure;
+public sealed record CustomerFileNotFound : Failure;
 
 public sealed record StaleVersion : Failure;
 

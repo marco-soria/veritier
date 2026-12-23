@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using VeriTier.Application.CustomerFiles;
 
 namespace VeriTier.Adapters.Persistence;
 
@@ -8,7 +9,7 @@ public static class PersistenceRegistration
 {
     public const string ConnectionStringName = "veritier";
 
-    /// <summary>One data source, the context and a database health check. A bad connection string stops the start.</summary>
+    /// <summary>One data source, the context, the ports it implements and a database health check. A bad connection string stops the start.</summary>
     public static IServiceCollection AddPersistence(this IServiceCollection services, string? connectionString)
     {
         var dataSourceConnectionString = Validate(connectionString);
@@ -18,6 +19,9 @@ public static class PersistenceRegistration
             .UseNpgsql(provider.GetRequiredService<NpgsqlDataSource>())
             .UseSnakeCaseNamingConvention()
             .EnableSensitiveDataLogging(false));
+        services.AddScoped<ICustomerFileRepository, CustomerFileRepository>();
+        services.AddScoped<ICustomerFileQueries, CustomerFileQueries>();
+        services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddHealthChecks().AddDbContextCheck<VeriTierDbContext>("database");
         return services;
     }
