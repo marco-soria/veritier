@@ -145,9 +145,22 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  compose-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Build both images and check them in the published Compose file
+        shell: pwsh
+        run: scripts/compose-smoke.ps1
+
   ci-gate:
     if: always()
-    needs: [hygiene, backend, frontend, e2e, web-image]
+    needs: [hygiene, backend, frontend, e2e, web-image, compose-smoke]
     runs-on: ubuntu-latest
     steps:
       - name: Fail unless every job succeeded
