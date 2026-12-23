@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using VeriTier.Application;
 using VeriTier.Application.CustomerFiles;
+using VeriTier.Application.RiskScoring;
 using VeriTier.Application.Screening;
 
 namespace VeriTier.Adapters.Persistence;
@@ -25,6 +26,8 @@ public static class PersistenceRegistration
         services.AddScoped<ICustomerFileQueries, CustomerFileQueries>();
         services.AddScoped<IScreeningListRepository, ScreeningListRepository>();
         services.AddScoped<IScreeningListQueries, ScreeningListQueries>();
+        services.AddScoped<IAssessmentRepository, AssessmentRepository>();
+        services.AddScoped<IAssessmentQueries, AssessmentQueries>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddHealthChecks().AddDbContextCheck<VeriTierDbContext>("database");
         return services;

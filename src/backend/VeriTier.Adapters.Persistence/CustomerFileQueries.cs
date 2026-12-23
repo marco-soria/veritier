@@ -23,6 +23,8 @@ internal sealed class CustomerFileQueries(VeriTierDbContext database) : ICustome
             ExpectedMonthlyVolumeUsd = file.Risk.ExpectedMonthlyVolume.ToString(),
             SourceOfFunds = file.Risk.SourceOfFunds.ToString(),
             IsPoliticallyExposed = file.Risk.IsPoliticallyExposed,
+            Tier = file.Tier == null ? null : file.Tier.ToString(),
+            Points = file.Points,
             CreatedAt = file.CreatedAt,
             UpdatedAt = file.UpdatedAt,
         }).SingleOrDefaultAsync(cancellationToken);
@@ -42,6 +44,8 @@ internal sealed class CustomerFileQueries(VeriTierDbContext database) : ICustome
             Status = file.Status.ToString(),
             GivenName = file.Person.GivenName.Value,
             FamilyName = file.Person.FamilyName.Value,
+            Tier = file.Tier == null ? null : file.Tier.ToString(),
+            Points = file.Points,
             CreatedAt = file.CreatedAt,
             UpdatedAt = file.UpdatedAt,
         }).ToListAsync(cancellationToken);

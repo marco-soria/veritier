@@ -1,3 +1,5 @@
+using VeriTier.Domain.RiskScoring;
+
 namespace VeriTier.Domain.CustomerFiles;
 
 // Classes, not records: a record's ToString() prints every member, and these hold personal values.
@@ -13,9 +15,9 @@ public sealed class CustomerFile
 
     public Guid Id { get; private init; }
 
-    public CustomerFileStatus Status { get; private init; }
+    public CustomerFileStatus Status { get; private set; }
 
-    /// <summary>Goes up by one with every edit. An edit names the version its author saw.</summary>
+    /// <summary>Goes up by one with every edit and with the submission. Both name the version their author saw.</summary>
     public int Version { get; private set; }
 
     public PersonalDetails Person { get; private set; } = null!;
@@ -28,7 +30,16 @@ public sealed class CustomerFile
 
     public DateTimeOffset UpdatedAt { get; private set; }
 
-    /// <summary>Everyone who created or edited the file. None of them may approve it (ADR-0004).</summary>
+    /// <summary>The current tier and its points. Null in a draft. The assessment explains them.</summary>
+    public DueDiligenceTier? Tier { get; private set; }
+
+    public int? Points { get; private set; }
+
+    public Guid? SubmittedBy { get; private set; }
+
+    public DateTimeOffset? SubmittedAt { get; private set; }
+
+    /// <summary>Everyone who created, edited or submitted the file. None of them may approve it (ADR-0004).</summary>
     public IReadOnlyCollection<Preparer> Preparers => _preparers;
 
     public static CustomerFile Create(
@@ -74,6 +85,31 @@ public sealed class CustomerFile
         Person = person;
         Document = document;
         Risk = risk;
+        Version++;
+        UpdatedAt = StoredTime.Cut(now);
+        RecordPreparer(actor);
+    }
+
+    /// <summary>Ends the draft with the tier of its assessment. Whoever submits becomes a preparer.</summary>
+    /// <exception cref="InvalidOperationException">The file is not a draft, or the assessment is of another file.</exception>
+    public void Submit(RiskAssessment assessment, Actor actor, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(assessment);
+        if (!IsEditable)
+        {
+            throw new InvalidOperationException("Only a draft can be submitted.");
+        }
+
+        if (assessment.CustomerFileId != Id)
+        {
+            throw new InvalidOperationException("The assessment belongs to another customer file.");
+        }
+
+        Status = CustomerFileStatus.Submitted;
+        Tier = assessment.Tier;
+        Points = assessment.Points;
+        SubmittedBy = actor.UserId;
+        SubmittedAt = StoredTime.Cut(now);
         Version++;
         UpdatedAt = StoredTime.Cut(now);
         RecordPreparer(actor);

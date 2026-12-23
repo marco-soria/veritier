@@ -189,6 +189,9 @@ public sealed class PublishScreeningListTests(ITestOutputHelper output)
         public Task<int> GetLastNumberAsync(CancellationToken cancellationToken) =>
             Task.FromResult(Lists.Select(list => list.Number).DefaultIfEmpty().Max());
 
+        public Task<ScreeningListVersion?> FindActiveAsync(CancellationToken cancellationToken) =>
+            Task.FromResult(Lists.MaxBy(list => list.Number));
+
         public void Add(ScreeningListVersion list) => Lists.Add(list);
 
         public Task<CommitOutcome> CommitAsync(AuditFact fact, CancellationToken cancellationToken)

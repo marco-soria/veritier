@@ -1,3 +1,4 @@
+using VeriTier.Domain;
 using VeriTier.Domain.CustomerFiles;
 using VeriTier.Domain.RiskScoring;
 using VeriTier.Domain.Screening;
@@ -154,6 +155,31 @@ public sealed class RiskAssessmentTests
             ["STRONG-1 1 1 1 True False Strong", "WEAK-1 0 1 1 False False Weak"],
             run.Hits.Select(hit =>
                 $"{hit.Reference} {hit.NameIndex} {hit.SortedText:0.##} {hit.TokenAlignment:0.##} {hit.SameDateOfBirth} {hit.SameNationality} {hit.Strength}"));
+    }
+
+    [Fact]
+    public void Submit_Draft_KeepsTheTierAndRecordsWhoAndWhen()
+    {
+        var file = SyntheticCustomer.File(pep: true);
+        var submitter = new Actor(new Guid("00000000-0000-4000-8000-0000000000a2"), [Role.Reviewer]);
+        var now = SyntheticCustomer.Now.AddDays(1);
+
+        file.Submit(Assess(file), submitter, now.AddTicks(7));
+
+        Assert.Equal((CustomerFileStatus.Submitted, 2, DueDiligenceTier.Enhanced, 30), (file.Status, file.Version, file.Tier, file.Points));
+        Assert.Equal((submitter.UserId, now, now), (file.SubmittedBy, file.SubmittedAt, file.UpdatedAt));
+        Assert.Equal([SyntheticCustomer.Analyst.UserId, submitter.UserId], file.Preparers.Select(preparer => preparer.UserId));
+        Assert.Throws<InvalidOperationException>(() => file.Submit(Assess(file), submitter, now));
+    }
+
+    [Fact]
+    public void Submit_AssessmentOfAnotherFile_Throws()
+    {
+        var other = Assess(SyntheticCustomer.File(id: "00000000-0000-4000-8000-0000000000f2"));
+        var file = SyntheticCustomer.File();
+
+        Assert.Throws<InvalidOperationException>(() => file.Submit(other, SyntheticCustomer.Analyst, SyntheticCustomer.Now));
+        Assert.True(file.IsEditable);
     }
 
     private static RiskAssessment Assess(CustomerFile file) =>

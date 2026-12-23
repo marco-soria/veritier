@@ -37,6 +37,11 @@ public sealed class CustomerFileDetails
 
     public required bool IsPoliticallyExposed { get; init; }
 
+    /// <summary>Null in a draft, like <see cref="Points"/>.</summary>
+    public required string? Tier { get; init; }
+
+    public required int? Points { get; init; }
+
     public required DateTimeOffset CreatedAt { get; init; }
 
     public required DateTimeOffset UpdatedAt { get; init; }
@@ -59,6 +64,8 @@ public sealed class CustomerFileDetails
         ExpectedMonthlyVolumeUsd = file.Risk.ExpectedMonthlyVolume.ToString(),
         SourceOfFunds = file.Risk.SourceOfFunds.ToString(),
         IsPoliticallyExposed = file.Risk.IsPoliticallyExposed,
+        Tier = file.Tier?.ToString(),
+        Points = file.Points,
         CreatedAt = file.CreatedAt,
         UpdatedAt = file.UpdatedAt,
     };
@@ -73,6 +80,11 @@ public sealed class CustomerFileListItem
     public required string GivenName { get; init; }
 
     public required string FamilyName { get; init; }
+
+    /// <summary>Null in a draft, like <see cref="Points"/>.</summary>
+    public required string? Tier { get; init; }
+
+    public required int? Points { get; init; }
 
     public required DateTimeOffset CreatedAt { get; init; }
 
