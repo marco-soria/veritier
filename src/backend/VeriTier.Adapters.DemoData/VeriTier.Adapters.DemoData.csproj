@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\VeriTier.Application\VeriTier.Application.csproj" />
+  </ItemGroup>
+
+</Project>
