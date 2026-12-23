@@ -139,6 +139,11 @@ public sealed class HostingTests(PostgresFixture postgres) : IAsyncDisposable
     [InlineData("Authentication:Schemes:Bearer:Audience", "synthetic audience")]
     [InlineData("ForwardedHeaders:KnownNetworks", "synthetic-network")]
     [InlineData("RateLimiting:SignedInPerMinute", "0")]
+    [InlineData("DocumentHash:Key", "")]
+    // The placeholder of deploy/compose/.env.example.
+    [InlineData("DocumentHash:Key", "change-me")]
+    // 31 bytes.
+    [InlineData("DocumentHash:Key", "c3ludGhldGljLWtleS1vZi0zMS1ieXRlcy1vbmx5LQ==")]
     public async Task Start_ProductionWithBadSetting_FailsNamingTheKeyNotTheValue(string key, string value)
     {
         await using var factory = new ApiFactory(postgres.ConnectionString, settings: new() { [key] = value });
