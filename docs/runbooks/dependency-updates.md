@@ -27,10 +27,12 @@ NuGet, npm and Docker versions must be 3 days old. Security updates skip that wa
   is still needed.
 - **pnpm**: change `packageManager` in `package.json` and the `ghcr.io/pnpm/pnpm` tag and digest in the web Dockerfile
   in one PR, to a version that is at least 3 days old.
-- **.NET servicing version**: change `MicrosoftNet10Version` in `Directory.Packages.props` and the SDK in `global.json`
-  in one PR. Dependabot proposes them in two; close those that yours replaces. Stay on 10.x, and check whether the
-  `Microsoft.Bcl.Cryptography` pin is still needed.
-- **Pinned images outside the Dockerfile**: PostgreSQL in `PostgresFixture.cs` and actionlint in `ci.yml`.
+- **.NET servicing version**: change `MicrosoftNet10Version` in `Directory.Packages.props`, the SDK in `global.json` and
+  the tag and digest of `ContainerBaseImage` in `VeriTier.Api.csproj` in one PR. Dependabot proposes the first two
+  separately and never the third; close those that yours replaces. The Compose smoke fails when the image runs another
+  runtime. Stay on 10.x, and check whether the `Microsoft.Bcl.Cryptography` pin is still needed.
+- **Pinned images outside the Dockerfile**: PostgreSQL in `PostgresFixture.cs` and `deploy/compose/compose.local.yml`
+  (the same digest in both), and actionlint in `ci.yml`.
 
 ## Image digests
 Pin the digest of the multi-platform index, never the one of a single platform. It is the first `Digest:` line of:
@@ -39,7 +41,8 @@ Pin the digest of the multi-platform index, never the one of a single platform. 
 docker buildx imagetools inspect node:26-alpine
 ```
 
-An index follows the build machine's platform, so every image build passes `--platform linux/amd64`.
+An index follows the build machine's platform, so every Dockerfile build passes `--platform linux/amd64`, and the api
+project sets `ContainerRuntimeIdentifier`.
 
 ## What the ignore rules hide
 Dependabot's ignore rules also filter security updates, so read the release notes of Aspire and pnpm every month. CI

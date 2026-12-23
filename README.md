@@ -8,8 +8,8 @@ workflow: screening, explainable risk scoring, four-eyes approval and a tamper-e
 
 ## Status
 The skeleton runs: an api with health, version, roles and database migrations, and a web app that signs in with Entra
-External ID and shows what the user may do. Both are in a generated Compose file. There are no customer, screening or
-case features yet. The first deployment comes next.
+External ID and shows what the user may do. Both are in a generated Compose file, and every green commit on `main`
+publishes their tested images. There are no customer, screening or case features yet. The first deployment comes next.
 
 ## Run it locally
 You need the .NET SDK from `global.json`, Docker, PowerShell 7, the Aspire CLI 17.0.1, Node 26 and pnpm 12.
@@ -38,6 +38,7 @@ pnpm --dir src/frontend/veritier-web test
 pnpm --dir src/frontend/veritier-web exec playwright install chromium   # once per machine
 pwsh scripts/e2e.ps1               # the web app with the real api
 pwsh scripts/web-image-smoke.ps1   # the web container with a mocked Entra
+pwsh scripts/compose-smoke.ps1     # both images in the published Compose file
 ```
 
 ## Documentation
@@ -46,6 +47,7 @@ pwsh scripts/web-image-smoke.ps1   # the web container with a mocked Entra
 - [Decisions log](docs/decisions.md)
 - [Deployment conventions](docs/deployment-conventions.md)
 - [Entra setup](docs/runbooks/entra-setup.md)
+- [Release](docs/runbooks/release.md)
 - [Git workflow](docs/git-workflow.md)
 
 ## License

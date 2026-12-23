@@ -1,0 +1,226 @@
+name: images
+
+# Builds both images once, runs the Compose smoke on them and publishes those same images (ADR-0008): an immutable
+# full-SHA tag, then `main` on the same digest. The deploy job stays off until the owner enables it.
+# How to read and operate it: docs/runbooks/release.md.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Deploy after publishing
+        type: boolean
+        default: false
+
+concurrency:
+  group: images
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  images:
+    # workflow_run also fires for failed runs and for pull requests from a branch named main.
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      moved: ${{ steps.main.outputs.moved }}
+    env:
+      API: ghcr.io/marco-soria/veritier-api
+      WEB: ghcr.io/marco-soria/veritier-web
+      # The commit CI tested, which may no longer be the newest one.
+      IMAGE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.IMAGE_SHA }}
+          persist-credentials: false
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Read which full-SHA tags exist
+        id: tags
+        run: |
+          api=$(bash scripts/ghcr-tag-state.sh "$API:$IMAGE_SHA")
+          web=$(bash scripts/ghcr-tag-state.sh "$WEB:$IMAGE_SHA")
+          echo "api: $api, web: $web"
+          echo "api=$api" >> "$GITHUB_OUTPUT"
+          echo "web=$web" >> "$GITHUB_OUTPUT"
+
+      # An image that is already published is pulled, never rebuilt.
+      - name: Pull the published images
+        env:
+          API_STATE: ${{ steps.tags.outputs.api }}
+          WEB_STATE: ${{ steps.tags.outputs.web }}
+        run: |
+          if [ "$API_STATE" = exists ]; then docker pull --quiet --platform linux/amd64 "$API:$IMAGE_SHA"; fi
+          if [ "$WEB_STATE" = exists ]; then docker pull --quiet --platform linux/amd64 "$WEB:$IMAGE_SHA"; fi
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        if: steps.tags.outputs.api == 'missing'
+        with:
+          global-json-file: global.json
+      - name: Build the api image
+        if: steps.tags.outputs.api == 'missing'
+        run: |
+          dotnet publish src/backend/VeriTier.Api -c Release -t:PublishContainer \
+            -p:ContainerImageTags="$IMAGE_SHA" -p:VeriTierSha="$IMAGE_SHA"
+          docker tag "veritier-api:$IMAGE_SHA" "$API:$IMAGE_SHA"
+      - name: Build the web image
+        if: steps.tags.outputs.web == 'missing'
+        run: |
+          docker build --platform linux/amd64 --provenance=false --build-arg "VERITIER_SHA=$IMAGE_SHA" \
+            --tag "$WEB:$IMAGE_SHA" src/frontend/veritier-web
+
+      - name: Compose smoke of these exact images
+        if: steps.tags.outputs.api == 'missing' || steps.tags.outputs.web == 'missing'
+        shell: pwsh
+        run: scripts/compose-smoke.ps1 -ApiImage "${env:API}:$env:IMAGE_SHA" -WebImage "${env:WEB}:$env:IMAGE_SHA" -Sha $env:IMAGE_SHA
+
+      - name: Push the missing full-SHA tags
+        env:
+          API_STATE: ${{ steps.tags.outputs.api }}
+          WEB_STATE: ${{ steps.tags.outputs.web }}
+        run: |
+          if [ "$API_STATE" = missing ]; then docker push "$API:$IMAGE_SHA"; fi
+          if [ "$WEB_STATE" = missing ]; then docker push "$WEB:$IMAGE_SHA"; fi
+
+      # Re-running CI on an old commit must not move `main` back. A head that cannot be read fails the step.
+      - name: Move main to the same digests
+        id: main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          digest_of() { docker buildx imagetools inspect "$1" --format '{{.Manifest.Digest}}'; }
+          {
+            echo "### Images (linux/amd64)"
+            echo "| Image | Tag | Digest |"
+            echo "| --- | --- | --- |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          for image in "$API" "$WEB"; do
+            digest=$(digest_of "$image:$IMAGE_SHA")
+            echo "| \`$image\` | \`$IMAGE_SHA\` | \`$digest\` |" >> "$GITHUB_STEP_SUMMARY"
+          done
+          echo >> "$GITHUB_STEP_SUMMARY"
+
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if ! [[ "$head" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::The head of main could not be read."
+            exit 1
+          fi
+          if [ "$head" != "$IMAGE_SHA" ]; then
+            echo "The \`main\` tags were not moved: this commit is no longer the head of main (\`$head\`)." \
+              | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "moved=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          for image in "$API" "$WEB"; do
+            docker tag "$image:$IMAGE_SHA" "$image:main"
+            docker push "$image:main"
+            digest=$(digest_of "$image:$IMAGE_SHA")
+            moved=$(digest_of "$image:main")
+            if [ -z "$digest" ] || [ "$moved" != "$digest" ]; then
+              echo "::error::$image:main is $moved, expected $digest."
+              exit 1
+            fi
+          done
+          echo "The \`main\` tags are on the same digests." | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "moved=true" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: images
+    if: github.event_name == 'workflow_run' || inputs.deploy
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency:
+      group: ms-prod-veritier
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    env:
+      IMAGE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      # Every later step needs go=true. A job-level `if` cannot read the environment's variables.
+      - name: Gate
+        id: gate
+        env:
+          DEPLOY_ENABLED: ${{ vars.DEPLOY_ENABLED }}
+          MOVED: ${{ needs.images.outputs.moved }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          skip() {
+            echo "Skipped: $1" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "go=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          }
+          echo "### Deploy" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$DEPLOY_ENABLED" != true ]; then skip "disabled (DEPLOY_ENABLED is not true)."; fi
+          if [ "$MOVED" != true ]; then skip "the main tags were not moved to this commit."; fi
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if ! [[ "$head" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::The head of main could not be read."
+            exit 1
+          fi
+          if [ "$head" != "$IMAGE_SHA" ]; then skip "this commit is no longer the head of main."; fi
+          echo "Deploying \`$IMAGE_SHA\`." | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "go=true" >> "$GITHUB_OUTPUT"
+      - name: Join the tailnet
+        if: steps.gate.outputs.go == 'true'
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+      # Dokploy pulls the `main` tags. Its answer and curl's messages can name the service or the server: not printed.
+      - name: Ask Dokploy to deploy
+        if: steps.gate.outputs.go == 'true'
+        env:
+          DOKPLOY_HOST: ${{ vars.DOKPLOY_HOST }}
+          DOKPLOY_COMPOSE_ID: ${{ secrets.DOKPLOY_COMPOSE_ID }}
+          DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
+        run: |
+          status=$(jq -n --arg id "$DOKPLOY_COMPOSE_ID" '{composeId: $id}' |
+            curl --silent --output /dev/null --write-out '%{http_code}' --max-time 60 \
+              --header "x-api-key: $DOKPLOY_API_KEY" --header 'Content-Type: application/json' \
+              --data-binary @- "http://$DOKPLOY_HOST:3000/api/compose.deploy") || true
+          if ! [[ "$status" =~ ^2[0-9][0-9]$ ]]; then
+            echo "::error::Dokploy did not accept the deploy (HTTP $status; 000 means no answer)."
+            exit 1
+          fi
+          echo "Dokploy accepted the deploy." | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Check out the release verification
+        if: steps.gate.outputs.go == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: marco-soria/marcosoria-infra
+          ref: 196912114b77066688310e8c435ea4ff74afcb3a # main on 2026-12-22
+          persist-credentials: false
+      - name: Verify the live release
+        if: steps.gate.outputs.go == 'true'
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+        run: |
+          code=0
+          pwsh -NoProfile -File scripts/verify-release.ps1 -Url "$APP_URL" -Sha "$IMAGE_SHA" -WaitSeconds 300 \
+            > receipt.txt 2>&1 || code=$?
+          cat receipt.txt
+          {
+            echo '```'
+            cat receipt.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"

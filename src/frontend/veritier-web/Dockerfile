@@ -21,7 +21,8 @@ FROM nginxinc/nginx-unprivileged:stable-alpine@sha256:f5116ed4606f3eb015dd4a8e28
 COPY --from=build /src/dist /usr/share/nginx/html
 # The full commit SHA from CI; "dev" for local builds.
 ARG VERITIER_SHA=dev
-LABEL org.opencontainers.image.revision=$VERITIER_SHA
+LABEL org.opencontainers.image.revision=$VERITIER_SHA \
+      org.opencontainers.image.source=https://github.com/marco-soria/veritier
 USER root
 RUN case "$VERITIER_SHA" in \
       dev) ;; \
