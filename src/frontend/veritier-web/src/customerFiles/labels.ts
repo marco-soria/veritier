@@ -51,7 +51,7 @@ export const labels = {
   screeningOutcome: { NoHit: 'No hits', OnlyWeakHits: 'Only weak hits', StrongHit: 'A strong hit' },
   yesOrNo: { No: 'No', Yes: 'Yes' },
   tierRule: {
-    DeclaredPep: 'The customer declared to be a politically exposed person.',
+    DeclaredPep: 'The customer declared that they are a politically exposed person.',
     HighRiskCountry: 'One of the countries of the file has a high risk.',
     StrongHit: 'There is a strong hit on the screening list.',
     WeakHit: 'There is a weak hit on the screening list.',
