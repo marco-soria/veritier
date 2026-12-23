@@ -14,9 +14,11 @@ export function Layout() {
   return (
     <>
       <header className="mx-auto flex min-h-18 max-w-4xl flex-wrap items-center gap-x-6 gap-y-2 p-4">
-        <Link to="/" className="inline-flex min-h-11 items-center gap-2 text-xl font-bold no-underline">
-          <Monogram />
-          <span className="text-ink">VeriTier</span>
+        <Link to="/" className="inline-flex min-h-11 items-center text-xl font-bold no-underline">
+          <span className="inline-flex items-baseline gap-2">
+            <Monogram />
+            <span className="text-ink">VeriTier</span>
+          </span>
         </Link>
         {state === 'signedIn' && (
           <nav aria-label="Main" className="order-last flex w-full gap-6 sm:order-none sm:w-auto">

@@ -2,7 +2,7 @@ import type { ComponentProps } from 'react';
 
 const tones = {
   info: 'border-accent bg-surface',
-  danger: 'border-danger bg-danger-surface',
+  danger: 'border-danger bg-danger-surface [&_a]:text-danger-link [&_a]:hover:text-danger-link',
 };
 
 interface MessageProps extends Omit<ComponentProps<'div'>, 'className'> {

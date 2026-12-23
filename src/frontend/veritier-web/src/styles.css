@@ -18,6 +18,7 @@
   --color-on-accent: light-dark(#ffffff, #09090b);
   --color-danger: light-dark(#c10007, #ff6467);
   --color-danger-surface: light-dark(#fef2f2, #460809);
+  --color-danger-link: light-dark(#432dd7, #ffffff);
   --color-focus: light-dark(#432dd7, #7c86ff);
 }
 

@@ -227,8 +227,12 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await page.getByLabel('Given name').fill('');
       await page.getByLabel('Document number').fill('1');
       await save(page);
-      await expect(page.getByRole('link', { name: 'Enter the given name.' })).toBeVisible();
+      const link = page.getByRole('link', { name: 'Enter the given name.' });
+      await expect(link).toBeVisible();
       await check();
+      await link.hover();
+      await expect(link).toHaveCSS('color', colorScheme === 'dark' ? 'rgb(255, 255, 255)' : 'rgb(67, 45, 215)');
+      await expect(link).toHaveCSS('text-decoration-line', 'underline');
     });
   });
 }
