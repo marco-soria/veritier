@@ -32,8 +32,13 @@ public static class PersistenceRegistration
 
         try
         {
-            // Error detail can carry row values.
-            return new NpgsqlConnectionStringBuilder(connectionString) { IncludeErrorDetail = false }.ConnectionString;
+            return new NpgsqlConnectionStringBuilder(connectionString)
+            {
+                // Error detail can carry row values.
+                IncludeErrorDetail = false,
+                // Signs in with a password. Trying Kerberos in an image without it writes plain text among the JSON logs.
+                GssEncryptionMode = GssEncryptionMode.Disable,
+            }.ConnectionString;
         }
         catch (Exception exception) when (exception is ArgumentException or FormatException or InvalidCastException)
         {
