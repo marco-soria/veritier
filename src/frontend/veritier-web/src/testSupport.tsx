@@ -68,8 +68,82 @@ export const customerFile = {
   expectedMonthlyVolumeUsd: 'Under1000',
   sourceOfFunds: 'Pension',
   isPoliticallyExposed: false,
+  tier: null,
+  points: null,
   createdAt: '2026-12-20T10:00:00+00:00',
   updatedAt: '2026-12-21T11:30:00+00:00',
+};
+
+export const submittedFile = { ...customerFile, status: 'Submitted', version: 4, tier: 'Enhanced', points: 80 };
+
+/** The name on the list is invented. */
+export const assessment = {
+  policyVersion: 1,
+  tier: 'Enhanced',
+  points: 80,
+  assessedAt: '2026-12-23T10:00:00+00:00',
+  contributions: [
+    { factor: 'Occupation', value: 'CashIntensiveTrade', causes: [], points: 25 },
+    { factor: 'CountryRisk', value: 'Increased', causes: ['Nationality', 'DocumentIssuingCountry'], points: 15 },
+    { factor: 'LivesOutsideNationality', value: 'Yes', causes: [], points: 5 },
+    { factor: 'Screening', value: 'StrongHit', causes: [], points: 35 },
+  ],
+  rules: ['StrongHit', 'WeakHit'],
+  run: {
+    listId: '01990000-0000-7000-8000-0000000000b1',
+    listNumber: 1,
+    ruleVersion: 1,
+    threshold: 0.88,
+    hits: [
+      {
+        reference: 'SAN-0001',
+        kind: 'Sanctions',
+        name: 'Zorvan Quillmar',
+        isMainName: true,
+        sameDateOfBirth: true,
+        sameNationality: true,
+        score: 0.9556,
+        strength: 'Strong',
+      },
+      {
+        reference: 'PEP-0002',
+        kind: 'Pep',
+        name: 'Zorvan Bestrane',
+        isMainName: false,
+        sameDateOfBirth: false,
+        sameNationality: false,
+        score: 0.88,
+        strength: 'Weak',
+      },
+    ],
+  },
+};
+
+export const riskPolicy = {
+  version: 1,
+  factors: [
+    {
+      factor: 'Occupation',
+      values: [
+        { value: 'Retired', points: 0 },
+        { value: 'CashIntensiveTrade', points: 25 },
+      ],
+    },
+    {
+      factor: 'Screening',
+      values: [
+        { value: 'NoHit', points: 0 },
+        { value: 'StrongHit', points: 35 },
+      ],
+    },
+  ],
+  tiers: [
+    { tier: 'Simplified', fromPoints: 0, reviewEveryMonths: 36 },
+    { tier: 'Standard', fromPoints: 30, reviewEveryMonths: 24 },
+    { tier: 'Enhanced', fromPoints: 60, reviewEveryMonths: 12 },
+  ],
+  rules: [{ rule: 'WeakHit', lowestTier: 'Standard' }],
+  countries: [{ code: 'XY', risk: 'High' }],
 };
 
 export const accessOf = (...roles: string[]) => Response.json({ roles, isGuest: roles.length === 0 });

@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { answers, customerFile, fileId, sentBody } from '../testSupport.tsx';
-import { createCustomerFile, editCustomerFile, getCustomerFile, listCustomerFiles } from './customerFiles.ts';
+import { answers, customerFile, fileId, sentBody, submittedFile } from '../testSupport.tsx';
+import {
+  createCustomerFile,
+  editCustomerFile,
+  getCustomerFile,
+  listCustomerFiles,
+  submitCustomerFile,
+} from './customerFiles.ts';
 
 const token = () => Promise.resolve('synthetic-token');
 const item = customerFile;
@@ -27,6 +33,8 @@ describe('listCustomerFiles', () => {
     [{ items: [{ ...item, id: '../me' }], next: null }],
     [{ items: [{ ...item, createdAt: 'yesterday' }], next: null }],
     [{ items: [{ ...item, givenName: null }], next: null }],
+    [{ items: [{ ...item, tier: 3 }], next: null }],
+    [{ items: [{ ...item, points: '80' }], next: null }],
   ])('refuses the shape %j', async (body) => {
     answers(Response.json(body));
 
@@ -131,5 +139,45 @@ describe('saving', () => {
     answers(new Response('<html>', { status: 409 }));
 
     expect(await createCustomerFile(input, token)).toEqual({ kind: 'error' });
+  });
+});
+
+describe('submitCustomerFile', () => {
+  it('sends the version, and asks for a token without a redirect', async () => {
+    const fetchMock = answers(Response.json(submittedFile));
+    const getAccessToken = vi.fn(token);
+
+    expect(await submitCustomerFile(fileId, 3, getAccessToken)).toEqual({ kind: 'ok', value: submittedFile });
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(`/api/v1/customer-files/${fileId}/submission`);
+    expect(fetchMock.mock.calls[0]?.[1]?.method).toBe('POST');
+    expect(sentBody(fetchMock, 0)).toEqual({ version: 3 });
+    expect(getAccessToken).toHaveBeenCalledWith({ redirect: false });
+  });
+
+  it.each([
+    [409, { code: 'stale_version' }, { kind: 'staleVersion' }],
+    [409, { code: 'not_a_draft' }, { kind: 'notADraft' }],
+    [409, { code: 'no_screening_list' }, { kind: 'noScreeningList' }],
+    [409, { code: 'duplicate_document', existingId: fileId }, { kind: 'error' }],
+    [404, { code: 'customer_file_not_found' }, { kind: 'notFound' }],
+    [
+      400,
+      { code: 'invalid_fields', errors: [{ field: 'givenName', code: 'invalid' }] },
+      { kind: 'invalidFields', errors: [{ field: 'givenName', code: 'invalid' }] },
+    ],
+  ])('maps %i %j', async (status, body, expected) => {
+    answers(Response.json(body, { status }));
+
+    expect(await submitCustomerFile(fileId, 3, token)).toEqual(expected);
+  });
+
+  it.each([
+    [401, 'signInAgain'],
+    [403, 'notAllowed'],
+    [500, 'error'],
+  ])('keeps the shared outcome of %i without a body', async (status, kind) => {
+    answers(new Response(null, { status }));
+
+    expect(await submitCustomerFile(fileId, 3, token)).toEqual({ kind });
   });
 });

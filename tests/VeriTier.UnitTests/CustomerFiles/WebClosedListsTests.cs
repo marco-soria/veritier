@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text.Json;
 using VeriTier.Domain;
 using VeriTier.Domain.CustomerFiles;
+using VeriTier.Domain.RiskScoring;
 using VeriTier.Domain.Screening;
 
 namespace VeriTier.UnitTests.CustomerFiles;
@@ -19,6 +20,14 @@ public sealed class WebClosedListsTests
             ["expectedMonthlyVolumeUsd"] = Enum.GetNames<MonthlyVolume>(),
             ["sourceOfFunds"] = Enum.GetNames<SourceOfFunds>(),
             ["screeningEntryKind"] = Enum.GetNames<ScreeningEntryKind>(),
+            ["hitStrength"] = Enum.GetNames<HitStrength>(),
+            ["dueDiligenceTier"] = Enum.GetNames<DueDiligenceTier>(),
+            ["riskFactor"] = Enum.GetNames<RiskFactor>(),
+            ["countryRisk"] = Enum.GetNames<CountryRisk>(),
+            ["countryField"] = Enum.GetNames<CountryField>(),
+            ["screeningOutcome"] = Enum.GetNames<ScreeningOutcome>(),
+            ["yesOrNo"] = Enum.GetNames<YesOrNo>(),
+            ["tierRule"] = Enum.GetNames<TierRule>(),
             ["fieldCodes"] = typeof(FieldCodes).GetFields(BindingFlags.Public | BindingFlags.Static)
                 .Select(field => (string)field.GetRawConstantValue()!),
             ["countries"] = Country.Codes,

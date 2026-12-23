@@ -23,6 +23,23 @@
     "PropertySale"
   ],
   "screeningEntryKind": ["Sanctions", "Pep"],
+  "hitStrength": ["Weak", "Strong"],
+  "dueDiligenceTier": ["Simplified", "Standard", "Enhanced"],
+  "riskFactor": [
+    "Occupation",
+    "ExpectedMonthlyVolume",
+    "SourceOfFunds",
+    "VolumeDoesNotFitOccupation",
+    "CountryRisk",
+    "LivesOutsideNationality",
+    "PoliticallyExposed",
+    "Screening"
+  ],
+  "countryRisk": ["Standard", "Increased", "High"],
+  "countryField": ["Nationality", "CountryOfResidence", "DocumentIssuingCountry"],
+  "screeningOutcome": ["NoHit", "OnlyWeakHits", "StrongHit"],
+  "yesOrNo": ["No", "Yes"],
+  "tierRule": ["DeclaredPep", "HighRiskCountry", "StrongHit", "WeakHit"],
   "fieldCodes": ["required", "invalid", "too_short", "too_long", "under_age", "over_age"],
   "countries": [
     "AD",

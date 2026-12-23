@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { canPrepareFiles, useMyAccess } from '../access/MyAccess.tsx';
 import { isRecord, type GetAccessToken } from '../api/client.ts';
@@ -8,6 +8,8 @@ import { buttonClass } from '../components/ui/Button.tsx';
 import { LoadStatus } from '../components/LoadStatus.tsx';
 import { Message } from '../components/ui/Message.tsx';
 import { Time } from '../components/Time.tsx';
+import { Explanation } from '../customerFiles/Explanation.tsx';
+import { SubmitFile } from '../customerFiles/SubmitFile.tsx';
 import { formatDate } from '../customerFiles/dates.ts';
 import { countryName, labelFor } from '../customerFiles/labels.ts';
 import { PageHeading } from '../layout/PageHeading.tsx';
@@ -24,13 +26,15 @@ function Detail({ id }: { id: string }) {
   );
   const [result, reload] = useLoad(load);
   const isSaved = useSavedNotice();
-  const canEdit = canPrepareFiles(useMyAccess());
+  const canPrepare = canPrepareFiles(useMyAccess());
+  // The answer of the submission replaces what was loaded.
+  const [submitted, setSubmitted] = useState<CustomerFile | null>(null);
 
   if (result?.kind === 'notFound') {
     return <FileNotFound />;
   }
 
-  const file = result?.kind === 'ok' ? result.value : null;
+  const file = submitted ?? (result?.kind === 'ok' ? result.value : null);
   return (
     <>
       <PageHeading title="Customer file">{file ? `${file.givenName} ${file.familyName}` : 'Customer file'}</PageHeading>
@@ -40,15 +44,28 @@ function Detail({ id }: { id: string }) {
         error="The customer file could not be loaded."
         onRetry={reload}
       />
-      <div role="status">{file && isSaved && <Message>The file was saved.</Message>}</div>
+      <div role="status">{file && isSaved && !submitted && <Message>The file was saved.</Message>}</div>
       {file && (
         <>
-          {canEdit && isDraft(file) && (
-            <p>
-              <Link to={`/customer-files/${file.id}/edit`} className={buttonClass()}>
-                Edit
-              </Link>
-            </p>
+          {canPrepare && isDraft(file) && (
+            <div className="space-y-4">
+              <p>
+                <Link to={`/customer-files/${file.id}/edit`} className={buttonClass('secondary')}>
+                  Edit
+                </Link>
+              </p>
+              <SubmitFile file={file} onSubmitted={setSubmitted} onLoadCurrent={reload} />
+            </div>
+          )}
+          {submitted && <SubmittedNotice />}
+          {file.tier !== null && file.points !== null && (
+            <section className="space-y-4">
+              <h2>Due-diligence tier</h2>
+              <p className="text-xl font-bold">
+                {labelFor('dueDiligenceTier', file.tier)}, {file.points} points
+              </p>
+              <Explanation fileId={file.id} />
+            </section>
           )}
           <Fields file={file} />
         </>
@@ -57,6 +74,20 @@ function Detail({ id }: { id: string }) {
         <Link to="/customer-files">All customer files</Link>
       </p>
     </>
+  );
+}
+
+/** The buttons that had the focus are gone. */
+function SubmittedNotice() {
+  const message = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    message.current?.focus();
+  }, []);
+
+  return (
+    <Message ref={message} tabIndex={-1}>
+      The file was submitted.
+    </Message>
   );
 }
 

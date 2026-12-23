@@ -4,6 +4,7 @@ import {
   isRecord,
   isText,
   isTime,
+  isWhole,
   send,
   type ApiResult,
   type GetAccessToken,
@@ -17,6 +18,9 @@ export interface CustomerFileListItem {
   status: string;
   givenName: string;
   familyName: string;
+  /** Null in a draft, like the points. */
+  tier: string | null;
+  points: number | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -51,6 +55,8 @@ const isListItem = (body: unknown): body is CustomerFileListItem =>
   isText(body.status) &&
   isText(body.givenName) &&
   isText(body.familyName) &&
+  (body.tier === null || isText(body.tier)) &&
+  (body.points === null || isWhole(body.points)) &&
   isTime(body.createdAt) &&
   isTime(body.updatedAt);
 
@@ -131,6 +137,8 @@ export type SaveFailure =
   | { kind: 'notADraft' }
   | { kind: 'duplicateDocument'; existingId: string };
 
+export type SubmitFailure = Exclude<SaveFailure, { kind: 'duplicateDocument' }> | { kind: 'noScreeningList' };
+
 const isFieldError = (value: unknown): value is FieldError =>
   isRecord(value) && isText(value.field) && isText(value.code);
 
@@ -191,4 +199,30 @@ export const editCustomerFile = (
     signal,
     parse: parseCustomerFile,
     readFailure: readSaveFailure,
+  });
+
+async function readSubmitFailure(response: Response): Promise<SubmitFailure | null> {
+  if (response.status === 409) {
+    const body: unknown = await response.clone().json();
+    if (isRecord(body) && body.code === 'no_screening_list') {
+      return { kind: 'noScreeningList' };
+    }
+  }
+
+  const failure = await readSaveFailure(response);
+  return failure?.kind === 'duplicateDocument' ? null : failure;
+}
+
+/** The version is the one that the user saw. */
+export const submitCustomerFile = (
+  id: string,
+  version: number,
+  getAccessToken: GetAccessToken,
+): Promise<ApiResult<CustomerFile, SubmitFailure>> =>
+  send({
+    path: `${path}/${id}/submission`,
+    write: { method: 'POST', body: { version } },
+    getAccessToken,
+    parse: parseCustomerFile,
+    readFailure: readSubmitFailure,
   });

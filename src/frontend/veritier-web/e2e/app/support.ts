@@ -14,6 +14,20 @@ export async function expectNoViolations(page: Page) {
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 }
 
+/** Axe in both themes, and nothing scrolls sideways at 320 px. */
+export async function check(page: Page) {
+  const size = page.viewportSize();
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    await expectNoViolations(page);
+  }
+  await page.setViewportSize({ width: 320, height: 640 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  if (size) {
+    await page.setViewportSize(size);
+  }
+}
+
 export async function tabTo(target: Locator) {
   await expect(target).toBeVisible();
   for (let presses = 0; presses < 40; presses++) {
@@ -52,6 +66,8 @@ export async function secondAnalyst(request: APIRequestContext) {
   const headers = { Authorization: `Bearer ${accessToken}` };
 
   return {
+    countLists: async () =>
+      ((await (await request.get('/api/v1/screening-lists', { headers })).json()) as unknown[]).length,
     create: async (change: Partial<ReturnType<typeof syntheticFile>> = {}) => {
       const response = await request.post('/api/v1/customer-files', {
         headers,

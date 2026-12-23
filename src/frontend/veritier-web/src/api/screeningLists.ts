@@ -3,6 +3,7 @@ import {
   isId,
   isRecord,
   isText,
+  isTexts,
   isTime,
   send,
   type ApiResult,
@@ -48,7 +49,6 @@ export interface AvailableEdition {
 
 export type PublishFailure = { kind: 'alreadyPublished' } | { kind: 'editionChanged' };
 
-const isTexts = (value: unknown): value is string[] => Array.isArray(value) && value.every(isText);
 // It becomes part of an address.
 const isReference = (value: unknown): value is string => isText(value) && /^[A-Z0-9-]{1,20}$/.test(value);
 
