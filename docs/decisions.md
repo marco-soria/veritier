@@ -140,5 +140,5 @@ This file is append-only, and CI checks it: the version on the base branch must 
 | ID | Risk | Mitigation |
 | --- | --- | --- |
 | VT-R-012 | Losing the document hash key ends duplicate detection for existing files | Password manager; ADR-0009 |
-| VT-R-013 | Whoever has both the key and the database can recover document numbers by trying them | The key never sits in the database, its backups or the repository; all data is synthetic |
+| VT-R-013 | Whoever has both the key and the database can recover document numbers by trying them | The key is never in VeriTier's database, that database's backups or the repository. Dokploy's backup holds it in the same private bucket as the database backups, accepted because all data is synthetic |
 | VT-R-014 | Audited writes run one at a time | Short transactions; measured with the seed data in Brief #09 |

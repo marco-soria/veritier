@@ -21,8 +21,11 @@ number itself must not be stored (VT-D-010). Two countries can issue the same nu
 ## Consequences
 - Editing a file without sending the number is possible only while type and issuing country stay the same.
 - Losing the key ends duplicate detection for the files already saved, and nothing else.
-- Whoever has both the key and the database can recover numbers by trying them. The key is never in the database, its
-  backups or the repository.
+- Whoever has both the key and the database can recover numbers by trying them. The key is never in VeriTier's
+  database, that database's backups or the repository.
+- Dokploy's own backup includes the environment, and so the key. It is in the same private bucket as the database backups,
+  so whoever can read the whole bucket has both. This is accepted because all data is synthetic; real data would need
+  separate buckets.
 - If rotation is ever needed, a key id column can be added; every existing row has key 1.
 
 ## Rejected options
