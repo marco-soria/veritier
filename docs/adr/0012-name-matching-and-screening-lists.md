@@ -36,9 +36,11 @@ The newest version is the active one. An edition that breaks a rule throws, with
 | Zorvan Quillmar | Zorvan Tostrevo | 0.5847 | 0 | 0.5847 |
 | Zorvan Quillmar | Belmira Quillmar | 0.5727 | 0 | 0.5727 |
 
-In 60,000 unrelated pairs of a deliberately dense set, sorted text alone gave 46 false pairs and the rule 53. One customer
-against the 240 entries takes about 4 ms, and the longest customer name (100 one-letter tokens) about 11 ms. With names
-of 100 characters on the list too, it takes about 75 ms (2026-12-23, Release build, development machine).
+False pairs were counted on a set made for this ADR, not the one of Brief #07: 60,000 unrelated pairs of names built from
+22 syllables, dense on purpose. Sorted text alone gave 46 and the rule 53, both on that set.
+
+One customer against the 240 entries takes about 4 ms, and the longest customer name (100 one-letter tokens) about 11 ms.
+With names of 100 characters on the list too, it takes about 75 ms (2026-12-23, Release build, development machine).
 
 ## Consequences
 - There are more weak hits to dismiss. That is the price of not missing one.

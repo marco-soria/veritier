@@ -100,7 +100,7 @@ function Available({ onChange }: { onChange: () => void }) {
   };
 
   return (
-    <section>
+    <section className="space-y-4">
       <h2>Available edition</h2>
       <LoadStatus
         result={result}
