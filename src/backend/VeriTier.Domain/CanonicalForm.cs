@@ -4,7 +4,7 @@ using System.Text;
 namespace VeriTier.Domain;
 
 /// <summary>
-/// The text that audit entries and document fingerprints are hashed from (ADR-0009, ADR-0010): a line with the format
+/// The text that audit entries, evidence and document fingerprints are hashed from (ADR-0009, ADR-0010, ADR-0014): a line with the format
 /// and its version, then one line per field. A value is written as its length in UTF-8 bytes, a colon and the value; no
 /// value is <c>-</c>. The lengths make the text unambiguous whatever the values contain.
 /// </summary>
@@ -29,4 +29,8 @@ public static class CanonicalForm
 
         return text.ToString();
     }
+
+    /// <summary>In UTC with microseconds, as <see cref="StoredTime"/> cuts it.</summary>
+    public static string Time(DateTimeOffset time) =>
+        time.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.ffffff'Z'", CultureInfo.InvariantCulture);
 }
