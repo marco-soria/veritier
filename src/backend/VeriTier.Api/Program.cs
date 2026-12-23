@@ -50,6 +50,7 @@ app.MapHealthEndpoints();
 app.MapVersionEndpoint();
 app.MapMeEndpoint();
 app.MapCustomerFileEndpoints();
+app.MapReviewCaseEndpoints();
 app.MapScreeningListEndpoints();
 app.MapRiskPolicyEndpoint();
 app.MapDevelopmentSignIn();

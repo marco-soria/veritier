@@ -23,6 +23,8 @@ internal static class UseCaseRegistration
             .AddScoped<ListReviewCases>()
             .AddScoped<GetReviewCase>()
             .AddScoped<GetCaseOfCustomerFile>()
+            .AddScoped<StartReviewCase>()
+            .AddScoped<FinishReviewCase>()
             .AddScoped<GetAvailableEdition>()
             .AddScoped<PublishScreeningList>()
             .AddScoped<ListScreeningLists>()

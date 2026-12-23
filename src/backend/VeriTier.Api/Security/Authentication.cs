@@ -13,6 +13,9 @@ internal static class Policies
     /// <summary><see cref="SignedIn"/> and the role Analyst or Reviewer. An Admin without either only reads.</summary>
     public const string PrepareCustomerFiles = "PrepareCustomerFiles";
 
+    /// <summary><see cref="SignedIn"/> and the role Analyst or Reviewer. An Admin without either only reads.</summary>
+    public const string WorkCases = "WorkCases";
+
     /// <summary><see cref="SignedIn"/> and the role Admin.</summary>
     public const string PublishScreeningLists = "PublishScreeningLists";
 }
@@ -73,6 +76,9 @@ internal static class Authentication
             .AddPolicy(Policies.SignedIn, signedIn)
             // Combined: a named policy replaces the fallback, so on its own it would skip the scope and the object id.
             .AddPolicy(Policies.PrepareCustomerFiles, policy => policy.Combine(signedIn)
+                .RequireAssertion(context => TokenClaims.IsApiUser(context.User)
+                    && TokenClaims.ToActor(context.User).Roles.Overlaps([Role.Analyst, Role.Reviewer])))
+            .AddPolicy(Policies.WorkCases, policy => policy.Combine(signedIn)
                 .RequireAssertion(context => TokenClaims.IsApiUser(context.User)
                     && TokenClaims.ToActor(context.User).Roles.Overlaps([Role.Analyst, Role.Reviewer])))
             .AddPolicy(Policies.PublishScreeningLists, policy => policy.Combine(signedIn)
