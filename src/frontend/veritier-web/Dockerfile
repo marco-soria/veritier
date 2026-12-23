@@ -1,10 +1,11 @@
 # The web entry container (ADR-0006, ADR-0007): the SPA, forwarding to the api, security headers and the runtime config
-# written at start. Build context: this folder. Base images are pinned by digest (linux/amd64).
+# written at start. Build context: this folder. Base images are pinned by the digest of
+# the multi-platform index, as Dependabot writes it: build with --platform linux/amd64.
 
 # pnpm at the version in package.json's packageManager field: change both together.
-FROM ghcr.io/pnpm/pnpm:12.29.0-alpine@sha256:229a28466b2ddbbad316c8251170de8805b8f0bdc3dd4fd1717926b8359062f0 AS pnpm
+FROM ghcr.io/pnpm/pnpm:12.29.0-alpine@sha256:8d85b4dffb4b325c009f4819ab10ac24b240d8bef894e54acc07351ecf926a85 AS pnpm
 
-FROM node:26-alpine@sha256:01355dab29982267565decbea1a3aa4a033dc5ab3452ad4df1fe412562b4bbbf AS build
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS build
 WORKDIR /src
 COPY --from=pnpm /opt/pnpm /opt/pnpm
 ENV PATH="/opt/pnpm:$PATH"
@@ -16,7 +17,7 @@ COPY vite ./vite
 COPY src ./src
 RUN pnpm run build
 
-FROM nginxinc/nginx-unprivileged:stable-alpine@sha256:e2a8fca8aa356d66159aaf8a877a9c126773635adf210503eefaaeaffeed6ad7
+FROM nginxinc/nginx-unprivileged:stable-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03
 COPY --from=build /src/dist /usr/share/nginx/html
 # The full commit SHA from CI; "dev" for local builds.
 ARG VERITIER_SHA=dev

@@ -36,14 +36,17 @@ function Get-Header($response, [string] $name) {
 
 function Get-Logs { (docker logs $container 2>&1 | Out-String).Trim() }
 
-docker build --build-arg "VERITIER_SHA=$Sha" --tag $image $web
+# The base digests are multi-platform indexes, so the platform must be requested.
+docker build --platform linux/amd64 --build-arg "VERITIER_SHA=$Sha" --tag $image $web
 if ($LASTEXITCODE -ne 0) { throw 'The image did not build.' }
 
 try {
-    docker build --quiet --build-arg VERITIER_SHA=ABC123 $web *> $null
+    docker build --quiet --platform linux/amd64 --build-arg VERITIER_SHA=ABC123 $web *> $null
     Check 'A malformed VERITIER_SHA fails the build' ($LASTEXITCODE -ne 0)
     $revision = docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' $image
     Check 'The revision label is the commit' ($revision -ceq $Sha) $revision
+    $platform = docker image inspect --format '{{ .Os }}/{{ .Architecture }}' $image
+    Check 'The image is linux/amd64' ($platform -ceq 'linux/amd64') $platform
 
     # Each case changes one setting. The marker must not come back in the output.
     $marker = 'synthetic-marker'
