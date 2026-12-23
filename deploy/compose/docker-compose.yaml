@@ -15,6 +15,21 @@ services:
     networks:
       - "aspire"
     restart: "unless-stopped"
+  web:
+    image: "${WEB_IMAGE}"
+    environment:
+      ENTRA_CLIENT_ID: "${ENTRA_WEB_CLIENT_ID}"
+      ENTRA_AUTHORITY: "https://${ENTRA_TENANT_SUBDOMAIN}.ciamlogin.com/${ENTRA_TENANT_ID}"
+      ENTRA_API_SCOPE: "api://${ENTRA_API_CLIENT_ID}/access_as_user"
+      TRUSTED_PROXY_CIDR: "${TRUSTED_PROXY_CIDR:-}"
+    expose:
+      - "8080"
+    depends_on:
+      api:
+        condition: "service_started"
+    networks:
+      - "aspire"
+    restart: "unless-stopped"
 networks:
   aspire:
     driver: "bridge"
