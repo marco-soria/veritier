@@ -4,6 +4,8 @@ export type AuthState = 'loading' | 'signedOut' | 'signedIn';
 
 export interface AuthSession {
   state: AuthState;
+  /** Opaque, and different for each signed-in user. Null when signed out. Never shown or logged. */
+  userKey: string | null;
   /** The last sign-in attempt did not finish. */
   signInFailed: boolean;
   signIn: () => Promise<void>;

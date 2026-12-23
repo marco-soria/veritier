@@ -1,8 +1,12 @@
-import { Link, Outlet } from 'react-router';
+import { Link, NavLink, Outlet } from 'react-router';
+import { MyAccessProvider } from '../access/MyAccess.tsx';
 import { useAuthSession } from '../auth/AuthSession.ts';
-import { Button } from '../components/Button.tsx';
+import { Button } from '../components/ui/Button.tsx';
 import { Monogram } from './Monogram.tsx';
 import { ThemeButton } from './ThemeButton.tsx';
+
+const navLinkClass =
+  'inline-flex min-h-11 items-center border-b-2 border-transparent no-underline aria-[current=page]:border-accent aria-[current=page]:font-semibold';
 
 export function Layout() {
   const { state, signOut } = useAuthSession();
@@ -14,6 +18,16 @@ export function Layout() {
           <Monogram />
           <span className="text-ink">VeriTier</span>
         </Link>
+        {state === 'signedIn' && (
+          <nav aria-label="Main" className="order-last flex w-full gap-6 sm:order-none sm:w-auto">
+            <NavLink to="/customer-files" className={navLinkClass}>
+              Customer files
+            </NavLink>
+            <NavLink to="/access" className={navLinkClass}>
+              Your access
+            </NavLink>
+          </nav>
+        )}
         <div className="ml-auto flex items-center gap-2">
           <ThemeButton />
           {state === 'signedIn' && (
@@ -24,7 +38,9 @@ export function Layout() {
         </div>
       </header>
       <main>
-        <Outlet />
+        <MyAccessProvider>
+          <Outlet />
+        </MyAccessProvider>
       </main>
       <footer className="mx-auto mt-8 max-w-4xl space-y-2 border-t border-line p-4 text-ink-muted">
         <p>All data is synthetic. VeriTier is a portfolio project, not a compliance product.</p>

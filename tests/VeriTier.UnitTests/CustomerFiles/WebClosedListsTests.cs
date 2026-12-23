@@ -1,0 +1,45 @@
+using System.Reflection;
+using System.Text.Json;
+using VeriTier.Domain;
+using VeriTier.Domain.CustomerFiles;
+
+namespace VeriTier.UnitTests.CustomerFiles;
+
+public sealed class WebClosedListsTests
+{
+    [Fact]
+    public void ClosedListsFile_ComparedWithDomain_HasTheSameCodes()
+    {
+        var expected = new Dictionary<string, IEnumerable<string>>
+        {
+            ["status"] = Enum.GetNames<CustomerFileStatus>(),
+            ["documentType"] = Enum.GetNames<DocumentType>(),
+            ["occupation"] = Enum.GetNames<Occupation>(),
+            ["expectedMonthlyVolumeUsd"] = Enum.GetNames<MonthlyVolume>(),
+            ["sourceOfFunds"] = Enum.GetNames<SourceOfFunds>(),
+            ["fieldCodes"] = typeof(FieldCodes).GetFields(BindingFlags.Public | BindingFlags.Static)
+                .Select(field => (string)field.GetRawConstantValue()!),
+            ["countries"] = Country.Codes,
+        };
+
+        var actual = JsonSerializer.Deserialize<Dictionary<string, string[]>>(File.ReadAllText(ClosedListsPath()))!;
+
+        Assert.Equal(expected.Keys.Order(StringComparer.Ordinal), actual.Keys.Order(StringComparer.Ordinal));
+        foreach (var (list, codes) in expected)
+        {
+            Assert.Equal(codes.Order(StringComparer.Ordinal), actual[list].Order(StringComparer.Ordinal));
+        }
+    }
+
+    private static string ClosedListsPath()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (!File.Exists(Path.Combine(directory.FullName, "VeriTier.slnx")))
+        {
+            directory = directory.Parent ?? throw new InvalidOperationException("VeriTier.slnx was not found.");
+        }
+
+        return Path.Combine(
+            directory.FullName, "src", "frontend", "veritier-web", "src", "customerFiles", "closedLists.json");
+    }
+}

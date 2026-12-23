@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { Button } from '../components/Button.tsx';
+import { Button } from '../components/ui/Button.tsx';
 import { PageHeading } from '../layout/PageHeading.tsx';
 import { AuthSessionContext, SignInRequiredError, type AuthSession } from './AuthSession.ts';
 
@@ -27,30 +27,31 @@ async function requestToken(user: string): Promise<string> {
 
 /** Only in the development bundle. The token lives in memory, so a reload signs out. */
 export function DevelopmentSession({ children }: { children: ReactNode }) {
-  const [token, setToken] = useState<string | null>(null);
+  const [identity, setIdentity] = useState<{ user: string; token: string } | null>(null);
   const [choosing, setChoosing] = useState(false);
   const [signInFailed, setSignInFailed] = useState(false);
 
   const session = useMemo<AuthSession>(
     () => ({
-      state: token ? 'signedIn' : 'signedOut',
+      state: identity ? 'signedIn' : 'signedOut',
+      userKey: identity?.user ?? null,
       signInFailed,
       signIn: () => {
         setChoosing(true);
         return Promise.resolve();
       },
       signOut: () => {
-        setToken(null);
+        setIdentity(null);
         return Promise.resolve();
       },
-      getAccessToken: () => (token ? Promise.resolve(token) : Promise.reject(new SignInRequiredError())),
+      getAccessToken: () => (identity ? Promise.resolve(identity.token) : Promise.reject(new SignInRequiredError())),
     }),
-    [token, signInFailed],
+    [identity, signInFailed],
   );
 
   const choose = async (user: string) => {
     try {
-      setToken(await requestToken(user));
+      setIdentity({ user, token: await requestToken(user) });
       setSignInFailed(false);
     } catch {
       setSignInFailed(true);
