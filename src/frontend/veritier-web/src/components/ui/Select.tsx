@@ -3,9 +3,11 @@ import { controlClass, describedBy, LabelledField, type FieldProps } from './Fie
 interface SelectProps extends FieldProps {
   options: readonly { code: string; label: string }[];
   defaultValue?: string | undefined;
+  /** What no choice means. */
+  emptyLabel?: string;
 }
 
-export function Select({ options, defaultValue = '', ...field }: SelectProps) {
+export function Select({ options, defaultValue = '', emptyLabel = 'Choose…', ...field }: SelectProps) {
   return (
     <LabelledField {...field}>
       <select
@@ -16,7 +18,7 @@ export function Select({ options, defaultValue = '', ...field }: SelectProps) {
         className={controlClass}
         {...describedBy(field)}
       >
-        <option value="">Choose…</option>
+        <option value="">{emptyLabel}</option>
         {options.map(({ code, label }) => (
           <option key={code} value={code}>
             {label}

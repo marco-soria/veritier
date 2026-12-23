@@ -251,6 +251,62 @@ public sealed class CustomerFileTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task List_EachFilterAloneAndTogether_PagesThroughItsFilesOnly()
+    {
+        // The rows are the subject here, not how they came to be.
+        await CreateAsync("ZZ000001");
+        await Database.ExecuteAsync(_database, """
+            CREATE TEMP TABLE copies AS SELECT customer_files.* FROM customer_files, generate_series(1, 180);
+            UPDATE copies SET id = uuidv7(), document_fingerprint = sha256(gen_random_uuid()::text::bytea);
+            WITH numbered AS (SELECT id, row_number() OVER (ORDER BY id) % 3 AS remainder FROM copies)
+            UPDATE copies SET status = 'Submitted', points = 5, tier = CASE remainder WHEN 0 THEN 'Enhanced' ELSE 'Standard' END
+            FROM numbered WHERE numbered.id = copies.id AND remainder < 2;
+            INSERT INTO customer_files SELECT * FROM copies;
+            """);
+
+        foreach (var (query, condition, pages) in new[]
+        {
+            ("status=Draft", "status = 'Draft'", new[] { 50, 11 }),
+            ("status=Submitted", "status = 'Submitted'", [50, 50, 20]),
+            ("tier=Enhanced", "tier = 'Enhanced'", [50, 10]),
+            ("status=Submitted&tier=Standard", "tier = 'Standard'", [50, 10]),
+            ("status=Draft&tier=Enhanced", "false", [0]),
+        })
+        {
+            var sizes = new List<int>();
+            var seen = new List<Guid>();
+            Guid? next = null;
+            do
+            {
+                var page = await GetAsync($"{Files}?{query}" + (next is null ? string.Empty : $"&after={next}"));
+                seen.AddRange(page["items"]!.AsArray().Select(item => (Guid)item!["id"]!));
+                sizes.Add(page["items"]!.AsArray().Count);
+                next = (Guid?)page["next"];
+            }
+            while (next is not null);
+
+            Assert.Equal(pages, sizes);
+            Assert.Equal(string.Join(',', seen), await Database.ScalarAsync<string>(_database,
+                $"SELECT coalesce(string_agg(id::text, ',' ORDER BY id DESC), '') FROM customer_files WHERE {condition}"));
+        }
+    }
+
+    [Theory]
+    [InlineData("status=draft", "status:invalid")]
+    [InlineData("status=0", "status:invalid")]
+    [InlineData("tier=Enhanced&tier=Standard", "tier:invalid")]
+    [InlineData("tier=", "tier:required")]
+    [InlineData("status=Synthetic&tier=Synthetic", "status:invalid,tier:invalid")]
+    public async Task List_UnknownFilter_Is400WithItsFieldCodeAndWithoutTheValue(string query, string expected)
+    {
+        using var response = await _analyst.GetAsync(Relative($"{Files}?{query}"), _cancellationToken);
+
+        var problem = await ProblemAsync(response, HttpStatusCode.BadRequest, "invalid_fields");
+        Assert.Equal(expected, string.Join(',', problem["errors"]!.AsArray().Select(error => $"{error!["field"]}:{error["code"]}")));
+        Assert.DoesNotContain("Synthetic", problem.ToJsonString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task List_AfterThatIsNotAnId_IsAMalformedRequest() => await ProblemAsync(
         await _analyst.GetAsync(Relative($"{Files}?after=synthetic"), _cancellationToken),
         HttpStatusCode.BadRequest,

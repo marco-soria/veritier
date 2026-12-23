@@ -56,6 +56,83 @@ describe('the list', () => {
   });
 });
 
+describe('the filters', () => {
+  const page = (...numbers: number[]) => Response.json({ items: numbers.map(item), next: null });
+  const paths = (fetchMock: ReturnType<typeof answers>) => fetchMock.mock.calls.slice(1).map(([path]) => path);
+
+  it('come from the address, follow "Show more", and say how many files are shown', async () => {
+    const fetchMock = answers(
+      accessOf(),
+      Response.json({ items: [item(1), item(2)], next: idOf(2) }),
+      Response.json({ items: [item(3)], next: null }),
+    );
+    renderApp('/customer-files?tier=Enhanced&status=Submitted', signedIn);
+
+    expect(await screen.findByText('First 2 files shown.')).toHaveAttribute('role', 'status');
+    expect(screen.getByLabelText('Status')).toHaveDisplayValue('Submitted');
+    expect(screen.getByLabelText('Tier')).toHaveDisplayValue('Enhanced');
+    await userEvent.click(screen.getByRole('button', { name: 'Show more' }));
+    await screen.findByText('1 more file shown.');
+
+    const filters = '/api/v1/customer-files?status=Submitted&tier=Enhanced';
+    expect(paths(fetchMock)).toEqual([filters, `${filters}&after=${idOf(2)}`]);
+  });
+
+  it('apply on request, and an empty result offers to clear them', async () => {
+    const fetchMock = answers(accessOf(), page(1, 2), page(), page(1, 2));
+    renderApp('/customer-files', signedIn);
+    await screen.findByText('2 files shown.');
+    expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument();
+
+    await userEvent.selectOptions(screen.getByLabelText('Tier'), 'Standard');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    await userEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    expect(await screen.findByText(/^No customer files match these filters/)).toHaveAttribute('role', 'status');
+    expect(screen.queryByRole('listitem')).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    await screen.findByText('2 files shown.');
+    expect(screen.getByRole('button', { name: 'Apply' })).toHaveFocus();
+    expect(screen.getByLabelText('Tier')).toHaveDisplayValue('All');
+    expect(paths(fetchMock)).toEqual([
+      '/api/v1/customer-files',
+      '/api/v1/customer-files?tier=Standard',
+      '/api/v1/customer-files',
+    ]);
+  });
+
+  it('never show the files of the filters before', async () => {
+    answers(accessOf(), page(1, 2), new Promise<Response>(() => undefined));
+    renderApp('/customer-files', signedIn);
+    await screen.findByText('2 files shown.');
+
+    await userEvent.selectOptions(screen.getByLabelText('Status'), 'Draft');
+    await userEvent.click(screen.getByRole('button', { name: 'Apply' }));
+
+    expect(await screen.findByText('Loading customer files…')).toBeVisible();
+    expect(screen.queryByRole('listitem')).not.toBeInTheDocument();
+  });
+
+  it('applied again without a change load the list again', async () => {
+    const fetchMock = answers(accessOf(), page(1), page(1, 2));
+    renderApp('/customer-files', signedIn);
+    await screen.findByText('1 file shown.');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Apply' }));
+
+    await screen.findByText('2 files shown.');
+    expect(paths(fetchMock)).toEqual(['/api/v1/customer-files', '/api/v1/customer-files']);
+  });
+
+  it('ignore a value that is not in the list', async () => {
+    const fetchMock = answers(accessOf(), page(1));
+    renderApp('/customer-files?tier=Synthetic&status=draft', signedIn);
+
+    await screen.findByText('1 file shown.');
+    expect(paths(fetchMock)).toEqual(['/api/v1/customer-files']);
+  });
+});
+
 describe('the detail', () => {
   it('shows labels instead of codes, and never the name in the title', async () => {
     answers(accessOf(), Response.json(customerFile));
