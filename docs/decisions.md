@@ -155,3 +155,9 @@ This file is append-only, and CI checks it: the version on the base branch must 
 | VT-D-076 | Page titles never carry personal data, and forms never use GET | |
 | VT-D-077 | Saving never redirects to Entra by itself, and every failure keeps the typed values; signing in again clears the form | ADR-0011. Reads may still redirect, as in ADR-0007 |
 | VT-D-078 | The loaded access belongs to one signed-in user and is dropped on sign-out or when the user changes | `AuthSession` has an opaque `userKey` for this, never shown or logged |
+
+## 2026-12-23, audit chain link
+
+| ID | Decision | Notes |
+| --- | --- | --- |
+| VT-D-079 | A commit reads only the sequence and the hash of the last audit entry, so a release keeps saving after a newer one has written an action it does not know | Refines VT-D-067; ADR-0010. The canonical form and the stored data do not change. This release is the oldest safe rollback once a new action has been written; `docs/runbooks/release.md` |

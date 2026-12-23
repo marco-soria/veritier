@@ -20,8 +20,11 @@ internal sealed class UnitOfWork(VeriTierDbContext database) : IUnitOfWork
         // Before any row lock, so two commits cannot deadlock. PostgreSQL frees it when the transaction ends.
         await database.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({AdvisoryLockKey})", cancellationToken);
         // A statement of its own: its snapshot is taken after the wait, so it sees the entry that was waited for.
+        // Only the link: the entry can have an action that this release does not know.
         var last = await database.AuditEntries.AsNoTracking()
-            .OrderByDescending(entry => entry.Sequence).FirstOrDefaultAsync(cancellationToken);
+            .OrderByDescending(entry => entry.Sequence)
+            .Select(entry => new AuditLink(entry.Sequence, entry.Hash))
+            .FirstOrDefaultAsync(cancellationToken);
         database.AuditEntries.Add(AuditEntry.Append(last, fact));
         try
         {

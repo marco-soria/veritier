@@ -41,6 +41,10 @@ The first deploy is by hand. Then set `DEPLOY_ENABLED` to `true` and run the wor
 
 Migrations are not rolled back; they are additive, so the earlier version runs on the newer schema.
 
+The audit trail sets a limit. After a newer release has written a new audit action, roll back only to the release of
+VT-D-079 (`fix: append to the audit chain without reading the last action`) or a later one. An older one cannot read that
+entry, so every save fails.
+
 ## Variables of the Compose file
 They are set in Dokploy; `deploy/compose/.env.example` lists them all. A release that adds a required variable needs it
 there **before** the merge, because every green merge deploys and the api does not start without it.
