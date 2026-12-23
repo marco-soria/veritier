@@ -14,4 +14,6 @@ paths:
   risk score bands and the 18+ check.
 - Start the Api with `ApiFactory`. Get a token from `TestTokens.Create` (Production, local signing key) or from
   `POST /dev/token` (Development).
+- A measurement is a `[Fact(Explicit = true)]` test: a normal run skips it. Its summary has the command.
+- Run `e2e.ps1` and `web-image-smoke.ps1` one after the other: both write to `test-results`.
 - An unknown path returns 401 to an anonymous caller, because the fallback policy covers it. Test 404 with a token.

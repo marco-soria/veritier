@@ -39,6 +39,7 @@ only. Scope and domain rules: `docs/veritier-baseline.md`. Current state: the la
   packages and, once per machine, `pnpm exec playwright install chromium`.
 - Compose smoke: `pwsh scripts/compose-smoke.ps1` builds both images and checks them in the published Compose file. It
   needs Docker.
+- Demo data: `dotnet VeriTier.Api.dll seed [--dry-run]`, see `docs/runbooks/demo-data.md`. Agents never seed production.
 - After an AppHost change: `pwsh scripts/compose-publish.ps1`, and commit the generated file.
 - New migration: `dotnet tool restore`, then
   `dotnet ef migrations add <Name> --project src/backend/VeriTier.Adapters.Persistence`.

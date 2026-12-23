@@ -42,9 +42,34 @@ False pairs were counted on a set made for this ADR, not the one of Brief #07: 6
 One customer against the 240 entries takes about 4 ms, and the longest customer name (100 one-letter tokens) about 11 ms.
 With names of 100 characters on the list too, it takes about 75 ms (2026-12-23, Release build, development machine).
 
+## Measured with demo data
+2026-12-23, rule version 1, edition `2026-12` (240 entries). **Invented names do not predict the rate with real ones.**
+
+On the 200 demo files, all 40 planted hits were found and no other file gave a hit. Eight planted files also hit a second
+entry.
+
+`MatchingMeasurement` in the unit tests, which a normal run skips, compares 5,000 generated customers with every entry. The
+demo names share no syllables with the list and gave no hit at any threshold. The worst case is a name mixed from
+words of the list. "Lost" counts matches of one person below the threshold, over all 240 entries.
+
+| Threshold | 0.84 | 0.86 | **0.88** | 0.90 | 0.92 | 0.94 | 0.96 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Hits per customer, demo names | 0 | 0 | **0** | 0 | 0 | 0 | 0 |
+| Hits per customer, words of the list mixed | 1.78 | 0.83 | **0.38** | 0.19 | 0.09 | 0.03 | 0.01 |
+| Of these, weak | 8220 | 3833 | **1760** | 864 | 412 | 160 | 51 |
+| Of these, strong | 675 | 322 | **153** | 65 | 36 | 11 | 6 |
+| Lost, the six planted variations | 0 | 0 | **0** | 0 | 0 | 0 | 0 |
+| Lost of 240, first letter of every word wrong | 16 | 16 | **22** | 33 | 81 | 221 | 239 |
+| Lost of 240, an initial instead of the first name | 101 | 104 | **107** | 122 | 172 | 206 | 236 |
+
+**The threshold stays at 0.88** (the owner's decision). 0.86 doubles the hits to recover 6 of 240, and 0.90 loses 11 more.
+
+**Known weakness.** An initial instead of a first name loses 107 of 240. No threshold solves it: 0.84 still loses 101. The
+answer would be a later change of the rule, with a new `RuleVersion`.
+
 ## Consequences
 - There are more weak hits to dismiss. That is the price of not missing one.
-- Known errors, labelled in `NameMatchingTests`: an initial can miss, and close surnames after an equal first name hit.
+- Known errors, labelled in `NameMatchingTests`: an initial often misses (measured above), and close surnames after an equal first name hit.
 - Other alphabets are not transliterated, so a name does not match its Latin form, and letters that only look Latin pass
   as others. Marks are removed in every alphabet, so some of their letters merge.
 - A customer name without a letter to compare throws instead of giving no hits. Saving and submitting refuse it before

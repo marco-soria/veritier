@@ -20,4 +20,5 @@ The reasons are in ADR-0001 and ADR-0005.
 - Give every endpoint `RequireAuthorization` with a named policy, built on `SignedIn`: a named
   policy replaces the fallback. The only anonymous endpoints are `/health`, `/alive`,
   `/api/v1/version` and, in Development, `/dev/token`; adding one means changing the list in `HostingTests`.
+- `SeedCommand.Parse` decides what an argument means. A new command or option is added there, with its exit code.
 - Register use cases in `UseCaseRegistration.cs`.

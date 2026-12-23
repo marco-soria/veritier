@@ -19,6 +19,7 @@ ADRs are binding. To change one, write a new ADR that supersedes it and set the 
 | [0012](0012-name-matching-and-screening-lists.md) | Name matching and screening lists | Accepted |
 | [0013](0013-risk-policy-and-submission.md) | Risk policy and submission | Accepted |
 | [0014](0014-audit-format-2-and-evidence.md) | Audit format 2 and evidence | Accepted |
+| [0015](0015-demo-data.md) | Demo data | Accepted |
 
 ## Template
 Name the file `nnnn-short-title.md`, keep it to one page and add it to the index.

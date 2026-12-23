@@ -106,9 +106,12 @@ Retention (Phase 4)
 ## 5. Non-functional requirements
 - Privacy rules of the Project instructions, enforced by a capturing-logger test and an endpoint-policy test.
 - API memory within 512m on the VPS; p95 under 300 ms for queue queries with the seed size (measure, do not guess).
+  Measured on 2026-12-23 with the 200 demo files, one request after another, Release build on a development machine: the
+  list has a p50 of 1.4 ms and a p95 of 2.0 ms; with a filter, at most 1.4 and 2.2 ms. Not a load test.
 - Rate limits on by default; request size limits; ProblemDetails without personal values.
 - Accessibility: keyboard navigation and labelled form controls in the SPA (checked by an axe test in E2E).
-- Seed tool: deterministic (fixed random seed), produces ~200 customers, ~40 cases, list versions with known hits.
+- Seed tool: deterministic (fixed random seed), produces 200 customers, 40 of them with a known hit (ADR-0015). Their
+  cases come with Phase 3.
 
 ## 6. Architecture decisions taken (with rejected options)
 | Topic | Decision | Rejected and why |
@@ -127,7 +130,7 @@ Retention (Phase 4)
 | --- | --- | --- |
 | 0 | Scope, ADRs 0001–0005, open questions answered, Entra roles and redirect URIs ready | Decisions delta merged with Brief #01 |
 | 1 | Deployable walking skeleton: Briefs #01–#04, then first deploy (`add-app.md` Part B) | `verify-release` passes on `veritier.marcosoria.dev`; backup, freshness, restore drill and monitor done |
-| 2 | Onboarding + screening + risk scoring | A seeded file goes Draft → Submitted → assessed with tier and hits, all audited |
+| 2 | Onboarding + screening + risk scoring | A seeded file goes Draft → Submitted → assessed with tier and hits, all audited. Met on 2026-12-23: `PhaseGateTests` and `e2e/seeded/phaseGate.spec.ts` |
 | 3 | Cases, four-eyes decisions, audit timeline and hash-chain check | Reviewer approves an EDD file; self-approval refused (API + E2E) |
 | 4 | Periodic review queue, re-screening on a new list version, retention and erasure | Erasure test proves personal fields are gone and the audit chain still verifies |
 | 5 | Polish: README, videos, release `v1.0.0`, interview notes | Release tagged; videos linked |

@@ -196,3 +196,19 @@ This file is append-only, and CI checks it: the version on the base branch must 
 | VT-R-017 | A file submitted by mistake cannot be corrected until Phase 3 | The second step says so; all data is synthetic |
 | VT-R-018 | The weights are not calibrated against real outcomes | Demo values, labelled as such on the page and in ADR-0013 |
 | VT-R-019 | `customer_files` keeps a copy of the tier and the points, which the evidence hash does not cover. A change of that copy alone goes unseen | The check in Phase 3 must also compare the copy with the newest assessment (ADR-0014) |
+
+## 2026-12-23, Brief #09
+
+| ID | Decision | Notes |
+| --- | --- | --- |
+| VT-D-094 | Demo data is created by a command of the api, through the use cases, by two demo users | ADR-0015; `docs/runbooks/demo-data.md`. An argument that the api does not know now shows the usage instead of starting a second api |
+| VT-D-095 | Demo data has real times: the audit trail is never back-dated | ADR-0015 |
+| VT-D-096 | The age of a demo customer fits the occupation all through 2026 | ADR-0015. Asked for by the owner before production was seeded, because that cannot be undone |
+| VT-D-097 | Files are filtered by status and tier in the address; both are closed lists | No index: with 20,000 files the slowest filter took 2.2 ms in the database, and an index only brought it to 0.7 ms |
+| VT-D-098 | The matching rule was measured with demo data; the threshold stays at 0.88 | ADR-0012; the owner's decision. 0.86 doubles the hits to recover 6 of 240, and 0.90 loses 11 more. Result for VT-R-016: 0 hits per customer with the demo names and 0.38 with names mixed from words of the list. Invented names do not predict the rate with real ones |
+| VT-D-099 | The exit gate of Phase 2 is met | `PhaseGateTests` seeds a database and runs steps 1 to 5 of ADR-0014 over all of it; `e2e/seeded/phaseGate.spec.ts` does it in the browser. Result for VT-R-014: creating a file on the seeded database takes 4.1 ms (p50) and 5.7 ms (p95) one at a time, and 25.0 and 29.4 ms with 10 at once. Release build on a development machine; not a load test |
+
+| ID | Risk | Mitigation |
+| --- | --- | --- |
+| VT-R-020 | An initial instead of a first name loses 107 of 240 matches, and no measured threshold solves it | Known weakness in ADR-0012; a possible later change of the rule, with a new version |
+| VT-R-021 | Demo data in production cannot be undone until Phase 4 can erase | A dry run and a backup first; `docs/runbooks/demo-data.md` |

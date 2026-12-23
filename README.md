@@ -10,11 +10,12 @@ workflow: screening, explainable risk scoring, four-eyes approval and a tamper-e
 The api creates, edits and lists customer files in draft, and every change adds one entry to a tamper-evident audit
 trail in the same transaction. An admin publishes versions of a synthetic sanctions and PEP list. Submitting a file
 screens it against the active list, scores it with a versioned risk policy and gives it a due-diligence tier, with every
-point, rule and hit stored. The web app signs in with Entra External ID: analysts and reviewers list, open, create, edit
-and submit files, everyone signed in reads the files, the reasons for each tier, the lists and the risk policy, and it has
-a light and a dark theme. Both are in a generated Compose file, and every green commit on `main` publishes their tested
-images and deploys them to <https://veritier.marcosoria.dev>. There are no cases or approvals
-yet.
+point, rule and hit stored. A command creates 200 invented customers through the same use cases.
+
+The web app signs in with Entra External ID: analysts and reviewers list, open, create, edit and submit files, everyone
+signed in filters and reads the files, the reasons for each tier, the lists and the risk policy, and it has a light and a
+dark theme. Both are in a generated Compose file, and every green commit on `main` publishes their tested images and
+deploys them to <https://veritier.marcosoria.dev>. There are no cases or approvals yet.
 
 ## Run it locally
 You need the .NET SDK from `global.json`, Docker, PowerShell 7, the Aspire CLI 17.0.1, Node 26 and pnpm 12.
@@ -53,6 +54,7 @@ pwsh scripts/compose-smoke.ps1     # both images in the published Compose file
 - [Deployment conventions](docs/deployment-conventions.md)
 - [Entra setup](docs/runbooks/entra-setup.md)
 - [Release](docs/runbooks/release.md)
+- [Demo data](docs/runbooks/demo-data.md)
 - [Git workflow](docs/git-workflow.md)
 
 ## License
