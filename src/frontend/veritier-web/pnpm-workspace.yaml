@@ -1,0 +1,10 @@
+# pnpm settings for this single project. There is no `packages:` key: only the root package.
+
+# Minutes. A bad release is usually found and removed within days (VT-D-041).
+minimumReleaseAge: 4320
+
+# Dependency install scripts are denied. List one here only with the reason it is needed.
+strictDepBuilds: true
+allowBuilds: {}
+
+engineStrict: true
