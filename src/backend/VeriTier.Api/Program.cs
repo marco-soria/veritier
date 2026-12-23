@@ -6,7 +6,19 @@ using VeriTier.Api.Hosting;
 using VeriTier.Api.Security;
 using VeriTier.Application.Screening;
 
-var builder = WebApplication.CreateBuilder(args);
+var mode = SeedCommand.Parse(args);
+if (mode == StartMode.Usage)
+{
+    await Console.Error.WriteLineAsync(SeedCommand.Usage);
+    return SeedCommand.WrongUsage;
+}
+
+var builder = WebApplication.CreateBuilder(mode == StartMode.Serve ? args : []);
+if (mode != StartMode.Serve)
+{
+    // Advice about query plans, in the middle of the output that the owner reads.
+    builder.Logging.AddFilter("Microsoft.EntityFrameworkCore.Query", LogLevel.Error);
+}
 
 builder.WebHost.ConfigureKestrel(options =>
 {
@@ -25,7 +37,12 @@ builder.AddTrustedForwardedHeaders();
 builder.AddTokenAuthentication();
 builder.AddRequestLimits();
 
-var app = builder.Build();
+await using var app = builder.Build();
+
+if (mode != StartMode.Serve)
+{
+    return await SeedCommand.RunAsync(app.Services, mode == StartMode.SeedDryRun, Console.Out);
+}
 
 app.UseForwardedHeaders();
 app.UseErrorHandling();
@@ -44,3 +61,4 @@ app.MapDevelopmentSignIn();
 
 await app.Services.MigrateDatabaseAsync(app.Lifetime.ApplicationStopping);
 await app.RunAsync();
+return 0;

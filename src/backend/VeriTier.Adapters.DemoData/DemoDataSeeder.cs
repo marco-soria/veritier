@@ -52,7 +52,7 @@ public sealed class DemoDataSeeder(InDemoScope inScope, TimeProvider clock, Text
     private int _submitted;
     private int _plantedHits;
     private int _unplannedHits;
-    private int _filesWithUnplannedHits;
+    private int _otherHitsOfPlanted;
 
     /// <returns>True when everything that was planned exists. A dry run is true when nothing stands in the way.</returns>
     public async Task<bool> RunAsync(bool dryRun, CancellationToken cancellationToken)
@@ -180,8 +180,14 @@ public sealed class DemoDataSeeder(InDemoScope inScope, TimeProvider clock, Text
         }
 
         var unplanned = assessment.Run.Hits.Count(hit => hit.Reference != customer.PlantedReference);
-        _unplannedHits += unplanned;
-        _filesWithUnplannedHits += unplanned > 0 ? 1 : 0;
+        if (customer.PlantedReference is null)
+        {
+            _unplannedHits += unplanned;
+        }
+        else
+        {
+            _otherHitsOfPlanted += unplanned;
+        }
     }
 
     private async Task WriteResultAsync(bool dryRun, int planted)
@@ -198,7 +204,7 @@ public sealed class DemoDataSeeder(InDemoScope inScope, TimeProvider clock, Text
             await output.WriteLineAsync("Tiers: " + string.Join(", ", Enum.GetNames<DueDiligenceTier>().Select(tier => $"{tier} {_tiers.GetValueOrDefault(tier)}")));
             await output.WriteLineAsync($"Planted hits found: {_plantedHits} of {planted}");
             await WriteAllAsync("Planted hit missed", _missedHits);
-            await output.WriteLineAsync($"Unplanned hits: {_unplannedHits}, on {_filesWithUnplannedHits} files");
+            await output.WriteLineAsync($"Unplanned hits: {_unplannedHits}; planted files that also hit another entry: {_otherHitsOfPlanted}");
         }
 
         await WriteAllAsync("Left alone, a draft that is not as it was seeded", _leftAlone);

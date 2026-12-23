@@ -269,6 +269,41 @@ public sealed class PrivacyTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task Seed_CompleteStoppedAndRefused_LeavesNoCustomerInItsOutputOrLogs()
+    {
+        var database = await postgres.CreateDatabaseAsync();
+        using var output = new CapturedOutput();
+        await using var written = new StringWriter();
+        await using var factory = Factory(output, database);
+        using var admin = factory.CreateClient().WithToken(TestTokens.Create(roles: ["Admin"]));
+        Assert.Equal(SeedCommand.Incomplete, await SeedCommand.RunAsync(factory.Services, dryRun: false, written));
+        using (var published = await admin.PostAsJsonAsync("/api/v1/screening-lists", new { edition = "2026-12" }, _cancellationToken))
+        {
+            Assert.Equal(HttpStatusCode.Created, published.StatusCode);
+        }
+
+        // The insert of a hit fails, after EF Core has seen the file.
+        await Database.ExecuteAsync(
+            database, "ALTER TABLE screening_run_hits ADD CONSTRAINT synthetic_failure CHECK (reference = 'NONE') NOT VALID");
+        Assert.Equal(SeedCommand.Incomplete, await SeedCommand.RunAsync(factory.Services, dryRun: false, written));
+        await Database.ExecuteAsync(database, "ALTER TABLE screening_run_hits DROP CONSTRAINT synthetic_failure");
+        // Another customer has the document of a draft that the stopped run left.
+        await Database.ExecuteAsync(
+            database, "UPDATE customer_files SET given_name = 'Zyxwina' WHERE id = (SELECT max(id::text)::uuid FROM customer_files WHERE status = 'Draft')");
+        Assert.Equal(SeedCommand.Incomplete, await SeedCommand.RunAsync(factory.Services, dryRun: false, written));
+        await factory.DisposeAsync();
+
+        output.Entries.Enqueue($"written:{written}");
+        Assert.Contains("Refused: no screening list", written.ToString(), StringComparison.Ordinal);
+        Assert.Contains("Stopped by an unexpected", written.ToString(), StringComparison.Ordinal);
+        Assert.Contains("Left alone", written.ToString(), StringComparison.Ordinal);
+        Assert.Contains(output.Entries, entry => entry.Contains("INSERT INTO screening_run_hits", StringComparison.Ordinal));
+        var personal = (await Database.ScalarAsync<string>(database,
+            "SELECT string_agg(concat_ws('|', given_name, family_name, date_of_birth), '|') FROM customer_files")).Split('|');
+        Assert.Empty(output.Leaks([.. personal.Distinct(), "DEMO0"]));
+    }
+
+    [Fact]
     public async Task Detector_ValueLoggedOnPurpose_IsFound()
     {
         using var output = new CapturedOutput();
