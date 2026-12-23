@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
+using System.Text;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -9,6 +10,7 @@ using Microsoft.Extensions.Logging.Console;
 using Microsoft.Extensions.Options;
 using OpenTelemetry;
 using OpenTelemetry.Trace;
+using VeriTier.Adapters.Persistence;
 
 namespace VeriTier.Api.IntegrationTests;
 
@@ -55,6 +57,86 @@ public sealed class PrivacyTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task CustomerFiles_EveryOutcome_LeavesNoneOutsideSuccessBodies()
+    {
+        const string files = "/api/v1/customer-files";
+        string[] personal = ["Zyxwina", "Testperson", "ZZ-SYNTH-987654", "ZZSYNTH987654", "1931-02-03", "RaceSynth", "ZZRACE987654"];
+        var database = await postgres.CreateDatabaseAsync();
+        using var output = new CapturedOutput();
+        await using var factory = Factory(output, database);
+        factory.UseKestrel(0);
+        using var client = factory.CreateClient().WithToken(TestTokens.Create(roles: ["Analyst"], extraClaims: PersonalClaims()));
+
+        var location = (await SendFileAsync(HttpMethod.Post, files, Body(), HttpStatusCode.Created)).Headers.Location!.ToString();
+        await SendFileAsync(HttpMethod.Put, location, Body(version: 1), HttpStatusCode.OK);
+        await SendFileAsync(HttpMethod.Get, location, null, HttpStatusCode.OK);
+        await SendFileAsync(HttpMethod.Get, files, null, HttpStatusCode.OK);
+        await SendFileAsync(HttpMethod.Put, location, Body(version: 1), HttpStatusCode.Conflict);
+        await SendFileAsync(HttpMethod.Post, files, Body(), HttpStatusCode.Conflict);
+        await SendFileAsync(HttpMethod.Post, files, Body(givenName: "Zyxwina 7"), HttpStatusCode.BadRequest);
+        await SendFileAsync(HttpMethod.Post, files, Body()[..^1], HttpStatusCode.BadRequest);
+        // The value where a boolean belongs, as a property name and as half of a surrogate pair.
+        await SendFileAsync(HttpMethod.Post, files,
+            Body().Replace("false", "\"Zyxwina\"", StringComparison.Ordinal), HttpStatusCode.BadRequest);
+        await SendFileAsync(HttpMethod.Post, files, "{ \"Zyxwina\": \"Testperson\" }", HttpStatusCode.BadRequest);
+        foreach (var escape in new[] { "\\ud800", "\\udc00" })
+        {
+            await SendFileAsync(HttpMethod.Post, files,
+                Body().Replace("Zyxwina", $"Zyxwina{escape}", StringComparison.Ordinal), HttpStatusCode.BadRequest);
+            await SendFileAsync(HttpMethod.Post, files,
+                Body().Replace("Passport", escape, StringComparison.Ordinal), HttpStatusCode.BadRequest);
+        }
+
+        var race = Body("ZZ-RACE-987654", givenName: "RaceSynth");
+        var raced = await Database.RaceAsync(database, UnitOfWork.AdvisoryLockKey,
+            () => SendFileAsync(HttpMethod.Post, files, race, null), () => SendFileAsync(HttpMethod.Post, files, race, null));
+        Assert.Equal([HttpStatusCode.Created, HttpStatusCode.Conflict], raced.Select(response => response.StatusCode).Order());
+
+        await factory.DisposeAsync();
+
+        // The refused race was logged by EF Core and the requests were traced: the capture was not empty.
+        Assert.Contains(output.Entries, entry =>
+            entry.StartsWith("log:", StringComparison.Ordinal) && entry.Contains("23505", StringComparison.Ordinal));
+        Assert.Contains(output.Entries, entry => entry.StartsWith("trace:", StringComparison.Ordinal));
+        Assert.Empty(output.Leaks(personal));
+
+        // Every column of every table, as text and as the hexadecimal form of bytea.
+        Assert.True(await AnyRowContainsAsync(database, "Testperson"));
+        foreach (var number in new[] { "ZZ-SYNTH-987654", "ZZSYNTH987654", "ZZ-RACE-987654", "ZZRACE987654" })
+        {
+            Assert.False(await AnyRowContainsAsync(database, number));
+            Assert.False(await AnyRowContainsAsync(database, Convert.ToHexString(Encoding.UTF8.GetBytes(number))));
+        }
+
+        static string Body(string number = "ZZ-SYNTH-987654", int? version = null, string givenName = "Zyxwina")
+        {
+            var body = SyntheticFile.Body(number, version, givenName);
+            body["dateOfBirth"] = "1931-02-03";
+            return body.ToJsonString();
+        }
+
+        async Task<HttpResponseMessage> SendFileAsync(HttpMethod method, string path, string? body, HttpStatusCode? expected)
+        {
+            using var request = new HttpRequestMessage(method, path);
+            if (body is not null)
+            {
+                request.Content = new StringContent(body, Encoding.UTF8, "application/json");
+            }
+
+            var response = await client.SendAsync(request, _cancellationToken);
+            if (expected is not null)
+            {
+                Assert.Equal(expected, response.StatusCode);
+            }
+
+            // A success body holds what the caller may read; everything else must be clean.
+            var text = response.IsSuccessStatusCode ? string.Empty : await response.Content.ReadAsStringAsync(_cancellationToken);
+            output.Entries.Enqueue($"response:{response.Headers}{response.Content.Headers}{text}");
+            return response;
+        }
+    }
+
+    [Fact]
     public async Task Detector_ValueLoggedOnPurpose_IsFound()
     {
         using var output = new CapturedOutput();
@@ -76,7 +158,24 @@ public sealed class PrivacyTests(PostgresFixture postgres)
         ["birthdate"] = _personal[3],
     };
 
-    private ApiFactory Factory(CapturedOutput output) => new(postgres.ConnectionString)
+    private static async Task<bool> AnyRowContainsAsync(string database, string value)
+    {
+        var tables = (await Database.ScalarAsync<string>(database,
+            "SELECT string_agg(format('%I', table_name), ' ') FROM information_schema.tables WHERE table_schema = 'public'")).Split(' ');
+        Assert.Contains("customer_files", tables);
+        foreach (var table in tables)
+        {
+            if (await Database.ScalarAsync<bool>(
+                database, $"SELECT EXISTS (SELECT 1 FROM {table} AS stored WHERE stored::text ILIKE '%{value}%')"))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private ApiFactory Factory(CapturedOutput output, string? database = null) => new(database ?? postgres.ConnectionString)
     {
         ConfigureServices = services =>
         {

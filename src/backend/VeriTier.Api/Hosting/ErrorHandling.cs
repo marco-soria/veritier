@@ -10,7 +10,14 @@ internal static partial class ErrorHandling
     public static void AddErrorHandling(this IHostApplicationBuilder builder)
     {
         builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = context =>
-            context.ProblemDetails.Extensions["traceId"] = TraceId(context.HttpContext));
+        {
+            context.ProblemDetails.Extensions["traceId"] = TraceId(context.HttpContext);
+            // A 400 without a code of its own comes from the framework: it could not read the body or a parameter.
+            if (context.ProblemDetails.Status == StatusCodes.Status400BadRequest)
+            {
+                context.ProblemDetails.Extensions.TryAdd("code", "malformed_request");
+            }
+        });
         builder.Services.AddExceptionHandler<UnhandledExceptionHandler>();
     }
 

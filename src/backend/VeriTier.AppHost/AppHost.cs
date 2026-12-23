@@ -55,6 +55,7 @@ if (publish)
         {
             service.Environment["HTTP_PORTS"] = ApiPort;
             service.Environment[$"ConnectionStrings__{DatabaseName}"] = "${VERITIER_DB_CONNECTION_STRING}";
+            service.Environment["DocumentHash__Key"] = "${VERITIER_DOCUMENT_HASH_KEY}";
             // The api adds the forwarded-headers middleware itself; this switch would run it a second time.
             service.Environment.Remove("ASPNETCORE_FORWARDEDHEADERS_ENABLED");
             service.Expose = [ApiPort];

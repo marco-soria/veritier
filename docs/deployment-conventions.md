@@ -8,12 +8,12 @@ that touches a row.
 | --- | --- | --- | --- |
 | 1 | Aspire Compose publish target, dashboard off | `VeriTier.AppHost` with `scripts/compose-publish.ps1`; `PublishModelTests` checks the committed file | Done |
 | 2 | One entry container (`web`), api private, no host ports | Services `web` and `api` in the Compose file; `PublishModelTests` checks that neither has host ports; `scripts/compose-smoke.ps1` runs it | Done |
-| 3 | Config from env only, `.env.example` | Every variable is in `deploy/compose/.env.example`; missing or malformed values stop the start | Done |
+| 3 | Config from env only, `.env.example` | Every variable is in `deploy/compose/.env.example`; missing or malformed values stop the start, `VERITIER_DOCUMENT_HASH_KEY` included (ADR-0009) | Done |
 | 4 | `/health` (DB-aware) and `/alive` | `Hosting/HealthEndpoints.cs`: `/health` checks the database, `/alive` checks nothing | Done |
 | 5 | Migrations at startup under an advisory lock | `MigrateDatabaseAsync`, lock wait of 60 seconds (ADR-0006) | Done |
 | 6 | Own database and role (`veritier`), connection from env | `ConnectionStrings__veritier` from `VERITIER_DB_CONNECTION_STRING`. Platform side ready (INF-D-029) | Done |
 | 7 | Forwarded headers: nginx trusts `TRUSTED_PROXY_CIDR` and replaces XFF; api trusts `10.91.0.0/24`, ForwardLimit 1 | Api: `Hosting/TrustedForwardedHeaders.cs`, network set in the Compose file. Web: `docker/40-veritier-config.sh` and `docker/nginx.conf`. The Compose smoke checks the visitor address through nginx with and without a trusted proxy | Done |
-| 8 | JSON console logs outside Development, no personal data | Api: built-in JSON console formatter; `PrivacyTests`. Web: JSON access log with five fields, checked by `scripts/web-image-smoke.ps1`. The Compose smoke checks both containers | Done |
+| 8 | JSON console logs outside Development, no personal data | Api: built-in JSON console formatter; `PrivacyTests`, which also send customer files with every outcome. Web: JSON access log with five fields, checked by `scripts/web-image-smoke.ps1`. The Compose smoke checks both containers | Done |
 | 9 | Entra JWT from env; dev auth only in Development | Api: authority and audience from `ENTRA_*`; `/dev/token` only in Development without an authority. Web: Entra only; real sign-in passed (VT-D-042) | Done |
 | 10 | `runtime-config.json` written at container start | `docker/40-veritier-config.sh`, from the three `ENTRA_*` variables of `web` (ADR-0007) | Done |
 | 11 | Non-root, digest-pinned base images, pnpm multi-stage SPA build | Web: `src/frontend/veritier-web/Dockerfile`. Api: SDK container on the chiseled base, in `VeriTier.Api.csproj` (ADR-0008) | Done |

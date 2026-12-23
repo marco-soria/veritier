@@ -1,4 +1,5 @@
 using VeriTier.Application;
+using VeriTier.Application.CustomerFiles;
 
 namespace VeriTier.Api;
 
@@ -6,5 +7,10 @@ namespace VeriTier.Api;
 internal static class UseCaseRegistration
 {
     public static IServiceCollection AddUseCases(this IServiceCollection services) =>
-        services.AddScoped<GetMyAccess>();
+        services
+            .AddScoped<GetMyAccess>()
+            .AddScoped<CreateCustomerFile>()
+            .AddScoped<EditCustomerFile>()
+            .AddScoped<GetCustomerFile>()
+            .AddScoped<ListCustomerFiles>();
 }

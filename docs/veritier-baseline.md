@@ -42,11 +42,23 @@ Personal data captured (each field has a purpose)
 | Full name (given, family) | Screening match |
 | Date of birth | Screening corroboration; adult check (18+) |
 | Nationality, country of residence | Screening corroboration; country risk factor |
-| Document type + keyed hash + last 4 | Duplicate detection without storing the number |
+| Document type + issuing country + keyed hash + last 4 | Duplicate detection without storing the number. The issuing country tells apart two documents with the same number (ADR-0009) |
 | Occupation category (closed list) | Risk factor |
 | Expected monthly volume band (closed list) | Risk factor |
 | Source of funds category (closed list) | Risk factor |
 | PEP self-declaration (yes/no) | Risk factor and screening cross-check |
+
+Closed lists
+- Document type: `Passport`, `NationalId`, `ResidencePermit`.
+- Occupation: `Salaried`, `PublicSector`, `SelfEmployed`, `BusinessOwner`, `CashIntensiveTrade`, `Student`, `Retired`,
+  `NotEmployed`.
+- Expected monthly volume in USD: `Under1000`, `From1000To4999`, `From5000To19999`, `From20000`.
+- Source of funds: `Salary`, `BusinessIncome`, `Savings`, `Investments`, `Pension`, `FamilySupport`, `Inheritance`,
+  `PropertySale`.
+- Countries: ISO 3166-1 alpha-2.
+
+There is one file per document. A saved draft is complete and valid.
+
 No free-text personal fields in the MVP; analyst notes are free text, never logged, and the seed tool never puts
 personal values into them.
 
@@ -67,14 +79,15 @@ Risk scoring
 - Review frequency (proposed, in the policy): EDD 12 months, CDD 24, SDD 36. `nextReviewOn` stored on approval.
 
 Decisions and four-eyes
+- A **preparer** is anyone who created or edited the file. Nobody approves a file they prepared (ADR-0004).
 - SDD and CDD files without open cases: an analyst may approve.
 - EDD files and escalated cases: only a reviewer may decide, and the reviewer must differ from the user who submitted
   the file and from any user who worked its cases.
 - Every state change writes one audit entry in the same transaction.
 
 Audit trail
-- Append-only table; a `BEFORE UPDATE OR DELETE` trigger raises. Each entry stores the SHA-256 of the previous
-  entry's canonical form (hash chain), checked by an admin endpoint and a test.
+- Append-only table; triggers reject UPDATE, DELETE and TRUNCATE. Each entry stores the previous entry's SHA-256 and its
+  own, both over the canonical form (hash chain, ADR-0010), checked by an admin endpoint and a test.
 
 Retention (Phase 4)
 - Rejected files: personal fields erased (pseudonymized) after a configurable period; approved files: after the

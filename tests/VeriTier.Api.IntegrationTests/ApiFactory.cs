@@ -1,4 +1,5 @@
 using System.Net;
+using System.Security.Cryptography;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -19,6 +20,9 @@ internal sealed class ApiFactory(
     string? connectionString, string environment = "Production", IPAddress? peer = null, Dictionary<string, string>? settings = null)
     : WebApplicationFactory<Program>
 {
+    /// <summary>One key per run. Development has its own in <c>appsettings.Development.json</c>.</summary>
+    private static readonly string _documentHashKey = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+
     public Action<IServiceCollection>? ConfigureServices { get; init; }
 
     /// <summary>Stands in for the authority's metadata document, so nothing is fetched.</summary>
@@ -37,6 +41,11 @@ internal sealed class ApiFactory(
         var external = environment != "Development";
         builder.UseSetting("Authentication:Schemes:Bearer:Authority", external ? TestTokens.Authority : string.Empty);
         builder.UseSetting("Authentication:Schemes:Bearer:Audience", external ? TestTokens.Audience : string.Empty);
+        if (external)
+        {
+            builder.UseSetting("DocumentHash:Key", _documentHashKey);
+        }
+
         foreach (var (key, value) in settings ?? [])
         {
             builder.UseSetting(key, value);

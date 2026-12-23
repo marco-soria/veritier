@@ -13,6 +13,8 @@ ADRs are binding. To change one, write a new ADR that supersedes it and set the 
 | [0006](0006-deployment-shape-and-request-trust.md) | Deployment shape and request trust | Accepted |
 | [0007](0007-spa-sign-in-and-runtime-configuration.md) | SPA sign-in and runtime configuration | Accepted |
 | [0008](0008-build-once-and-publish-by-digest.md) | Build once and publish by digest | Accepted |
+| [0009](0009-document-fingerprints.md) | Document fingerprints | Accepted |
+| [0010](0010-appending-to-the-audit-chain.md) | Appending to the audit chain | Accepted |
 
 ## Template
 Name the file `nnnn-short-title.md`, keep it to one page and add it to the index.

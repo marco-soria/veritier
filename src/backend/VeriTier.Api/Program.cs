@@ -14,6 +14,7 @@ builder.WebHost.ConfigureKestrel(options =>
 });
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddPersistence(builder.Configuration.GetConnectionString(PersistenceRegistration.ConnectionStringName));
+builder.AddDocumentHasher();
 builder.Services.AddUseCases();
 builder.AddTelemetry();
 builder.AddErrorHandling();
@@ -33,6 +34,7 @@ app.UseAuthorization();
 app.MapHealthEndpoints();
 app.MapVersionEndpoint();
 app.MapMeEndpoint();
+app.MapCustomerFileEndpoints();
 app.MapDevelopmentSignIn();
 
 await app.Services.MigrateDatabaseAsync(app.Lifetime.ApplicationStopping);

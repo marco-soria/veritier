@@ -9,10 +9,14 @@ The reasons are in ADR-0001 and ADR-0005.
 
 - An endpoint does three things: bind the request, call one use case, map the result to a response.
 - Return failures as ProblemDetails. Its title, detail and extensions never repeat a submitted value.
+- Give every failure a stable `code`; a 400 for invalid fields lists field and code. A 400 from the framework gets
+  `malformed_request`.
+- Bind dates and closed-list values as text, so that a bad one gets its field code.
 - Identify resources in routes by opaque id. Send search terms that may be personal in a request body.
 - Read token claims only in `Security/TokenClaims.cs`, which returns the Domain `Actor`. Ignore unknown role
   values; a user with no role is a guest.
 - Pass Application the object id and the mapped roles, never a claims principal or another token type.
-- Give every endpoint `RequireAuthorization` with a named policy. The only anonymous endpoints are `/health`, `/alive`,
+- Give every endpoint `RequireAuthorization` with a named policy, built on `SignedIn`: a named
+  policy replaces the fallback. The only anonymous endpoints are `/health`, `/alive`,
   `/api/v1/version` and, in Development, `/dev/token`; adding one means changing the list in `HostingTests`.
 - Register use cases in `UseCaseRegistration.cs`.

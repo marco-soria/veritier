@@ -10,6 +10,7 @@ services:
       ConnectionStrings__veritier: "${VERITIER_DB_CONNECTION_STRING}"
       ASPNETCORE_ENVIRONMENT: "Production"
       ForwardedHeaders__KnownNetworks: "10.91.0.0/24"
+      DocumentHash__Key: "${VERITIER_DOCUMENT_HASH_KEY}"
     expose:
       - "8080"
     networks:

@@ -1,0 +1,62 @@
+namespace VeriTier.Domain.CustomerFiles;
+
+// Stored and sent by name: renaming a member needs a data migration.
+public enum CustomerFileStatus
+{
+    Draft,
+}
+
+public enum DocumentType
+{
+    Passport,
+    NationalId,
+    ResidencePermit,
+}
+
+public enum Occupation
+{
+    Salaried,
+    PublicSector,
+    SelfEmployed,
+    BusinessOwner,
+    CashIntensiveTrade,
+    Student,
+    Retired,
+    NotEmployed,
+}
+
+/// <summary>In US dollars.</summary>
+public enum MonthlyVolume
+{
+    Under1000,
+    From1000To4999,
+    From5000To19999,
+    From20000,
+}
+
+public enum SourceOfFunds
+{
+    Salary,
+    BusinessIncome,
+    Savings,
+    Investments,
+    Pension,
+    FamilySupport,
+    Inheritance,
+    PropertySale,
+}
+
+public static class ClosedList
+{
+    /// <summary>Exact names only; numbers and other casing are invalid.</summary>
+    public static Result<T> Parse<T>(string field, string? text)
+        where T : struct, Enum
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return new InvalidFields(field, FieldCodes.Required);
+        }
+
+        return Enum.GetNames<T>().Contains(text) ? Enum.Parse<T>(text) : new InvalidFields(field, FieldCodes.Invalid);
+    }
+}

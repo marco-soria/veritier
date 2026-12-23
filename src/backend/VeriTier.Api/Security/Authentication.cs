@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.IdentityModel.Tokens;
+using VeriTier.Domain;
 
 namespace VeriTier.Api.Security;
 
@@ -8,6 +9,9 @@ internal static class Policies
 {
     /// <summary>A user with the Api's scope and an object id. Also the fallback policy.</summary>
     public const string SignedIn = "SignedIn";
+
+    /// <summary><see cref="SignedIn"/> and the role Analyst or Reviewer. An Admin without either only reads.</summary>
+    public const string PrepareCustomerFiles = "PrepareCustomerFiles";
 }
 
 internal static class Authentication
@@ -64,6 +68,10 @@ internal static class Authentication
             .Build();
         builder.Services.AddAuthorizationBuilder()
             .AddPolicy(Policies.SignedIn, signedIn)
+            // Combined: a named policy replaces the fallback, so on its own it would skip the scope and the object id.
+            .AddPolicy(Policies.PrepareCustomerFiles, policy => policy.Combine(signedIn)
+                .RequireAssertion(context => TokenClaims.IsApiUser(context.User)
+                    && TokenClaims.ToActor(context.User).Roles.Overlaps([Role.Analyst, Role.Reviewer])))
             .SetFallbackPolicy(signedIn);
     }
 

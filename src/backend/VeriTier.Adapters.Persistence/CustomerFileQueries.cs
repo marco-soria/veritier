@@ -1,0 +1,49 @@
+using Microsoft.EntityFrameworkCore;
+using VeriTier.Application.CustomerFiles;
+
+namespace VeriTier.Adapters.Persistence;
+
+internal sealed class CustomerFileQueries(VeriTierDbContext database) : ICustomerFileQueries
+{
+    public Task<CustomerFileDetails?> GetAsync(Guid id, CancellationToken cancellationToken) =>
+        database.CustomerFiles.AsNoTracking().Where(file => file.Id == id).Select(file => new CustomerFileDetails
+        {
+            Id = file.Id,
+            Status = file.Status.ToString(),
+            Version = file.Version,
+            GivenName = file.Person.GivenName.Value,
+            FamilyName = file.Person.FamilyName.Value,
+            DateOfBirth = file.Person.DateOfBirth,
+            Nationality = file.Person.Nationality.Code,
+            CountryOfResidence = file.Person.CountryOfResidence.Code,
+            DocumentType = file.Document.Type.ToString(),
+            DocumentIssuingCountry = file.Document.IssuingCountry.Code,
+            DocumentLast4 = file.Document.Last4,
+            Occupation = file.Risk.Occupation.ToString(),
+            ExpectedMonthlyVolumeUsd = file.Risk.ExpectedMonthlyVolume.ToString(),
+            SourceOfFunds = file.Risk.SourceOfFunds.ToString(),
+            IsPoliticallyExposed = file.Risk.IsPoliticallyExposed,
+            CreatedAt = file.CreatedAt,
+            UpdatedAt = file.UpdatedAt,
+        }).SingleOrDefaultAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<CustomerFileListItem>> ListAsync(
+        Guid? after, int count, CancellationToken cancellationToken)
+    {
+        var files = database.CustomerFiles.AsNoTracking();
+        if (after is { } cursor)
+        {
+            files = files.Where(file => file.Id < cursor);
+        }
+
+        return await files.OrderByDescending(file => file.Id).Take(count).Select(file => new CustomerFileListItem
+        {
+            Id = file.Id,
+            Status = file.Status.ToString(),
+            GivenName = file.Person.GivenName.Value,
+            FamilyName = file.Person.FamilyName.Value,
+            CreatedAt = file.CreatedAt,
+            UpdatedAt = file.UpdatedAt,
+        }).ToListAsync(cancellationToken);
+    }
+}

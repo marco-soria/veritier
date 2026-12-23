@@ -1,0 +1,125 @@
+namespace VeriTier.Domain.CustomerFiles;
+
+// Classes, not records: a record's ToString() prints every member, and these hold personal values.
+
+/// <summary>An individual's onboarding record. A saved file is always complete and valid.</summary>
+public sealed class CustomerFile
+{
+    private readonly List<Preparer> _preparers = [];
+
+    private CustomerFile()
+    {
+    }
+
+    public Guid Id { get; private init; }
+
+    public CustomerFileStatus Status { get; private init; }
+
+    /// <summary>Goes up by one with every edit. An edit names the version its author saw.</summary>
+    public int Version { get; private set; }
+
+    public PersonalDetails Person { get; private set; } = null!;
+
+    public IdentityDocument Document { get; private set; } = null!;
+
+    public DeclaredRiskData Risk { get; private set; } = null!;
+
+    public DateTimeOffset CreatedAt { get; private init; }
+
+    public DateTimeOffset UpdatedAt { get; private set; }
+
+    /// <summary>Everyone who created or edited the file. None of them may approve it (ADR-0004).</summary>
+    public IReadOnlyCollection<Preparer> Preparers => _preparers;
+
+    public static CustomerFile Create(
+        Guid id, PersonalDetails person, IdentityDocument document, DeclaredRiskData risk, Actor actor, DateTimeOffset now)
+    {
+        var file = new CustomerFile
+        {
+            Id = id,
+            Status = CustomerFileStatus.Draft,
+            Version = 1,
+            Person = person,
+            Document = document,
+            Risk = risk,
+            CreatedAt = StoredTime.Cut(now),
+            UpdatedAt = StoredTime.Cut(now),
+        };
+        file.RecordPreparer(actor);
+        return file;
+    }
+
+    /// <summary>
+    /// The stored document, for an edit without a number. Type and issuing country must be unchanged: the fingerprint
+    /// covers all three, and the number is not kept to compute it again.
+    /// </summary>
+    public Result<IdentityDocument> KeepDocument(string numberField, DocumentType type, Country issuingCountry) =>
+        Document.Type == type && Document.IssuingCountry.Code == issuingCountry.Code
+            ? Document
+            : new InvalidFields(numberField, FieldCodes.Required);
+
+    /// <summary>Replaces every field.</summary>
+    public void Edit(
+        PersonalDetails person, IdentityDocument document, DeclaredRiskData risk, Actor actor, DateTimeOffset now)
+    {
+        Person = person;
+        Document = document;
+        Risk = risk;
+        Version++;
+        UpdatedAt = StoredTime.Cut(now);
+        RecordPreparer(actor);
+    }
+
+    private void RecordPreparer(Actor actor)
+    {
+        if (_preparers.TrueForAll(preparer => preparer.UserId != actor.UserId))
+        {
+            _preparers.Add(new Preparer(actor.UserId));
+        }
+    }
+}
+
+public sealed class Preparer(Guid userId)
+{
+    public Guid UserId { get; private init; } = userId;
+}
+
+public sealed class PersonalDetails(
+    PersonName givenName, PersonName familyName, DateOnly dateOfBirth, Country nationality, Country countryOfResidence)
+{
+    public PersonName GivenName { get; private init; } = givenName;
+
+    public PersonName FamilyName { get; private init; } = familyName;
+
+    public DateOnly DateOfBirth { get; private init; } = dateOfBirth;
+
+    public Country Nationality { get; private init; } = nationality;
+
+    public Country CountryOfResidence { get; private init; } = countryOfResidence;
+}
+
+/// <summary>The document without its number (ADR-0009).</summary>
+public sealed class IdentityDocument(DocumentType type, Country issuingCountry, byte[] fingerprint, string last4)
+{
+    public DocumentType Type { get; private init; } = type;
+
+    public Country IssuingCountry { get; private init; } = issuingCountry;
+
+#pragma warning disable CA1819 // The bytes as PostgreSQL stores them.
+    public byte[] Fingerprint { get; private init; } = fingerprint;
+#pragma warning restore CA1819
+
+    public string Last4 { get; private init; } = last4;
+}
+
+public sealed class DeclaredRiskData(
+    Occupation occupation, MonthlyVolume expectedMonthlyVolume, SourceOfFunds sourceOfFunds, bool isPoliticallyExposed)
+{
+    public Occupation Occupation { get; private init; } = occupation;
+
+    public MonthlyVolume ExpectedMonthlyVolume { get; private init; } = expectedMonthlyVolume;
+
+    public SourceOfFunds SourceOfFunds { get; private init; } = sourceOfFunds;
+
+    public bool IsPoliticallyExposed { get; private init; } = isPoliticallyExposed;
+}

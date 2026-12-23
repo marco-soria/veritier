@@ -41,6 +41,14 @@ The first deploy is by hand. Then set `DEPLOY_ENABLED` to `true` and run the wor
 
 Migrations are not rolled back; they are additive, so the earlier version runs on the newer schema.
 
+## Variables of the Compose file
+They are set in Dokploy; `deploy/compose/.env.example` lists them all. A release that adds a required variable needs it
+there **before** the merge, because every green merge deploys and the api does not start without it.
+
+`VERITIER_DOCUMENT_HASH_KEY` is the key of the document fingerprints (ADR-0009). Generate it once, keep it in the password
+manager and never change it. Losing it ends duplicate detection for the files already saved. A restore on a new server
+needs the same key.
+
 ## Settings of the `production` environment
 | Name | Kind | For |
 | --- | --- | --- |

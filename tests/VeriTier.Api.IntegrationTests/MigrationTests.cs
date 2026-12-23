@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using VeriTier.Adapters.Persistence;
@@ -36,6 +37,27 @@ public sealed class MigrationTests(PostgresFixture postgres)
 
         Assert.Equal(before, await HistoryRowsAsync(connectionString));
         Assert.Contains("InitialCreate", before, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task MigrateDatabase_OnlyInitialCreateApplied_AddsTheRest()
+    {
+        var connectionString = await postgres.CreateDatabaseAsync();
+        await using var services = Services(connectionString);
+        await using (var scope = services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<VeriTierDbContext>().Database.MigrateAsync(
+                "InitialCreate", _cancellationToken);
+        }
+
+        Assert.EndsWith("_InitialCreate", await HistoryRowsAsync(connectionString), StringComparison.Ordinal);
+
+        await services.MigrateDatabaseAsync(_cancellationToken);
+
+        Assert.EndsWith("_CustomerFilesAndAudit", await HistoryRowsAsync(connectionString), StringComparison.Ordinal);
+        Assert.Equal("audit_entries,customer_file_preparers,customer_files", await ScalarAsync<string>(connectionString,
+            "SELECT string_agg(tablename, ',' ORDER BY tablename) FROM pg_tables "
+            + "WHERE schemaname = 'public' AND tablename NOT LIKE '%Migrations%'"));
     }
 
     [Fact]
@@ -113,7 +135,7 @@ public sealed class MigrationTests(PostgresFixture postgres)
         new ServiceCollection().AddLogging().AddPersistence(connectionString).BuildServiceProvider();
 
     private Task<string> HistoryRowsAsync(string connectionString) =>
-        ScalarAsync<string>(connectionString, $"SELECT string_agg(migration_id, ',') FROM {History}");
+        ScalarAsync<string>(connectionString, $"SELECT string_agg(migration_id, ',' ORDER BY migration_id) FROM {History}");
 
     private async Task<NpgsqlConnection> HoldLockAsync(string connectionString)
     {
