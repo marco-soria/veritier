@@ -14,11 +14,6 @@ if (mode == StartMode.Usage)
 }
 
 var builder = WebApplication.CreateBuilder(mode == StartMode.Serve ? args : []);
-if (mode != StartMode.Serve)
-{
-    // Advice about query plans, in the middle of the output that the owner reads.
-    builder.Logging.AddFilter("Microsoft.EntityFrameworkCore.Query", LogLevel.Error);
-}
 
 builder.WebHost.ConfigureKestrel(options =>
 {
