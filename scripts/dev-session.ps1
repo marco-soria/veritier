@@ -96,8 +96,9 @@ function Get-Items {
         elseif ($p.Name -match '^(dotnet|node|VeriTier\..+)\.exe$' -and $p.Command -match $RepoPattern -and
                 $p.Command -notmatch $EditorPattern) { $kind = 'Repo process' }
         if ($kind) {
+            $detail = $p.Command -replace '\s+', ' '
             $items.Add([pscustomobject]@{ Kind = $kind; Key = "P:$($p.Pid):$($p.Started)"; Id = $p.Pid
-                Started = $p.Started; Detail = ($p.Command -replace '\s+', ' ').Substring(0, [Math]::Min(140, $p.Command.Length)); AppHost = $null })
+                Started = $p.Started; Detail = $detail.Substring(0, [Math]::Min(140, $detail.Length)); AppHost = $null })
         }
     }
 

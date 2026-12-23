@@ -11,6 +11,7 @@ ADRs are binding. To change one, write a new ADR that supersedes it and set the 
 | [0004](0004-four-eyes-and-tamper-evident-audit.md) | Four-eyes control and tamper-evident audit | Accepted |
 | [0005](0005-identity-roles-and-demo-access.md) | Identity, roles and demo access | Accepted |
 | [0006](0006-deployment-shape-and-request-trust.md) | Deployment shape and request trust | Accepted |
+| [0007](0007-spa-sign-in-and-runtime-configuration.md) | SPA sign-in and runtime configuration | Accepted |
 
 ## Template
 Name the file `nnnn-short-title.md`, keep it to one page and add it to the index.

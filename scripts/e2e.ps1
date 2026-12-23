@@ -1,0 +1,95 @@
+#!/usr/bin/env pwsh
+# End-to-end tests with development sign-in: a throwaway PostgreSQL container, the api in Development and the Vite server
+# on free ports, then Playwright. Runs the same way on Windows and in CI, and always stops what it started.
+# It does not use the AppHost, so the owner's Entra secrets play no part.
+# First run on a machine: `pnpm install` and `pnpm exec playwright install chromium` in src/frontend/veritier-web.
+[CmdletBinding()]
+param()
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
+
+$root = Split-Path -Parent $PSScriptRoot
+$web = Join-Path $root 'src/frontend/veritier-web'
+$apiProject = Join-Path $root 'src/backend/VeriTier.Api'
+$id = [guid]::NewGuid().ToString('N')
+$container = "veritier-e2e-$id"
+$logs = Join-Path ([System.IO.Path]::GetTempPath()) "veritier-e2e-$id"
+$processes = [System.Collections.Generic.List[System.Diagnostics.Process]]::new()
+
+function Get-FreePort {
+    $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
+    $listener.Start()
+    try { $listener.LocalEndpoint.Port } finally { $listener.Stop() }
+}
+
+function Wait-Until([string] $what, [scriptblock] $ready) {
+    $deadline = (Get-Date).AddSeconds(60)
+    while (-not (& $ready)) {
+        if ($processes | Where-Object HasExited) { throw "A process stopped while waiting for $what." }
+        if ((Get-Date) -gt $deadline) { throw "Timed out waiting for $what." }
+        Start-Sleep -Milliseconds 300
+    }
+}
+
+function Test-Url([string] $url) {
+    try { (Invoke-WebRequest $url -TimeoutSec 5 -SkipHttpErrorCheck).StatusCode -eq 200 } catch { $false }
+}
+
+function Start-Logged([string] $name, [string] $file, [string[]] $arguments, [string] $directory, [hashtable] $environment) {
+    # An empty value removes a variable, so Entra settings from the caller's shell cannot leak in.
+    $clean = @{
+        ENTRA_CLIENT_ID = ''; ENTRA_AUTHORITY = ''; ENTRA_API_SCOPE = ''
+        Authentication__Schemes__Bearer__Authority = ''; Authentication__Schemes__Bearer__Audience = ''
+    }
+    $processes.Add((Start-Process $file -ArgumentList $arguments -WorkingDirectory $directory -PassThru `
+        -Environment ($clean + $environment) -RedirectStandardOutput (Join-Path $logs "$name.out.log") `
+        -RedirectStandardError (Join-Path $logs "$name.err.log")))
+}
+
+$passed = $false
+New-Item -ItemType Directory -Path $logs | Out-Null
+try {
+    dotnet build $apiProject --nologo --verbosity quiet
+    if ($LASTEXITCODE -ne 0) { throw 'The api did not build.' }
+
+    # The same image as the AppHost. Trust: the server is empty, bound to loopback and gone after the run.
+    docker run --detach --rm --name $container --publish '127.0.0.1::5432' --env POSTGRES_HOST_AUTH_METHOD=trust `
+        --env POSTGRES_DB=veritier --tmpfs /var/lib/postgresql postgres:18-trixie | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'PostgreSQL did not start.' }
+    # Over TCP: the image's setup phase answers on the socket only.
+    Wait-Until 'PostgreSQL' {
+        docker exec $container pg_isready --quiet --host 127.0.0.1 --username postgres --dbname veritier 2>$null
+        $LASTEXITCODE -eq 0
+    }
+    $databasePort = ((docker port $container 5432) | Select-Object -First 1).Split(':')[-1]
+
+    $apiUrl = "http://localhost:$(Get-FreePort)"
+    Start-Logged 'api' 'dotnet' @('bin/Debug/net10.0/VeriTier.Api.dll') $apiProject @{
+        ASPNETCORE_ENVIRONMENT       = 'Development'
+        ASPNETCORE_URLS              = $apiUrl
+        ConnectionStrings__veritier  = "Host=127.0.0.1;Port=$databasePort;Database=veritier;Username=postgres"
+    }
+    Wait-Until 'the api' { Test-Url "$apiUrl/health" }
+
+    $webPort = Get-FreePort
+    # Node directly: stopping a pnpm process would leave Vite running.
+    Start-Logged 'web' 'node' @('node_modules/vite/bin/vite.js') $web @{ PORT = "$webPort"; API_URL = $apiUrl }
+    $env:E2E_BASE_URL = "http://localhost:$webPort"
+    Wait-Until 'the web app' { Test-Url $env:E2E_BASE_URL }
+
+    Push-Location $web
+    try { pnpm run e2e --project=app } finally { Pop-Location }
+    if ($LASTEXITCODE -ne 0) { throw 'The end-to-end tests failed.' }
+    $passed = $true
+}
+finally {
+    $env:E2E_BASE_URL = $null
+    foreach ($process in $processes) {
+        if (-not $process.HasExited) { $process.Kill($true); $process.WaitForExit(10000) | Out-Null }
+    }
+    docker rm --force --volumes $container 2>$null | Out-Null
+    if (-not $passed) {
+        Get-ChildItem $logs | ForEach-Object { Write-Host "--- $($_.Name)"; Get-Content $_ -Tail 40 | Write-Host }
+    }
+    Remove-Item -Recurse -Force $logs
+}

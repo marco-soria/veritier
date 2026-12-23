@@ -27,3 +27,32 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+
+  # Dependabot calls every JavaScript package manager npm; the repository uses pnpm.
+  - package-ecosystem: npm
+    directory: /src/frontend/veritier-web
+    schedule:
+      interval: monthly
+    # pnpm refuses packages younger than this (minimumReleaseAge).
+    cooldown:
+      default-days: 3
+    groups:
+      npm:
+        patterns: ["*"]
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  # The pnpm image and packageManager in package.json carry the same version: change both in one PR.
+  - package-ecosystem: docker
+    directory: /src/frontend/veritier-web
+    schedule:
+      interval: monthly
+    groups:
+      docker:
+        patterns: ["*"]
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
