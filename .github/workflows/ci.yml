@@ -59,9 +59,95 @@ jobs:
       - run: dotnet build --no-restore -c Release
       - run: dotnet test --no-build -c Release
 
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src/frontend/veritier-web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: src/frontend/veritier-web/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: src/frontend/veritier-web/.node-version
+          cache: pnpm
+          cache-dependency-path: src/frontend/veritier-web/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: No high or critical package advisories
+        run: pnpm audit --audit-level high
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm test
+      - run: pnpm build
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: src/frontend/veritier-web/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: src/frontend/veritier-web/.node-version
+          cache: pnpm
+          cache-dependency-path: src/frontend/veritier-web/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        working-directory: src/frontend/veritier-web
+      - run: pnpm exec playwright install --with-deps chromium
+        working-directory: src/frontend/veritier-web
+      - name: End-to-end tests with development sign-in
+        shell: pwsh
+        run: scripts/e2e.ps1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: e2e-report
+          path: src/frontend/veritier-web/playwright-report
+          if-no-files-found: ignore
+          retention-days: 7
+
+  web-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: src/frontend/veritier-web/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: src/frontend/veritier-web/.node-version
+          cache: pnpm
+          cache-dependency-path: src/frontend/veritier-web/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        working-directory: src/frontend/veritier-web
+      - run: pnpm exec playwright install --with-deps chromium
+        working-directory: src/frontend/veritier-web
+      - name: Web image checks and sign-in against a mocked Entra
+        shell: pwsh
+        run: scripts/web-image-smoke.ps1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: web-image-report
+          path: src/frontend/veritier-web/playwright-report
+          if-no-files-found: ignore
+          retention-days: 7
+
   ci-gate:
     if: always()
-    needs: [hygiene, backend]
+    needs: [hygiene, backend, frontend, e2e, web-image]
     runs-on: ubuntu-latest
     steps:
       - name: Fail unless every job succeeded
