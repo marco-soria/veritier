@@ -10,6 +10,7 @@ import { HomePage } from './pages/HomePage.tsx';
 import { NewCustomerFilePage } from './pages/NewCustomerFilePage.tsx';
 import { NotFoundPage } from './pages/NotFoundPage.tsx';
 import { PrivacyPage } from './pages/PrivacyPage.tsx';
+import { RiskPolicyPage } from './pages/RiskPolicyPage.tsx';
 import { ScreeningListPage } from './pages/ScreeningListPage.tsx';
 import { ScreeningListsPage } from './pages/ScreeningListsPage.tsx';
 
@@ -27,6 +28,7 @@ export function App() {
           <Route path="customer-files/:id" element={<CustomerFilePage />} />
           <Route path="screening-lists" element={<ScreeningListsPage />} />
           <Route path="screening-lists/:id" element={<ScreeningListPage />} />
+          <Route path="risk-policy" element={<RiskPolicyPage />} />
           <Route path="access" element={<AccessPage />} />
         </Route>
         <Route path="privacy" element={<PrivacyPage />} />

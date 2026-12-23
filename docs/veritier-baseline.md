@@ -18,7 +18,7 @@ operated system. It complements the other two apps:
 | --- | --- | --- |
 | Analyst | Create and edit customer files, run screening, work cases (dismiss hits as false positives, request information, escalate) | Approve or reject an Enhanced file; approve a file they prepared |
 | Reviewer | Everything an analyst can, plus approve or reject escalated cases and Enhanced files | Approve a case they prepared or worked (four-eyes) |
-| Admin | Publish risk-policy and screening-list versions, run retention, see the audit trail of everything | Change or delete audit entries (nobody can) |
+| Admin | Publish screening-list versions (the risk policy is code, ADR-0013), run retention, see the audit trail of everything | Change or delete audit entries (nobody can) |
 | Guest (signed in, no app role) | Read the seeded synthetic data | Change anything |
 
 ## 3. Domain glossary
@@ -73,15 +73,20 @@ Screening
 - Each run stores the list version and the version of the matching rule it used. A new list version does not change past runs (re-screening is Phase 4).
 
 Risk scoring
-- Deterministic weighted factors (country risk, occupation, volume band, source of funds, PEP status, screening
-  outcome), from a versioned policy; the assessment stores every contribution.
-- Overrides by rule: a confirmed sanctions match → **Rejected** (no approval path); PEP (declared or confirmed) →
-  **Enhanced** regardless of score.
-- Tier from score bands (proposed: < 30 SDD, 30–59 CDD, ≥ 60 EDD; configurable in the policy version).
-- Review frequency (proposed, in the policy): EDD 12 months, CDD 24, SDD 36. `nextReviewOn` stored on approval.
+- Deterministic weighted factors (occupation, volume band, source of funds, a volume that does not fit the occupation,
+  country risk, living outside the country of nationality, PEP status, screening outcome), from a versioned policy; the
+  assessment stores every contribution. The policy is code, and its numbers are demo values (ADR-0013).
+- Real countries are not ranked. The two invented ones carry the country risk: `XV` increased, `XY` high.
+- Rules that raise the tier whatever the score, and never lower it: PEP (declared or confirmed), a country of high risk or
+  a strong hit → **Enhanced**; a weak hit → at least **Standard**. A confirmed sanctions match → **Rejected** (no approval
+  path), which arrives with cases in Phase 3; until then a strong sanctions hit is Enhanced.
+- Tier from score bands: < 30 SDD, 30–59 CDD, ≥ 60 EDD.
+- Review frequency: EDD 12 months, CDD 24, SDD 36. `nextReviewOn` stored on approval.
+- Submitting needs a published list. It screens, assesses and records the file in one transaction, and nobody can edit or
+  withdraw the file afterwards.
 
 Decisions and four-eyes
-- A **preparer** is anyone who created or edited the file. Nobody approves a file they prepared (ADR-0004).
+- A **preparer** is anyone who created, edited or submitted the file. Nobody approves a file they prepared (ADR-0004).
 - SDD and CDD files without open cases: an analyst may approve.
 - EDD files and escalated cases: only a reviewer may decide, and the reviewer must differ from the user who submitted
   the file and from any user who worked its cases.
@@ -89,7 +94,9 @@ Decisions and four-eyes
 
 Audit trail
 - Append-only table; triggers reject UPDATE, DELETE and TRUNCATE. Each entry stores the previous entry's SHA-256 and its
-  own, both over the canonical form (hash chain, ADR-0010), checked by an admin endpoint and a test.
+  own, both over the canonical form (hash chain, ADR-0010), checked by an admin endpoint (Phase 3) and a test.
+- The entry of a submission has the list version, the policy version and a hash of the run and the assessment (ADR-0014).
+  The check also compares the tier and the points on the file with its newest assessment.
 
 Retention (Phase 4)
 - Rejected files: personal fields erased (pseudonymized) after a configurable period; approved files: after the

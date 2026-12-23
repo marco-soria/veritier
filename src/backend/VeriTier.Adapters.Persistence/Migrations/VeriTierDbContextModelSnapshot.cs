@@ -51,10 +51,28 @@ namespace VeriTier.Adapters.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("entity_type");
 
+                    b.Property<byte[]>("EvidenceHash")
+                        .HasColumnType("bytea")
+                        .HasColumnName("evidence_hash");
+
+                    b.Property<int>("Format")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("format");
+
                     b.Property<byte[]>("Hash")
                         .IsRequired()
                         .HasColumnType("bytea")
                         .HasColumnName("hash");
+
+                    b.Property<int?>("ListVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("list_version");
+
+                    b.Property<int?>("PolicyVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("policy_version");
 
                     b.Property<byte[]>("PreviousHash")
                         .IsRequired()
@@ -93,10 +111,26 @@ namespace VeriTier.Adapters.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<int?>("Points")
+                        .HasColumnType("integer")
+                        .HasColumnName("points");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("status");
+
+                    b.Property<DateTimeOffset?>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("submitted_at");
+
+                    b.Property<Guid?>("SubmittedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("submitted_by");
+
+                    b.Property<string>("Tier")
+                        .HasColumnType("text")
+                        .HasColumnName("tier");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -111,6 +145,54 @@ namespace VeriTier.Adapters.Persistence.Migrations
                         .HasName("pk_customer_files");
 
                     b.ToTable("customer_files", (string)null);
+                });
+
+            modelBuilder.Entity("VeriTier.Domain.RiskScoring.RiskAssessment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("AssessedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("assessed_at");
+
+                    b.Property<Guid>("CustomerFileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_file_id");
+
+                    b.Property<int>("Points")
+                        .HasColumnType("integer")
+                        .HasColumnName("points");
+
+                    b.Property<int>("PolicyVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("policy_version");
+
+                    b.PrimitiveCollection<string[]>("Rules")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("rules");
+
+                    b.Property<Guid>("ScreeningRunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("screening_run_id");
+
+                    b.Property<string>("Tier")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("tier");
+
+                    b.HasKey("Id")
+                        .HasName("pk_risk_assessments");
+
+                    b.HasIndex("CustomerFileId")
+                        .HasDatabaseName("ix_risk_assessments_customer_file_id");
+
+                    b.HasIndex("ScreeningRunId")
+                        .HasDatabaseName("ix_risk_assessments_screening_run_id");
+
+                    b.ToTable("risk_assessments", (string)null);
                 });
 
             modelBuilder.Entity("VeriTier.Domain.Screening.ScreeningListVersion", b =>
@@ -154,6 +236,49 @@ namespace VeriTier.Adapters.Persistence.Migrations
                         .HasDatabaseName("ix_screening_lists_number");
 
                     b.ToTable("screening_lists", (string)null);
+                });
+
+            modelBuilder.Entity("VeriTier.Domain.Screening.ScreeningRun", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CustomerFileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_file_id");
+
+                    b.Property<int>("ListNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("list_number");
+
+                    b.Property<DateTimeOffset>("RanAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ran_at");
+
+                    b.Property<int>("RuleVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("rule_version");
+
+                    b.Property<Guid>("ScreeningListId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("screening_list_id");
+
+                    b.Property<decimal>("Threshold")
+                        .HasPrecision(5, 4)
+                        .HasColumnType("numeric(5,4)")
+                        .HasColumnName("threshold");
+
+                    b.HasKey("Id")
+                        .HasName("pk_screening_runs");
+
+                    b.HasIndex("CustomerFileId")
+                        .HasDatabaseName("ix_screening_runs_customer_file_id");
+
+                    b.HasIndex("ScreeningListId")
+                        .HasDatabaseName("ix_screening_runs_screening_list_id");
+
+                    b.ToTable("screening_runs", (string)null);
                 });
 
             modelBuilder.Entity("VeriTier.Domain.CustomerFiles.CustomerFile", b =>
@@ -312,6 +437,64 @@ namespace VeriTier.Adapters.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("VeriTier.Domain.RiskScoring.RiskAssessment", b =>
+                {
+                    b.HasOne("VeriTier.Domain.CustomerFiles.CustomerFile", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerFileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_risk_assessments_customer_files_customer_file_id");
+
+                    b.HasOne("VeriTier.Domain.Screening.ScreeningRun", null)
+                        .WithMany()
+                        .HasForeignKey("ScreeningRunId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_risk_assessments_screening_runs_screening_run_id");
+
+                    b.OwnsMany("VeriTier.Domain.RiskScoring.RiskContribution", "Contributions", b1 =>
+                        {
+                            b1.Property<Guid>("RiskAssessmentId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("risk_assessment_id");
+
+                            b1.Property<int>("Position")
+                                .HasColumnType("integer")
+                                .HasColumnName("position");
+
+                            b1.PrimitiveCollection<string[]>("Causes")
+                                .IsRequired()
+                                .HasColumnType("text[]")
+                                .HasColumnName("causes");
+
+                            b1.Property<string>("Factor")
+                                .IsRequired()
+                                .HasColumnType("text")
+                                .HasColumnName("factor");
+
+                            b1.Property<int>("Points")
+                                .HasColumnType("integer")
+                                .HasColumnName("points");
+
+                            b1.Property<string>("Value")
+                                .IsRequired()
+                                .HasColumnType("text")
+                                .HasColumnName("value");
+
+                            b1.HasKey("RiskAssessmentId", "Position")
+                                .HasName("pk_risk_contributions");
+
+                            b1.ToTable("risk_contributions", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("RiskAssessmentId")
+                                .HasConstraintName("fk_risk_contributions_risk_assessments_risk_assessment_id");
+                        });
+
+                    b.Navigation("Contributions");
+                });
+
             modelBuilder.Entity("VeriTier.Domain.Screening.ScreeningListVersion", b =>
                 {
                     b.OwnsMany("VeriTier.Domain.Screening.ScreeningEntry", "Entries", b1 =>
@@ -362,6 +545,69 @@ namespace VeriTier.Adapters.Persistence.Migrations
                         });
 
                     b.Navigation("Entries");
+                });
+
+            modelBuilder.Entity("VeriTier.Domain.Screening.ScreeningRun", b =>
+                {
+                    b.HasOne("VeriTier.Domain.CustomerFiles.CustomerFile", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerFileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_screening_runs_customer_files_customer_file_id");
+
+                    b.HasOne("VeriTier.Domain.Screening.ScreeningListVersion", null)
+                        .WithMany()
+                        .HasForeignKey("ScreeningListId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_screening_runs_screening_lists_screening_list_id");
+
+                    b.OwnsMany("VeriTier.Domain.Screening.ScreeningRunHit", "Hits", b1 =>
+                        {
+                            b1.Property<Guid>("ScreeningRunId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("screening_run_id");
+
+                            b1.Property<string>("Reference")
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
+                                .HasColumnName("reference")
+                                .UseCollation("C");
+
+                            b1.Property<int>("NameIndex")
+                                .HasColumnType("integer")
+                                .HasColumnName("name_index");
+
+                            b1.Property<bool>("SameDateOfBirth")
+                                .HasColumnType("boolean")
+                                .HasColumnName("same_date_of_birth");
+
+                            b1.Property<bool>("SameNationality")
+                                .HasColumnType("boolean")
+                                .HasColumnName("same_nationality");
+
+                            b1.Property<decimal>("SortedText")
+                                .HasPrecision(5, 4)
+                                .HasColumnType("numeric(5,4)")
+                                .HasColumnName("sorted_text");
+
+                            b1.Property<decimal>("TokenAlignment")
+                                .HasPrecision(5, 4)
+                                .HasColumnType("numeric(5,4)")
+                                .HasColumnName("token_alignment");
+
+                            b1.HasKey("ScreeningRunId", "Reference")
+                                .HasName("pk_screening_run_hits");
+
+                            b1.ToTable("screening_run_hits", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("ScreeningRunId")
+                                .HasConstraintName("fk_screening_run_hits_screening_runs_screening_run_id");
+                        });
+
+                    b.Navigation("Hits");
                 });
 #pragma warning restore 612, 618
         }

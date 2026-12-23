@@ -190,6 +190,85 @@ public sealed class PrivacyTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task Submissions_HitsAndRefusals_LeaveNoNameOutsideSuccessBodies()
+    {
+        const string files = "/api/v1/customer-files";
+        var database = await postgres.CreateDatabaseAsync();
+        using var output = new CapturedOutput();
+        await using var factory = Factory(output, database);
+        factory.UseKestrel(0);
+        using var admin = factory.CreateClient().WithToken(TestTokens.Create(roles: ["Admin"]));
+        using var analyst = factory.CreateClient().WithToken(TestTokens.Create(roles: ["Analyst"], extraClaims: PersonalClaims()));
+        // Invented names of the edition: a strong hit and a weak one through another name.
+        string[] personal = ["Velumeplo", "Oskustra", "Quiladran", "Quileriquist", "Wexustra", "1964-05-28", "1931-02-03"];
+
+        var strong = await CreateAsync("Velumeplo", "Oskustra", "1964-05-28", "ZZ000001");
+        var weak = await CreateAsync("Quiladran", "Wexustra-Besomiro", "1931-02-03", "ZZ000002");
+        await SendAsync(analyst, HttpMethod.Post, $"{files}/{strong}/submission", "{ \"version\": 1 }", 409);
+        await SendAsync(admin, HttpMethod.Post, "/api/v1/screening-lists", "{ \"edition\": \"2026-12\" }", 201);
+        await SendAsync(analyst, HttpMethod.Post, $"{files}/{strong}/submission", "{ \"version\": 2 }", 409);
+        await SendAsync(analyst, HttpMethod.Post, $"{files}/{strong}/submission", "{ }", 400);
+        await SendAsync(analyst, HttpMethod.Post, $"{files}/{strong}/submission", "{ \"version\": \"Velumeplo\" }", 400);
+        await SendAsync(analyst, HttpMethod.Post, $"{files}/{Guid.CreateVersion7()}/submission", "{ \"version\": 1 }", 404);
+        await SendAsync(admin, HttpMethod.Post, $"{files}/{strong}/submission", "{ \"version\": 1 }", 403);
+        await SendAsync(analyst, HttpMethod.Get, $"{files}/{strong}/assessment", null, 404);
+        // The insert of the hits fails, after EF Core has seen the file.
+        await Database.ExecuteAsync(
+            database, "ALTER TABLE screening_run_hits ADD CONSTRAINT synthetic_failure CHECK (reference = 'NONE') NOT VALID");
+        await SendAsync(analyst, HttpMethod.Post, $"{files}/{strong}/submission", "{ \"version\": 1 }", 500);
+        await Database.ExecuteAsync(database, "ALTER TABLE screening_run_hits DROP CONSTRAINT synthetic_failure");
+        foreach (var id in new[] { strong, weak })
+        {
+            await SendAsync(analyst, HttpMethod.Post, $"{files}/{id}/submission", "{ \"version\": 1 }", 200);
+            await SendAsync(analyst, HttpMethod.Post, $"{files}/{id}/submission", "{ \"version\": 2 }", 409);
+            await SendAsync(analyst, HttpMethod.Get, $"{files}/{id}/assessment", null, 200);
+        }
+
+        await factory.DisposeAsync();
+
+        Assert.Equal("t,t", await Database.ScalarAsync<string>(database,
+            "SELECT concat_ws(',', bool_or(same_date_of_birth OR same_nationality), bool_or(NOT (same_date_of_birth OR same_nationality))) "
+            + "FROM screening_run_hits"));
+        Assert.Contains(output.Entries, entry => entry.Contains("INSERT INTO screening_run_hits", StringComparison.Ordinal));
+        Assert.Contains(output.Entries, entry => entry.StartsWith("trace:", StringComparison.Ordinal));
+        Assert.Empty(output.Leaks(personal));
+
+        // What explains the result, and the audit trail, hold no name, date of birth or document.
+        foreach (var table in new[] { "screening_runs", "screening_run_hits", "risk_assessments", "risk_contributions", "audit_entries" })
+        {
+            foreach (var value in personal.Append("ZZ000001"))
+            {
+                Assert.False(await Database.ScalarAsync<bool>(
+                    database, $"SELECT EXISTS (SELECT 1 FROM {table} AS stored WHERE stored::text ILIKE '%{value}%')"));
+            }
+        }
+
+        async Task<Guid> CreateAsync(string given, string family, string born, string number)
+        {
+            var body = SyntheticFile.Body(number, givenName: given);
+            body["familyName"] = family;
+            body["dateOfBirth"] = born;
+            using var response = await analyst.PostAsJsonAsync(files, body, _cancellationToken);
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            return (await response.Content.ReadFromJsonAsync<System.Text.Json.Nodes.JsonObject>(_cancellationToken))!["id"]!.GetValue<Guid>();
+        }
+
+        async Task SendAsync(HttpClient client, HttpMethod method, string path, string? json, int expected)
+        {
+            using var request = new HttpRequestMessage(method, path);
+            if (json is not null)
+            {
+                request.Content = new StringContent(json, Encoding.UTF8, "application/json");
+            }
+
+            using var response = await client.SendAsync(request, _cancellationToken);
+            Assert.Equal(expected, (int)response.StatusCode);
+            var text = response.IsSuccessStatusCode ? string.Empty : await response.Content.ReadAsStringAsync(_cancellationToken);
+            output.Entries.Enqueue($"response:{response.Headers}{response.Content.Headers}{text}");
+        }
+    }
+
+    [Fact]
     public async Task Detector_ValueLoggedOnPurpose_IsFound()
     {
         using var output = new CapturedOutput();

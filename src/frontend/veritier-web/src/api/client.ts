@@ -76,6 +76,8 @@ export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
 
 export const isText = (value: unknown): value is string => typeof value === 'string';
+export const isTexts = (value: unknown): value is string[] => Array.isArray(value) && value.every(isText);
+export const isWhole = (value: unknown): value is number => Number.isInteger(value);
 // Ids become part of addresses, and dates are formatted: both must be what they claim to be.
 export const isId = (value: unknown): value is string =>
   isText(value) && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);

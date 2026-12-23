@@ -1,5 +1,6 @@
 using VeriTier.Domain;
 using VeriTier.Domain.CustomerFiles;
+using VeriTier.Domain.Screening;
 
 namespace VeriTier.Application.CustomerFiles;
 
@@ -45,6 +46,10 @@ internal sealed class ValidatedInput
 {
     // The names the caller uses in the request body.
     public const string DocumentNumberField = "documentNumber";
+    public const string VersionField = "version";
+
+    private const string GivenNameField = "givenName";
+    private const string FamilyNameField = "familyName";
 
     public required PersonalDetails Person { get; init; }
 
@@ -56,13 +61,22 @@ internal sealed class ValidatedInput
 
     public required DeclaredRiskData Risk { get; init; }
 
+    /// <summary>The names together have no letter that screening can compare, so either one can be corrected.</summary>
+    public static InvalidFields NothingToCompare() => new(
+        [new FieldError(GivenNameField, FieldCodes.Invalid), new FieldError(FamilyNameField, FieldCodes.Invalid)]);
+
     public static Result<ValidatedInput> From(CustomerFileInput input, DateTimeOffset now)
     {
         var errors = new List<FieldError>();
         var today = DateOnly.FromDateTime(now.UtcDateTime);
 
-        var givenName = Take(PersonName.Parse("givenName", input.GivenName));
-        var familyName = Take(PersonName.Parse("familyName", input.FamilyName));
+        var givenName = Take(PersonName.Parse(GivenNameField, input.GivenName));
+        var familyName = Take(PersonName.Parse(FamilyNameField, input.FamilyName));
+        if (givenName is not null && familyName is not null && !CustomerScreening.CanCompare(givenName, familyName))
+        {
+            errors.AddRange(NothingToCompare().Errors);
+        }
+
         var dateOfBirth = Take(Domain.CustomerFiles.DateOfBirth.Parse("dateOfBirth", input.DateOfBirth, today));
         var nationality = Take(Country.Parse("nationality", input.Nationality));
         var residence = Take(Country.Parse("countryOfResidence", input.CountryOfResidence));
@@ -82,7 +96,7 @@ internal sealed class ValidatedInput
 
         if (edit is { Version: null })
         {
-            errors.Add(new FieldError("version", FieldCodes.Required));
+            errors.Add(new FieldError(VersionField, FieldCodes.Required));
         }
 
         if (errors.Count > 0)

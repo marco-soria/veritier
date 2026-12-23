@@ -47,7 +47,8 @@ With names of 100 characters on the list too, it takes about 75 ms (2026-12-23, 
 - Known errors, labelled in `NameMatchingTests`: an initial can miss, and close surnames after an equal first name hit.
 - Other alphabets are not transliterated, so a name does not match its Latin form, and letters that only look Latin pass
   as others. Marks are removed in every alphabet, so some of their letters merge.
-- A customer name without a letter to compare throws instead of giving no hits.
+- A customer name without a letter to compare throws instead of giving no hits. Saving and submitting refuse it before
+  that, as `invalid` on both names (ADR-0013).
 - Nothing in the database stops an owner from changing a published version.
 
 ## Rejected options

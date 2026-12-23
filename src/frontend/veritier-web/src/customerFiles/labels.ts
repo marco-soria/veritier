@@ -30,6 +30,32 @@ export const labels = {
     Inheritance: 'Inheritance',
     PropertySale: 'Sale of property',
   },
+  hitStrength: { Weak: 'Weak hit', Strong: 'Strong hit' },
+  dueDiligenceTier: { Simplified: 'Simplified', Standard: 'Standard', Enhanced: 'Enhanced' },
+  riskFactor: {
+    Occupation: 'Occupation',
+    ExpectedMonthlyVolume: 'Expected monthly volume (USD)',
+    SourceOfFunds: 'Source of funds',
+    VolumeDoesNotFitOccupation: 'Volume does not fit the occupation',
+    CountryRisk: 'Country risk',
+    LivesOutsideNationality: 'Lives outside the country of nationality',
+    PoliticallyExposed: 'Declared politically exposed',
+    Screening: 'Screening',
+  },
+  countryRisk: { Standard: 'Standard', Increased: 'Increased', High: 'High' },
+  countryField: {
+    Nationality: 'nationality',
+    CountryOfResidence: 'country of residence',
+    DocumentIssuingCountry: 'issuing country',
+  },
+  screeningOutcome: { NoHit: 'No hits', OnlyWeakHits: 'Only weak hits', StrongHit: 'A strong hit' },
+  yesOrNo: { No: 'No', Yes: 'Yes' },
+  tierRule: {
+    DeclaredPep: 'The customer declared that they are a politically exposed person.',
+    HighRiskCountry: 'One of the countries of the file has a high risk.',
+    StrongHit: 'There is a strong hit on the screening list.',
+    WeakHit: 'There is a weak hit on the screening list.',
+  },
   screeningEntryKind: { Sanctions: 'Sanctions', Pep: 'Politically exposed person' },
 } satisfies Record<string, Record<string, string>>;
 
@@ -41,6 +67,23 @@ const unknown = 'Unknown';
 export function labelFor(list: ListName, code: string): string {
   const names: Record<string, string> = labels[list];
   return Object.hasOwn(names, code) ? (names[code] ?? unknown) : unknown;
+}
+
+/** The list that the values of each risk factor come from. */
+const valueLists = new Map<string, ListName>([
+  ['Occupation', 'occupation'],
+  ['ExpectedMonthlyVolume', 'expectedMonthlyVolumeUsd'],
+  ['SourceOfFunds', 'sourceOfFunds'],
+  ['VolumeDoesNotFitOccupation', 'yesOrNo'],
+  ['CountryRisk', 'countryRisk'],
+  ['LivesOutsideNationality', 'yesOrNo'],
+  ['PoliticallyExposed', 'yesOrNo'],
+  ['Screening', 'screeningOutcome'],
+]);
+
+export function valueLabel(factor: string, value: string): string {
+  const list = valueLists.get(factor);
+  return list ? labelFor(list, value) : unknown;
 }
 
 const countryNames = new Intl.DisplayNames('en', { type: 'region' });

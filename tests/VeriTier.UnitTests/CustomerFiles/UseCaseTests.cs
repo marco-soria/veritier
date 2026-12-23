@@ -1,9 +1,11 @@
 using VeriTier.Application;
 using VeriTier.Application.CustomerFiles;
+using VeriTier.Application.RiskScoring;
 using VeriTier.Application.Screening;
 using VeriTier.Domain;
 using VeriTier.Domain.Audit;
 using VeriTier.Domain.CustomerFiles;
+using VeriTier.Domain.RiskScoring;
 using VeriTier.Domain.Screening;
 
 namespace VeriTier.UnitTests.CustomerFiles;
@@ -147,6 +149,20 @@ public sealed class UseCaseTests
         Assert.Equal(2, _store.Facts.Count);
     }
 
+    [Theory]
+    [InlineData("\u02BC", "\u3164", true)]
+    [InlineData("\u02BC", "Testperson", false)]
+    public async Task Create_NamesWithNothingToCompare_AreInvalidTogether(string given, string family, bool refused)
+    {
+        var input = new CustomerFileInput { GivenName = given, FamilyName = family };
+
+        var failure = Assert.IsType<InvalidFields>((await CreateAsync(input)).Failure);
+
+        Assert.Equal(
+            refused ? ["givenName", "familyName"] : [],
+            failure.Errors.Where(error => error.Code == FieldCodes.Invalid).Select(error => error.Field));
+    }
+
     [Fact]
     public async Task ToString_TypesWithPersonalValues_ShowNone()
     {
@@ -161,6 +177,8 @@ public sealed class UseCaseTests
             Status = details.Status,
             GivenName = details.GivenName,
             FamilyName = details.FamilyName,
+            Tier = details.Tier,
+            Points = details.Points,
             CreatedAt = details.CreatedAt,
             UpdatedAt = details.UpdatedAt,
         };
@@ -184,6 +202,9 @@ public sealed class UseCaseTests
             .Where(type => type.GetMethod("<Clone>$") is not null);
 
         Assert.Empty(records);
+        Assert.All(
+            new[] { typeof(RiskAssessment), typeof(RiskContribution), typeof(AssessmentDetails), typeof(ContributionItem), typeof(HitItem) },
+            type => Assert.Null(type.GetMethod("<Clone>$")));
     }
 
     private static CustomerFileInput Input(string? number = "ZZ123456") => new()

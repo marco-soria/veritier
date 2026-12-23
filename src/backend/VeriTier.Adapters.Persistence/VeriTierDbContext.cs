@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using VeriTier.Domain.Audit;
 using VeriTier.Domain.CustomerFiles;
+using VeriTier.Domain.RiskScoring;
 using VeriTier.Domain.Screening;
 
 namespace VeriTier.Adapters.Persistence;
@@ -17,6 +18,10 @@ public sealed class VeriTierDbContext(DbContextOptions<VeriTierDbContext> option
     public DbSet<CustomerFile> CustomerFiles => Set<CustomerFile>();
 
     public DbSet<ScreeningListVersion> ScreeningLists => Set<ScreeningListVersion>();
+
+    public DbSet<ScreeningRun> ScreeningRuns => Set<ScreeningRun>();
+
+    public DbSet<RiskAssessment> RiskAssessments => Set<RiskAssessment>();
 
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 
@@ -94,11 +99,51 @@ public sealed class VeriTierDbContext(DbContextOptions<VeriTierDbContext> option
             });
         });
 
+        modelBuilder.Entity<ScreeningRun>(run =>
+        {
+            run.ToTable("screening_runs");
+            run.Property(item => item.Id).ValueGeneratedNever();
+            run.Property(item => item.Threshold).HasPrecision(5, 4);
+            run.HasOne<CustomerFile>().WithMany().HasForeignKey(item => item.CustomerFileId).OnDelete(DeleteBehavior.Restrict);
+            run.HasOne<ScreeningListVersion>().WithMany().HasForeignKey(item => item.ScreeningListId)
+                .OnDelete(DeleteBehavior.Restrict);
+            run.OwnsMany(item => item.Hits, hit =>
+            {
+                hit.ToTable("screening_run_hits");
+                hit.WithOwner().HasForeignKey("ScreeningRunId");
+                hit.HasKey("ScreeningRunId", nameof(ScreeningRunHit.Reference));
+                hit.Property(item => item.Reference).HasMaxLength(ScreeningEntry.MaxReferenceLength).UseCollation("C");
+                hit.Property(item => item.SortedText).HasPrecision(5, 4);
+                hit.Property(item => item.TokenAlignment).HasPrecision(5, 4);
+            });
+        });
+
+        modelBuilder.Entity<RiskAssessment>(assessment =>
+        {
+            assessment.ToTable("risk_assessments");
+            assessment.Property(item => item.Id).ValueGeneratedNever();
+            assessment.HasOne<CustomerFile>().WithMany().HasForeignKey(item => item.CustomerFileId)
+                .OnDelete(DeleteBehavior.Restrict);
+            assessment.HasOne<ScreeningRun>().WithMany().HasForeignKey(item => item.ScreeningRunId)
+                .OnDelete(DeleteBehavior.Restrict);
+            assessment.PrimitiveCollection(item => item.Rules).ElementType(rule => rule.HasConversion<string>());
+            assessment.OwnsMany(item => item.Contributions, contribution =>
+            {
+                contribution.ToTable("risk_contributions");
+                contribution.WithOwner().HasForeignKey("RiskAssessmentId");
+                contribution.HasKey("RiskAssessmentId", nameof(RiskContribution.Position));
+                contribution.Property(item => item.Position).ValueGeneratedNever();
+                contribution.PrimitiveCollection(item => item.Causes).ElementType(cause => cause.HasConversion<string>());
+            });
+        });
+
         modelBuilder.Entity<AuditEntry>(entry =>
         {
             entry.ToTable("audit_entries");
             entry.HasKey(item => item.Sequence);
             entry.Property(item => item.Sequence).ValueGeneratedNever();
+            // An older release does not know the column and writes format 1.
+            entry.Property(item => item.Format).HasDefaultValue(1);
             // One successor per entry, so the chain cannot fork.
             entry.HasIndex(item => item.PreviousHash).IsUnique();
         });

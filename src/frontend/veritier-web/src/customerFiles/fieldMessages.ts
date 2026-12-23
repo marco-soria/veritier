@@ -2,12 +2,14 @@
 export const fieldMessages = {
   givenName: {
     required: 'Enter the given name.',
-    invalid: 'The given name can have only letters, spaces, apostrophes, hyphens and periods.',
+    invalid:
+      'The given name can have only letters, spaces, apostrophes, hyphens and periods, and needs a letter to compare.',
     too_long: 'The given name is too long. Shorten it.',
   },
   familyName: {
     required: 'Enter the family name.',
-    invalid: 'The family name can have only letters, spaces, apostrophes, hyphens and periods.',
+    invalid:
+      'The family name can have only letters, spaces, apostrophes, hyphens and periods, and needs a letter to compare.',
     too_long: 'The family name is too long. Shorten it.',
   },
   dateOfBirth: {

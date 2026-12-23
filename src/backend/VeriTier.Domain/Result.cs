@@ -41,6 +41,12 @@ public sealed record StaleVersion : Failure;
 /// <summary>The customer file was submitted, so it cannot be edited.</summary>
 public sealed record NotADraft : Failure;
 
+/// <summary>Nobody can be screened before a list is published.</summary>
+public sealed record NoScreeningList : Failure;
+
+/// <summary>There is no such customer file, or it is a draft.</summary>
+public sealed record AssessmentNotFound : Failure;
+
 public sealed record DuplicateDocument(Guid ExistingId) : Failure;
 
 public sealed record ScreeningListNotFound : Failure;

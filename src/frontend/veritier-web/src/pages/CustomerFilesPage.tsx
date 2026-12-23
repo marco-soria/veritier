@@ -53,7 +53,10 @@ function FileRow({ file }: { file: CustomerFileListItem }) {
       <Link to={`/customer-files/${file.id}`} className="min-w-0 wrap-break-word">
         {file.givenName} {file.familyName}
       </Link>
-      <span>{labelFor('status', file.status)}</span>
+      <span>
+        {labelFor('status', file.status)}
+        {file.tier !== null && <strong className="block">{labelFor('dueDiligenceTier', file.tier)} tier</strong>}
+      </span>
       <span className="text-ink-muted">
         Created <Time value={file.createdAt} />
       </span>

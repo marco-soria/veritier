@@ -14,7 +14,7 @@ import { useLoad } from '../api/useLoad.ts';
 import { useAuthSession } from '../auth/AuthSession.ts';
 import { LoadStatus } from '../components/LoadStatus.tsx';
 import { Time } from '../components/Time.tsx';
-import { Button } from '../components/ui/Button.tsx';
+import { TwoSteps } from '../components/TwoSteps.tsx';
 import { Message } from '../components/ui/Message.tsx';
 import { formatDate } from '../customerFiles/dates.ts';
 import { PageHeading } from '../layout/PageHeading.tsx';
@@ -135,19 +135,6 @@ interface PublishingProps {
 
 function Publishing({ available, isConfirming, isPublishing, onConfirming, onPublish }: PublishingProps) {
   const { edition, date, entryCount, isPublished } = available;
-  const question = useRef<HTMLDivElement>(null);
-  const start = useRef<HTMLButtonElement>(null);
-  const wasConfirming = useRef(false);
-
-  // The button of the step before is gone, so the focus goes to what replaced it.
-  useEffect(() => {
-    if (isConfirming) {
-      question.current?.focus();
-    } else if (wasConfirming.current) {
-      start.current?.focus();
-    }
-    wasConfirming.current = isConfirming;
-  }, [isConfirming]);
 
   return (
     <>
@@ -155,39 +142,21 @@ function Publishing({ available, isConfirming, isPublishing, onConfirming, onPub
         Edition {edition}, <time dateTime={date}>{formatDate(date)}</time>, {entryCount} entries.
         {isPublished && ' It is published already.'}
       </p>
-      {!isPublished && !isConfirming && (
-        <Button
-          ref={start}
-          onClick={() => {
-            onConfirming(true);
-          }}
+      {!isPublished && (
+        <TwoSteps
+          start={`Publish edition ${edition}`}
+          question={`Publish edition ${edition}?`}
+          confirm="Yes, publish it"
+          busy="Publishing…"
+          isConfirming={isConfirming}
+          isBusy={isPublishing}
+          onConfirming={onConfirming}
+          onConfirm={onPublish}
         >
-          Publish edition {edition}
-        </Button>
-      )}
-      {!isPublished && isConfirming && (
-        <Message ref={question} tabIndex={-1} role="group" aria-label={`Publish edition ${edition}?`}>
           <p>
             Publish edition {edition} with {entryCount} entries? It becomes the active version. This cannot be undone.
           </p>
-          <div className="flex flex-wrap gap-2">
-            <Button aria-disabled={isPublishing} onClick={onPublish}>
-              Yes, publish it
-            </Button>
-            <Button
-              variant="secondary"
-              aria-disabled={isPublishing}
-              onClick={() => {
-                if (!isPublishing) {
-                  onConfirming(false);
-                }
-              }}
-            >
-              Cancel
-            </Button>
-          </div>
-          <p role="status">{isPublishing && 'Publishing…'}</p>
-        </Message>
+        </TwoSteps>
       )}
     </>
   );

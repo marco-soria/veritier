@@ -60,6 +60,13 @@ public sealed class CustomerScreeningTests(ITestOutputHelper output)
         Assert.Throws<InvalidOperationException>(() => CustomerScreening.Screen(
             Customer("\u02BC", "\u3164"), List([Entry("A-1", "Zorvan Quillmar")])));
 
+    [Theory]
+    [InlineData("\u02BC", "\u3164", false)]
+    [InlineData("\u02BC", "Quillmar", true)]
+    [InlineData("Zorvan", "\u3164", true)]
+    public void CanCompare_NamesTogether_NeedOneLetter(string given, string family, bool expected) =>
+        Assert.Equal(expected, CustomerScreening.CanCompare(PersonName.FromStored(given), PersonName.FromStored(family)));
+
     [Fact]
     public void Screen_CountryOfResidence_CorroboratesNothing()
     {
@@ -76,7 +83,7 @@ public sealed class CustomerScreeningTests(ITestOutputHelper output)
 
         var hit = Assert.Single(CustomerScreening.Screen(Customer("Zorvan", "Quillmar"), list));
 
-        Assert.Equal(("Zorvan Quillmar", false, 1m), (hit.MatchedName.Value, hit.IsMainName, hit.Score.Value));
+        Assert.Equal(("Zorvan Quillmar", 2, false, 1m), (hit.MatchedName.Value, hit.NameIndex, hit.IsMainName, hit.Score.Value));
     }
 
     [Fact]

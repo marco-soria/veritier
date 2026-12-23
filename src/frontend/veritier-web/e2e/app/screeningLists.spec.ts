@@ -1,25 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
-import { expectNoViolations, signInAs } from './support.ts';
+import { check, signInAs } from './support.ts';
 
 // The run has one database and an edition is published once, so the first test prepares the others.
 test.describe.configure({ mode: 'serial' });
 
 const heading = (page: Page) => page.getByRole('heading', { level: 1 });
 const entries = (page: Page) => page.getByRole('main').getByRole('listitem');
-
-/** Axe in both themes, and nothing scrolls sideways at 320 px. */
-async function check(page: Page) {
-  const size = page.viewportSize();
-  for (const colorScheme of ['light', 'dark'] as const) {
-    await page.emulateMedia({ colorScheme });
-    await expectNoViolations(page);
-  }
-  await page.setViewportSize({ width: 320, height: 640 });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-  if (size) {
-    await page.setViewportSize(size);
-  }
-}
 
 test('an admin publishes the available edition in two steps and sees it', async ({ page }) => {
   await signInAs(page, 'Admin', '/screening-lists');

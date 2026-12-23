@@ -54,8 +54,11 @@ public sealed class MigrationTests(PostgresFixture postgres)
 
         await services.MigrateDatabaseAsync(_cancellationToken);
 
-        Assert.EndsWith("_ScreeningLists", await HistoryRowsAsync(connectionString), StringComparison.Ordinal);
-        Assert.Equal("audit_entries,customer_file_preparers,customer_files,screening_entries,screening_lists", await ScalarAsync<string>(connectionString,
+        Assert.EndsWith("_RunsAndAssessments", await HistoryRowsAsync(connectionString), StringComparison.Ordinal);
+        Assert.Equal(
+            "audit_entries,customer_file_preparers,customer_files,risk_assessments,risk_contributions,screening_entries,"
+            + "screening_lists,screening_run_hits,screening_runs",
+            await ScalarAsync<string>(connectionString,
             "SELECT string_agg(tablename, ',' ORDER BY tablename) FROM pg_tables "
             + "WHERE schemaname = 'public' AND tablename NOT LIKE '%Migrations%'"));
     }

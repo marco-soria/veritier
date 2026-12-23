@@ -1,6 +1,6 @@
 # ADR-0010: Appending to the audit chain
 
-- Status: Accepted
+- Status: Accepted; new entries use format 2 of [ADR-0014](0014-audit-format-2-and-evidence.md)
 - Date: 2026-12-22
 
 ## Context

@@ -16,6 +16,9 @@ public interface IScreeningListRepository
     /// <summary>0 before the first version.</summary>
     Task<int> GetLastNumberAsync(CancellationToken cancellationToken);
 
+    /// <summary>The newest version with its entries, or null before the first one. Only for reading.</summary>
+    Task<ScreeningListVersion?> FindActiveAsync(CancellationToken cancellationToken);
+
     void Add(ScreeningListVersion list);
 }
 
