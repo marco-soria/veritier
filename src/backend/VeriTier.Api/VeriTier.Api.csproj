@@ -5,6 +5,24 @@
     <VeriTierSha Condition="'$(VeriTierSha)' == ''">dev</VeriTierSha>
   </PropertyGroup>
 
+  <!-- The image (ADR-0008): `dotnet publish -t:PublishContainer`. The base runs as a non-root user on port 8080 and has
+       ICU. The digest is the multi-platform index; ContainerRuntimeIdentifier picks linux/amd64 from it.
+       Dependabot does not update this property: change it with MicrosoftNet10Version and global.json
+       (docs/runbooks/dependency-updates.md). -->
+  <PropertyGroup>
+    <ContainerBaseImage>mcr.microsoft.com/dotnet/aspnet:10.0.16-noble-chiseled-extra@sha256:d423e62cc92855b5bfcd0ddde7d03d11731d5e689ec82f7e93a1756302a400a8</ContainerBaseImage>
+    <ContainerRuntimeIdentifier>linux-x64</ContainerRuntimeIdentifier>
+    <ContainerRepository>veritier-api</ContainerRepository>
+    <!-- The SDK's own revision label would be the checkout's commit, not VeriTierSha. -->
+    <ContainerGenerateLabelsImageRevision>false</ContainerGenerateLabelsImageRevision>
+    <ContainerGenerateLabelsImageSource>false</ContainerGenerateLabelsImageSource>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ContainerLabel Include="org.opencontainers.image.revision" Value="$(VeriTierSha)" />
+    <ContainerLabel Include="org.opencontainers.image.source" Value="https://github.com/marco-soria/veritier" />
+  </ItemGroup>
+
   <ItemGroup>
     <AssemblyMetadata Include="VeriTierSha" Value="$(VeriTierSha)" />
     <InternalsVisibleTo Include="VeriTier.UnitTests" />
