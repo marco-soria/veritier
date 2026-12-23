@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -15,7 +16,7 @@ namespace VeriTier.UnitTests.DemoData;
 public sealed class DemoCustomersTests : IAsyncLifetime
 {
     // Production is seeded once with these customers. A change here makes a second run there add or refuse files.
-    private const string CustomersHash = "34cbaa33abf3865e9081da6d3fef59c6149a623fc33204c733cd305f4e0ce50c";
+    private const string CustomersHash = "b5d8c926a50e278638c34b6d80afa30279bed7c70084f59d5998d4c46aa18453";
 
     private IReadOnlyList<ScreeningEntryItem> _entries = null!;
     private IReadOnlyList<DemoCustomer> _customers = null!;
@@ -74,6 +75,30 @@ public sealed class DemoCustomersTests : IAsyncLifetime
     [Fact]
     public void Create_EveryInput_IsValidLikeTheForm() =>
         Assert.All(_customers, customer => Assert.Null(ValidatedInput.From(customer.Input, DemoList.Now).Failure));
+
+    [Fact]
+    public void Create_EveryAge_FitsTheOccupationAllThrough2026() =>
+        Assert.All(_customers, customer =>
+        {
+            var born = DateOnly.ParseExact(customer.Input.DateOfBirth!, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+            var (youngest, oldest) = customer.Input.Occupation switch
+            {
+                nameof(Occupation.Student) => (18, 30),
+                nameof(Occupation.Retired) => (62, 120),
+                _ => (22, 67),
+            };
+            Assert.True(born.AddYears(youngest) <= new DateOnly(2026, 1, 1), $"Customer {customer.Position} is too young.");
+            Assert.True(born.AddYears(oldest + 1) > new DateOnly(2026, 12, 31), $"Customer {customer.Position} is too old.");
+        });
+
+    [Fact]
+    public void Create_PlantedDatesOfBirth_AreTheEntrysOnlyForTheSamePerson()
+    {
+        var byReference = _entries.ToDictionary(entry => entry.Reference);
+        Assert.All(_customers.Where(customer => customer.PlantedReference is not null), customer => Assert.Equal(
+            customer.Group == DemoGroup.PlantedSamePerson,
+            customer.Input.DateOfBirth == byReference[customer.PlantedReference!].DateOfBirth?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)));
+    }
 
     [Fact]
     public void Create_CleanGroup_CoversTheClosedListsAndEveryTierByPoints()

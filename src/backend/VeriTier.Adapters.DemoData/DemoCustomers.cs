@@ -127,8 +127,7 @@ public static class DemoCustomers
                 var variation = _variations[^((index % _variations.Length) + 1)];
                 var entry = Take(kind, item =>
                     item is { DateOfBirth: not null, Nationalities.Count: > 0 } && Vary(item, variation) is not null);
-                var customer = Plant(entry, variation, DemoGroup.PlantedSamePerson);
-                customer.DateOfBirth = entry.DateOfBirth!.Value;
+                var customer = Plant(entry, variation, DemoGroup.PlantedSamePerson, entry.DateOfBirth);
                 customer.Nationality = customer.IssuingCountry = entry.Nationalities[0];
                 yield return customer;
             }
@@ -136,10 +135,10 @@ public static class DemoCustomers
             for (var index = 0; index < 8; index++)
             {
                 var entry = Take(kind, _ => true);
-                var customer = Plant(entry, NameVariation.Equal, DemoGroup.PlantedOnlyTheName);
-                if (customer.DateOfBirth == entry.DateOfBirth)
+                var customer = Plant(entry, NameVariation.Equal, DemoGroup.PlantedOnlyTheName, null);
+                while (customer.DateOfBirth == entry.DateOfBirth)
                 {
-                    customer.DateOfBirth = customer.DateOfBirth.AddDays(1);
+                    customer.DateOfBirth = NewDateOfBirth(random, customer.Occupation);
                 }
 
                 customer.Nationality = customer.IssuingCountry =
@@ -156,11 +155,11 @@ public static class DemoCustomers
             return entry;
         }
 
-        Draft Plant(ScreeningEntryItem entry, NameVariation variation, DemoGroup group)
+        Draft Plant(ScreeningEntryItem entry, NameVariation variation, DemoGroup group, DateOnly? born)
         {
             var name = Vary(entry, variation)!;
             var split = name.IndexOf(' ', StringComparison.Ordinal);
-            var customer = NewCustomer(random, name[..split], name[(split + 1)..]);
+            var customer = NewCustomer(random, name[..split], name[(split + 1)..], born);
             customer.Group = group;
             customer.PlantedReference = entry.Reference;
             customer.Variation = variation;
@@ -168,16 +167,24 @@ public static class DemoCustomers
         }
     }
 
-    private static Draft NewCustomer(Random random, string givenName, string familyName)
+    /// <param name="born">Null draws a date that fits the occupation. A given one decides which occupations fit.</param>
+    private static Draft NewCustomer(Random random, string givenName, string familyName, DateOnly? born = null)
     {
-        var profile = random.Pick(random.Next(100) switch { < 60 => _low, < 85 => _middle, _ => _high });
+        var profiles = random.Next(100) switch { < 60 => _low, < 85 => _middle, _ => _high };
+        if (born is { } date)
+        {
+            // Beyond 67 only the retired are left, and they are among the low ones.
+            var fitting = Array.FindAll(profiles, item => Fits(item.Occupation, date));
+            profiles = fitting.Length > 0 ? fitting : Array.FindAll(_low, item => Fits(item.Occupation, date));
+        }
+
+        var profile = random.Pick(profiles);
         var nationality = random.Pick(_countries);
         return new Draft
         {
             GivenName = givenName,
             FamilyName = familyName,
-            // Until 1999, so that everyone stays between 18 and 120 for many years.
-            DateOfBirth = new DateOnly(1945, 1, 1).AddDays(random.Next(20_000)),
+            DateOfBirth = born ?? NewDateOfBirth(random, profile.Occupation),
             Nationality = nationality,
             Residence = random.Next(100) < 20 ? random.Pick(_countries) : null,
             IssuingCountry = nationality,
@@ -187,7 +194,31 @@ public static class DemoCustomers
             Funds = random.Pick(profile.Funds),
         };
     }
+
+    private static DateOnly NewDateOfBirth(Random random, Occupation occupation)
+    {
+        var (first, last) = BirthDates(occupation);
+        return first.AddDays(random.Next(last.DayNumber - first.DayNumber + 1));
+    }
 #pragma warning restore CA5394
+
+    private static bool Fits(Occupation occupation, DateOnly born)
+    {
+        var (first, last) = BirthDates(occupation);
+        return born >= first && born <= last;
+    }
+
+    /// <summary>Whoever is born between them has an age that fits the occupation on every day of 2026.</summary>
+    private static (DateOnly First, DateOnly Last) BirthDates(Occupation occupation)
+    {
+        var (youngest, oldest) = occupation switch
+        {
+            Occupation.Student => (18, 30),
+            Occupation.Retired => (62, 90),
+            _ => (22, 67),
+        };
+        return (new DateOnly(2026 - oldest, 1, 1), new DateOnly(2025 - youngest, 12, 31));
+    }
 
     private static string SwapLetters(string word) => $"{word[..3]}{word[4]}{word[3]}{word[5..]}";
 
