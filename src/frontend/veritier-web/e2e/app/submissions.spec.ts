@@ -6,12 +6,6 @@ const tier = (page: Page) => page.getByText(/^(Simplified|Standard|Enhanced), \d
 /** PEP-0033 of the edition. The name is invented. */
 const onTheList = { givenName: 'Velumeplo', familyName: 'Oskustra', dateOfBirth: '1964-05-28', nationality: 'PE' };
 
-/** screeningLists.spec.ts publishes the list, and its first test needs a database without one. */
-test.beforeEach(async ({ request }) => {
-  const analyst = await secondAnalyst(request);
-  await expect.poll(() => analyst.countLists(), { timeout: 25_000 }).toBe(1);
-});
-
 async function submit(page: Page) {
   await page.getByRole('button', { name: 'Submit' }).click();
   const question = page.getByRole('group', { name: 'Submit this file?' });

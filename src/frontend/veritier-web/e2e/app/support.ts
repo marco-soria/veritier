@@ -75,8 +75,6 @@ export async function secondAnalyst(request: APIRequestContext) {
   };
 
   return {
-    countLists: async () =>
-      ((await (await request.get('/api/v1/screening-lists', { headers })).json()) as unknown[]).length,
     create,
     /** A submitted file that has a case. */
     submit: async (change: Partial<ReturnType<typeof syntheticFile>>) => {

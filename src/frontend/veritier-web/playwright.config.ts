@@ -12,9 +12,11 @@ export default defineConfig({
   reporter: [['list'], ['html', { open: 'never' }]],
   use: { ...devices['Desktop Chrome'], baseURL, trace: 'retain-on-failure' },
   projects: [
-    // The Vite server with the real api in Development.
-    { name: 'app', testDir: 'e2e/app' },
-    // The same database after the seed command.
+    // The Vite server with the real api in Development. Publishes the screening list, once per database.
+    { name: 'list', testDir: 'e2e/list' },
+    // The same, with the list published. `--project=app` runs `list` first.
+    { name: 'app', testDir: 'e2e/app', dependencies: ['list'] },
+    // The same database after the seed command. No dependency: the list cannot be published again.
     { name: 'seeded', testDir: 'e2e/seeded' },
     // The production container with a mocked Entra.
     { name: 'image', testDir: 'e2e/image' },

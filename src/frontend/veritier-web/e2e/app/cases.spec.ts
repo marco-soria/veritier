@@ -5,12 +5,6 @@ import { check, newDocumentNumber, secondAnalyst, signInAs, tabTo, type syntheti
 const strong = { givenName: 'Velumeplo', familyName: 'Oskustra', dateOfBirth: '1964-05-28', nationality: 'PE' };
 const weak = { givenName: 'Quiladran', familyName: 'Wexustra-Besomiro' };
 
-/** screeningLists.spec.ts publishes the list, and its first test needs a database without one. */
-test.beforeEach(async ({ request }) => {
-  const analyst = await secondAnalyst(request);
-  await expect.poll(() => analyst.countLists(), { timeout: 25_000 }).toBe(1);
-});
-
 /** Submitted by the second analyst. */
 const submitted = async (request: APIRequestContext, change: Partial<ReturnType<typeof syntheticFile>>) =>
   (await secondAnalyst(request)).submit({ ...change, documentNumber: newDocumentNumber() });

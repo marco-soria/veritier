@@ -5,7 +5,11 @@
 # It does not use the AppHost, so the owner's Entra secrets play no part.
 # First run on a machine: `pnpm install` and `pnpm exec playwright install chromium` in src/frontend/veritier-web.
 [CmdletBinding()]
-param()
+param(
+    # How many tests run at once. 0 leaves it to Playwright, which counts the cores: CI has fewer than a workstation.
+    [ValidateRange(0, 64)]
+    [int] $Workers = 0
+)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
@@ -16,6 +20,7 @@ $id = [guid]::NewGuid().ToString('N')
 $container = "veritier-e2e-$id"
 $logs = Join-Path ([System.IO.Path]::GetTempPath()) "veritier-e2e-$id"
 $processes = [System.Collections.Generic.List[System.Diagnostics.Process]]::new()
+$workerOption = $Workers -gt 0 ? @("--workers=$Workers") : @()
 
 function Get-FreePort {
     $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
@@ -81,7 +86,7 @@ try {
 
     Push-Location $web
     try {
-        pnpm run e2e --project=app
+        pnpm run e2e --project=app @workerOption
         if ($LASTEXITCODE -ne 0) { throw 'The end-to-end tests failed.' }
 
         # Beside the running api, as in production. It needs the list that the tests published.
@@ -89,7 +94,7 @@ try {
             -PassThru -WorkingDirectory $apiProject -Environment $apiSettings
         if ($seed.ExitCode -ne 0) { throw "The seed command ended with $($seed.ExitCode)." }
 
-        pnpm run e2e --project=seeded
+        pnpm run e2e --project=seeded @workerOption
         if ($LASTEXITCODE -ne 0) { throw 'The end-to-end tests of the seeded database failed.' }
     }
     finally { Pop-Location }

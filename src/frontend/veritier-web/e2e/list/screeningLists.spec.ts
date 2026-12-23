@@ -1,7 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
-import { check, signInAs } from './support.ts';
+import { check, signInAs } from '../app/support.ts';
 
-// The run has one database and an edition is published once, so the first test prepares the others.
+// The run has one database and an edition is published once, so the first test prepares the others. The project `app`
+// depends on this one: its tests find the list published.
 test.describe.configure({ mode: 'serial' });
 
 const heading = (page: Page) => page.getByRole('heading', { level: 1 });
