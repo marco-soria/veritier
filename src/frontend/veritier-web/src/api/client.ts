@@ -19,6 +19,8 @@ interface ApiRequest<T, F> {
   path: string;
   getAccessToken: GetAccessToken;
   signal?: AbortSignal | undefined;
+  /** Without it the request is a GET. */
+  write?: { method: 'POST' | 'PUT'; body: object };
   /** Null when the shape is wrong. */
   parse: (body: unknown) => T | null;
   /** The outcomes that only this request has. Null for a failure that every request can have. */
@@ -27,10 +29,17 @@ interface ApiRequest<T, F> {
 
 /** Every failure becomes one of the outcomes. The response's own error text is never read. */
 export async function send<T, F = never>(request: ApiRequest<T, F>): Promise<ApiResult<T, F>> {
+  const { write } = request;
   try {
-    const token = await request.getAccessToken();
+    // A save never leaves the page by itself: the form still holds what the user typed.
+    const token = await (write ? request.getAccessToken({ redirect: false }) : request.getAccessToken());
     const response = await fetch(request.path, {
-      headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
+      headers: {
+        Accept: 'application/json',
+        Authorization: `Bearer ${token}`,
+        ...(write && { 'Content-Type': 'application/json' }),
+      },
+      ...(write && { method: write.method, body: JSON.stringify(write.body) }),
       signal: request.signal ?? null,
     });
     if (!response.ok) {

@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { answers, customerFile, fileId } from '../testSupport.tsx';
-import { getCustomerFile, listCustomerFiles } from './customerFiles.ts';
+import { describe, expect, it, vi } from 'vitest';
+import { answers, customerFile, fileId, sentBody } from '../testSupport.tsx';
+import { createCustomerFile, editCustomerFile, getCustomerFile, listCustomerFiles } from './customerFiles.ts';
 
 const token = () => Promise.resolve('synthetic-token');
 const item = customerFile;
@@ -60,5 +60,75 @@ describe('getCustomerFile', () => {
     expect(await getCustomerFile('not an id', token)).toEqual({ kind: 'notFound' });
     expect(await getCustomerFile(fileId, token)).toEqual({ kind: 'signInAgain' });
     expect(await getCustomerFile(fileId, token)).toEqual({ kind: 'error' });
+  });
+});
+
+describe('saving', () => {
+  const input = {
+    givenName: 'Zyxwina',
+    familyName: 'Testperson',
+    dateOfBirth: '1990-02-03',
+    nationality: 'PE',
+    countryOfResidence: 'BR',
+    documentType: 'Passport',
+    documentIssuingCountry: 'PE',
+    occupation: 'Retired',
+    expectedMonthlyVolumeUsd: 'Under1000',
+    sourceOfFunds: 'Pension',
+  };
+  const problem = (status: number, body: unknown) => Response.json(body, { status });
+
+  it('sends the body, and asks for a token without a redirect', async () => {
+    const fetchMock = answers(Response.json(customerFile, { status: 201 }), Response.json(customerFile));
+    const getAccessToken = vi.fn(token);
+
+    expect(await createCustomerFile(input, getAccessToken)).toEqual({ kind: 'ok', value: customerFile });
+    expect(await editCustomerFile(fileId, { ...input, version: 3 }, getAccessToken)).toMatchObject({ kind: 'ok' });
+
+    const requests = fetchMock.mock.calls.map(([path, init]) => [path, init?.method]);
+    expect(requests).toEqual([
+      ['/api/v1/customer-files', 'POST'],
+      [`/api/v1/customer-files/${fileId}`, 'PUT'],
+    ]);
+    expect(sentBody(fetchMock, 0)).toEqual(input);
+    expect(sentBody(fetchMock, 1)).toEqual({ ...input, version: 3 });
+    expect(new Headers(fetchMock.mock.calls[0]?.[1]?.headers).get('Content-Type')).toBe('application/json');
+    expect(getAccessToken.mock.calls).toEqual([[{ redirect: false }], [{ redirect: false }]]);
+  });
+
+  it.each([
+    [
+      400,
+      { code: 'invalid_fields', title: 'Server text', errors: [{ field: 'givenName', code: 'required', text: 'x' }] },
+      { kind: 'invalidFields', errors: [{ field: 'givenName', code: 'required' }] },
+    ],
+    [409, { code: 'stale_version' }, { kind: 'staleVersion' }],
+    [409, { code: 'duplicate_document', existingId: fileId }, { kind: 'duplicateDocument', existingId: fileId }],
+    [404, { code: 'customer_file_not_found' }, { kind: 'notFound' }],
+    [401, {}, { kind: 'signInAgain' }],
+    [403, {}, { kind: 'notAllowed' }],
+    [429, {}, { kind: 'tooManyRequests', retryAfterSeconds: null }],
+    [500, {}, { kind: 'error' }],
+    // Malformed answers.
+    [400, { code: 'malformed_request' }, { kind: 'error' }],
+    [400, { code: 'invalid_fields' }, { kind: 'error' }],
+    [400, { code: 'invalid_fields', errors: [] }, { kind: 'error' }],
+    [400, { code: 'invalid_fields', errors: [{ field: 'givenName' }] }, { kind: 'error' }],
+    [400, null, { kind: 'error' }],
+    [404, {}, { kind: 'error' }],
+    [409, { code: 'duplicate_document' }, { kind: 'error' }],
+    [409, { code: 'duplicate_document', existingId: '../me' }, { kind: 'error' }],
+    [409, { code: 'something_new' }, { kind: 'error' }],
+    [200, { id: fileId }, { kind: 'error' }],
+  ])('maps %i %j', async (status, body, expected) => {
+    answers(problem(status, body));
+
+    expect(await editCustomerFile(fileId, { ...input, version: 3 }, token)).toEqual(expected);
+  });
+
+  it('gives an error for an answer that is not JSON', async () => {
+    answers(new Response('<html>', { status: 409 }));
+
+    expect(await createCustomerFile(input, token)).toEqual({ kind: 'error' });
   });
 });

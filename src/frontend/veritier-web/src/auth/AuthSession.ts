@@ -10,8 +10,11 @@ export interface AuthSession {
   signInFailed: boolean;
   signIn: () => Promise<void>;
   signOut: () => Promise<void>;
-  /** Rejects with SignInRequiredError when the user has to sign in again. */
-  getAccessToken: () => Promise<string>;
+  /**
+   * Rejects with SignInRequiredError when the user has to sign in again. It may leave for Entra by itself, which loses
+   * what is on the page: a save passes `redirect: false`, and gets the error instead (ADR-0011).
+   */
+  getAccessToken: (options?: { redirect: false }) => Promise<string>;
 }
 
 export class SignInRequiredError extends Error {

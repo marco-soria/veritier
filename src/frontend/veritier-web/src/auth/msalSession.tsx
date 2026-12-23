@@ -54,7 +54,7 @@ export function createMsalActions(
   return {
     signIn: () => client.loginRedirect(request),
     signOut: () => client.logoutRedirect({ account: currentAccount() }),
-    async getAccessToken() {
+    async getAccessToken(options) {
       const account = currentAccount();
       if (!account) {
         throw new SignInRequiredError();
@@ -69,7 +69,7 @@ export function createMsalActions(
           throw error;
         }
 
-        if (!mayRedirect) {
+        if (!mayRedirect || options?.redirect === false) {
           throw new SignInRequiredError();
         }
       }

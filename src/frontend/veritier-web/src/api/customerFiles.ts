@@ -99,3 +99,91 @@ export const getCustomerFile = (
     // An address that is not an id has no code in its 404.
     readFailure: (response) => Promise.resolve(response.status === 404 ? { kind: 'notFound' } : null),
   });
+
+/** What the user typed. The api checks it. */
+export interface CustomerFileInput {
+  givenName: string;
+  familyName: string;
+  dateOfBirth: string;
+  nationality: string;
+  countryOfResidence: string;
+  documentType: string;
+  documentIssuingCountry: string;
+  /** Left out of an edit to keep the saved one. */
+  documentNumber?: string;
+  occupation: string;
+  expectedMonthlyVolumeUsd: string;
+  sourceOfFunds: string;
+  isPoliticallyExposed?: boolean;
+}
+
+export interface FieldError {
+  field: string;
+  code: string;
+}
+
+export type SaveFailure =
+  | NotFound
+  | { kind: 'invalidFields'; errors: FieldError[] }
+  | { kind: 'staleVersion' }
+  | { kind: 'duplicateDocument'; existingId: string };
+
+const isFieldError = (value: unknown): value is FieldError =>
+  isRecord(value) && isText(value.field) && isText(value.code);
+
+async function readSaveFailure(response: Response): Promise<SaveFailure | null> {
+  if (![400, 404, 409].includes(response.status)) {
+    return null;
+  }
+
+  const body: unknown = await response.json();
+  if (!isRecord(body)) {
+    return null;
+  }
+
+  const { code, errors, existingId } = body;
+  switch (code) {
+    case 'invalid_fields':
+      return Array.isArray(errors) && errors.length > 0 && errors.every(isFieldError)
+        ? { kind: 'invalidFields', errors: errors.map(({ field, code }) => ({ field, code })) }
+        : null;
+    case 'stale_version':
+      return { kind: 'staleVersion' };
+    case 'duplicate_document':
+      return isId(existingId) ? { kind: 'duplicateDocument', existingId } : null;
+    case 'customer_file_not_found':
+      return { kind: 'notFound' };
+    default:
+      return null;
+  }
+}
+
+export const createCustomerFile = (
+  input: CustomerFileInput,
+  getAccessToken: GetAccessToken,
+  signal?: AbortSignal,
+): Promise<ApiResult<CustomerFile, SaveFailure>> =>
+  send({
+    path,
+    write: { method: 'POST', body: input },
+    getAccessToken,
+    signal,
+    parse: parseCustomerFile,
+    readFailure: readSaveFailure,
+  });
+
+/** The version is the one that the user saw. */
+export const editCustomerFile = (
+  id: string,
+  input: CustomerFileInput & { version: number },
+  getAccessToken: GetAccessToken,
+  signal?: AbortSignal,
+): Promise<ApiResult<CustomerFile, SaveFailure>> =>
+  send({
+    path: `${path}/${id}`,
+    write: { method: 'PUT', body: input },
+    getAccessToken,
+    signal,
+    parse: parseCustomerFile,
+    readFailure: readSaveFailure,
+  });

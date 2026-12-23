@@ -1,11 +1,5 @@
-import { AxeBuilder } from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
-
-async function signInAs(page: Page, identity: string) {
-  await page.goto('/access');
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.getByRole('button', { name: identity, exact: true }).click();
-}
+import { expect, test } from '@playwright/test';
+import { expectNoViolations, signInAs, tabTo } from './support.ts';
 
 for (const [identity, access] of [
   ['Analyst', 'Analyst'],
@@ -48,22 +42,10 @@ test('a reload while signed out stays signed out', async ({ page }) => {
 
 test('sign-in works with the keyboard only', async ({ page }) => {
   await page.goto('/');
-  const tabTo = async (name: string) => {
-    const button = page.getByRole('button', { name, exact: true });
-    await expect(button).toBeVisible();
-    for (let presses = 0; presses < 15; presses++) {
-      await page.keyboard.press('Tab');
-      if (await button.evaluate((element) => element === document.activeElement)) {
-        return;
-      }
-    }
-    throw new Error(`Tab never reached "${name}".`);
-  };
-
-  await tabTo('Sign in');
+  await tabTo(page.getByRole('button', { name: 'Sign in' }));
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
-  await tabTo('Reviewer');
+  await tabTo(page.getByRole('button', { name: 'Reviewer' }));
   await page.keyboard.press('Enter');
 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Customer files');
@@ -73,10 +55,6 @@ test('sign-in works with the keyboard only', async ({ page }) => {
 for (const colorScheme of ['light', 'dark'] as const) {
   test.describe(`axe, ${colorScheme}`, () => {
     test.use({ colorScheme });
-
-    const expectNoViolations = async (page: Page) => {
-      expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-    };
 
     for (const path of ['/', '/privacy', '/no/such/page', '/redirect.html']) {
       test(`${path} has no violations`, async ({ page }) => {

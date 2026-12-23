@@ -86,6 +86,19 @@ describe('createMsalActions', () => {
     });
   });
 
+  it('never redirects for a save, and still may for the next read', async () => {
+    const client = fakeClient({ acquireTokenSilent: interactionRequired });
+    const actions = createMsalActions(client, scope, 'none');
+
+    await expect(actions.getAccessToken({ redirect: false })).rejects.toThrow(SignInRequiredError);
+    expect(client.acquireTokenRedirect).not.toHaveBeenCalled();
+
+    void actions.getAccessToken();
+    await vi.waitFor(() => {
+      expect(client.acquireTokenRedirect).toHaveBeenCalledOnce();
+    });
+  });
+
   it.each(['succeeded', 'failed'] as const)('does not go back to Entra after a redirect that %s', async (redirect) => {
     const client = fakeClient({ acquireTokenSilent: interactionRequired });
 

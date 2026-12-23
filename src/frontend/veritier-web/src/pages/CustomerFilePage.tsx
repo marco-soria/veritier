@@ -1,11 +1,12 @@
-import { useCallback, type ReactNode } from 'react';
-import { Link, useParams } from 'react-router';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { canPrepareFiles, useMyAccess } from '../access/MyAccess.tsx';
-import type { GetAccessToken } from '../api/client.ts';
+import { isRecord, type GetAccessToken } from '../api/client.ts';
 import { getCustomerFile, type CustomerFile } from '../api/customerFiles.ts';
 import { useLoad } from '../api/useLoad.ts';
 import { buttonClass } from '../components/ui/Button.tsx';
 import { LoadStatus } from '../components/LoadStatus.tsx';
+import { Message } from '../components/ui/Message.tsx';
 import { Time } from '../components/Time.tsx';
 import { formatDate } from '../customerFiles/dates.ts';
 import { countryName, labelFor } from '../customerFiles/labels.ts';
@@ -22,6 +23,7 @@ function Detail({ id }: { id: string }) {
     [id],
   );
   const [result, reload] = useLoad(load);
+  const isSaved = useSavedNotice();
   const canEdit = canPrepareFiles(useMyAccess());
 
   if (result?.kind === 'notFound') {
@@ -38,6 +40,7 @@ function Detail({ id }: { id: string }) {
         error="The customer file could not be loaded."
         onRetry={reload}
       />
+      <div role="status">{file && isSaved && <Message>The file was saved.</Message>}</div>
       {file && (
         <>
           {canEdit && (
@@ -55,6 +58,22 @@ function Detail({ id }: { id: string }) {
       </p>
     </>
   );
+}
+
+/** The form says once that it saved. Then the note leaves the history entry, so that a reload does not repeat it. */
+function useSavedNotice(): boolean {
+  const { state, pathname } = useLocation() as { state: unknown; pathname: string };
+  const navigate = useNavigate();
+  const isSaved = isRecord(state) && state.saved === true;
+  const [wasSaved] = useState(isSaved);
+
+  useEffect(() => {
+    if (isSaved) {
+      void navigate(pathname, { replace: true, state: null });
+    }
+  }, [isSaved, navigate, pathname]);
+
+  return wasSaved;
 }
 
 export function FileNotFound() {

@@ -31,14 +31,22 @@ export function renderApp(path: string, overrides: Partial<AuthSession> = {}) {
   };
 }
 
+type Answer = Response | Promise<Response> | (() => Promise<Response>);
+
 /** Answers the requests in this order. */
-export function answers(...responses: (Response | Promise<Response>)[]) {
+export function answers(...responses: Answer[]) {
   const fetchMock = vi.fn<typeof fetch>();
   for (const response of responses) {
-    fetchMock.mockReturnValueOnce(Promise.resolve(response));
+    fetchMock.mockImplementationOnce(typeof response === 'function' ? response : () => Promise.resolve(response));
   }
   vi.stubGlobal('fetch', fetchMock);
   return fetchMock;
+}
+
+/** The JSON body of a request, counted from 0. */
+export function sentBody(fetchMock: ReturnType<typeof answers>, request: number): unknown {
+  const body = fetchMock.mock.calls[request]?.[1]?.body;
+  return typeof body === 'string' ? JSON.parse(body) : undefined;
 }
 
 export const fileId = '01990000-0000-7000-8000-000000000001';
