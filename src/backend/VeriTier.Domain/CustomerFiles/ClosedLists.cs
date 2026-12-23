@@ -4,6 +4,7 @@ namespace VeriTier.Domain.CustomerFiles;
 public enum CustomerFileStatus
 {
     Draft,
+    Submitted,
 }
 
 public enum DocumentType

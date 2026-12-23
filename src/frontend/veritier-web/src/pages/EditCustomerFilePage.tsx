@@ -1,10 +1,11 @@
 import { useCallback, useState } from 'react';
-import { useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
 import type { GetAccessToken } from '../api/client.ts';
-import { editCustomerFile, getCustomerFile, type CustomerFile } from '../api/customerFiles.ts';
+import { editCustomerFile, getCustomerFile, isDraft, type CustomerFile } from '../api/customerFiles.ts';
 import { useLoad } from '../api/useLoad.ts';
 import { useAuthSession } from '../auth/AuthSession.ts';
 import { LoadStatus } from '../components/LoadStatus.tsx';
+import { Message } from '../components/ui/Message.tsx';
 import { CustomerFileForm } from '../customerFiles/CustomerFileForm.tsx';
 import { PageHeading } from '../layout/PageHeading.tsx';
 import { FileNotFound } from './CustomerFilePage.tsx';
@@ -39,9 +40,23 @@ function Edit({ id }: { id: string }) {
   );
 }
 
+const takeFocus = (element: HTMLElement | null) => element?.focus();
+
 function EditForm({ loaded }: { loaded: CustomerFile }) {
   const { getAccessToken } = useAuthSession();
   const [{ file, reloads }, setCurrent] = useState({ file: loaded, reloads: 0 });
+
+  if (!isDraft(file)) {
+    // After a reload in the form the focus was on a button that is gone.
+    return (
+      <Message tabIndex={-1} ref={reloads > 0 ? takeFocus : undefined}>
+        <p>This file is not a draft any more, so nobody can edit it.</p>
+        <p>
+          <Link to={`/customer-files/${file.id}`}>Open the file</Link>
+        </p>
+      </Message>
+    );
+  }
 
   return (
     <CustomerFileForm

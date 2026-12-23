@@ -38,6 +38,9 @@ public sealed record CustomerFileNotFound : Failure;
 
 public sealed record StaleVersion : Failure;
 
+/// <summary>The customer file was submitted, so it cannot be edited.</summary>
+public sealed record NotADraft : Failure;
+
 public sealed record DuplicateDocument(Guid ExistingId) : Failure;
 
 public sealed record ScreeningListNotFound : Failure;

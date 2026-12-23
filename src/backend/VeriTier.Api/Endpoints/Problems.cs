@@ -14,6 +14,7 @@ internal static class Problems
         CustomerFileNotFound => Problem(StatusCodes.Status404NotFound, "The customer file does not exist.", "customer_file_not_found"),
         StaleVersion => Problem(
             StatusCodes.Status409Conflict, "The customer file changed since it was read.", "stale_version"),
+        NotADraft => Problem(StatusCodes.Status409Conflict, "The customer file is not a draft.", "not_a_draft"),
         DuplicateDocument duplicate => Problem(
             StatusCodes.Status409Conflict,
             "Another customer file has this document.",

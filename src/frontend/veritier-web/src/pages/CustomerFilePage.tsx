@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { canPrepareFiles, useMyAccess } from '../access/MyAccess.tsx';
 import { isRecord, type GetAccessToken } from '../api/client.ts';
-import { getCustomerFile, type CustomerFile } from '../api/customerFiles.ts';
+import { getCustomerFile, isDraft, type CustomerFile } from '../api/customerFiles.ts';
 import { useLoad } from '../api/useLoad.ts';
 import { buttonClass } from '../components/ui/Button.tsx';
 import { LoadStatus } from '../components/LoadStatus.tsx';
@@ -43,7 +43,7 @@ function Detail({ id }: { id: string }) {
       <div role="status">{file && isSaved && <Message>The file was saved.</Message>}</div>
       {file && (
         <>
-          {canEdit && (
+          {canEdit && isDraft(file) && (
             <p>
               <Link to={`/customer-files/${file.id}/edit`} className={buttonClass()}>
                 Edit

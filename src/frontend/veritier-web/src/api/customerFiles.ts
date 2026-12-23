@@ -36,6 +36,9 @@ export interface CustomerFile extends CustomerFileListItem {
   isPoliticallyExposed: boolean;
 }
 
+/** Only a draft can be edited. The api checks it too. */
+export const isDraft = (file: CustomerFile): boolean => file.status === 'Draft';
+
 export interface CustomerFilePage {
   items: CustomerFileListItem[];
   /** The cursor of the next page; null on the last one. */
@@ -125,6 +128,7 @@ export type SaveFailure =
   | NotFound
   | { kind: 'invalidFields'; errors: FieldError[] }
   | { kind: 'staleVersion' }
+  | { kind: 'notADraft' }
   | { kind: 'duplicateDocument'; existingId: string };
 
 const isFieldError = (value: unknown): value is FieldError =>
@@ -148,6 +152,8 @@ async function readSaveFailure(response: Response): Promise<SaveFailure | null> 
         : null;
     case 'stale_version':
       return { kind: 'staleVersion' };
+    case 'not_a_draft':
+      return { kind: 'notADraft' };
     case 'duplicate_document':
       return isId(existingId) ? { kind: 'duplicateDocument', existingId } : null;
     case 'customer_file_not_found':

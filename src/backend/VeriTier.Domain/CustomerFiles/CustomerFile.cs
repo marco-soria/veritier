@@ -58,10 +58,19 @@ public sealed class CustomerFile
             ? Document
             : new InvalidFields(numberField, FieldCodes.Required);
 
+    /// <summary>Only a draft can be edited.</summary>
+    public bool IsEditable => Status == CustomerFileStatus.Draft;
+
     /// <summary>Replaces every field.</summary>
+    /// <exception cref="InvalidOperationException">The file is not editable: the caller did not check it.</exception>
     public void Edit(
         PersonalDetails person, IdentityDocument document, DeclaredRiskData risk, Actor actor, DateTimeOffset now)
     {
+        if (!IsEditable)
+        {
+            throw new InvalidOperationException("Only a draft can be edited.");
+        }
+
         Person = person;
         Document = document;
         Risk = risk;

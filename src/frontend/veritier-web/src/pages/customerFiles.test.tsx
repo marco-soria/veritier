@@ -70,6 +70,17 @@ describe('the detail', () => {
     expect(main).not.toHaveTextContent('Under1000');
   });
 
+  it.each([
+    ['Submitted', 'Submitted'],
+    ['StatusOfANewerRelease', 'Unknown'],
+  ])('offers no edit of a file that is %s', async (status, label) => {
+    answers(accessOf('Analyst'), Response.json({ ...customerFile, status }));
+    renderApp(`/customer-files/${fileId}`, signedIn);
+
+    expect(await screen.findByText(label)).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'Edit' })).not.toBeInTheDocument();
+  });
+
   it('says that a file does not exist, with a way back', async () => {
     answers(accessOf(), Response.json({ code: 'customer_file_not_found' }, { status: 404 }));
     renderApp(`/customer-files/${fileId}`, signedIn);

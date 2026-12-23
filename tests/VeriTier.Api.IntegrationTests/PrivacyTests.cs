@@ -74,6 +74,8 @@ public sealed class PrivacyTests(PostgresFixture postgres)
         await SendFileAsync(HttpMethod.Get, files, null, HttpStatusCode.OK);
         await SendFileAsync(HttpMethod.Put, location, Body(version: 1), HttpStatusCode.Conflict);
         await SendFileAsync(HttpMethod.Post, files, Body(), HttpStatusCode.Conflict);
+        await Database.ExecuteAsync(database, "UPDATE customer_files SET status = 'Submitted'");
+        await SendFileAsync(HttpMethod.Put, location, Body(version: 2), HttpStatusCode.Conflict);
         await SendFileAsync(HttpMethod.Post, files, Body(givenName: "Zyxwina 7"), HttpStatusCode.BadRequest);
         await SendFileAsync(HttpMethod.Post, files, Body()[..^1], HttpStatusCode.BadRequest);
         // The value where a boolean belongs, as a property name and as half of a surrogate pair.
