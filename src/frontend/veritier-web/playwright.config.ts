@@ -14,6 +14,8 @@ export default defineConfig({
   projects: [
     // The Vite server with the real api in Development.
     { name: 'app', testDir: 'e2e/app' },
+    // The same database after the seed command.
+    { name: 'seeded', testDir: 'e2e/seeded' },
     // The production container with a mocked Entra.
     { name: 'image', testDir: 'e2e/image' },
   ],

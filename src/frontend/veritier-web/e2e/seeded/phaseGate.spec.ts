@@ -1,0 +1,79 @@
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { check, signInAs } from '../app/support.ts';
+
+// scripts/e2e.ps1 runs these after the other tests, on the same database, once it has run the seed command.
+
+const entries = (page: Page) => page.getByRole('main').getByRole('listitem');
+const tier = (page: Page) => page.getByText(/^(Simplified|Standard|Enhanced), \d+ points$/);
+
+/** The newest Enhanced file with a strong hit, and the reference of that hit. */
+async function findPlanted(request: APIRequestContext) {
+  const { accessToken } = (await (await request.post('/dev/token', { data: { user: 'guest' } })).json()) as {
+    accessToken: string;
+  };
+  const get = async (path: string): Promise<unknown> =>
+    (
+      await request.get(`/api/v1/customer-files${path}`, { headers: { Authorization: `Bearer ${accessToken}` } })
+    ).json();
+  const { items } = (await get('?tier=Enhanced')) as { items: { id: string }[] };
+  for (const { id } of items) {
+    const { run } = (await get(`/${id}/assessment`)) as { run: { hits: { reference: string; strength: string }[] } };
+    const strong = run.hits.find((hit) => hit.strength === 'Strong');
+    if (strong) {
+      return { id, reference: strong.reference };
+    }
+  }
+  throw new Error('No Enhanced file on the first page has a strong hit.');
+}
+
+async function filterBy(page: Page, label: string, value: string) {
+  await page.getByLabel(label).selectOption(value);
+  await page.getByRole('button', { name: 'Apply' }).click();
+}
+
+test('an analyst finds a planted file by its tier and submits a seeded draft; a guest reads the same', async ({
+  page,
+  request,
+}) => {
+  const planted = await findPlanted(request);
+  await signInAs(page, 'Analyst', '/customer-files');
+  await filterBy(page, 'Tier', 'Enhanced');
+  await expect(page.getByText('First 50 files shown.')).toBeVisible();
+  await expect(entries(page)).toHaveCount(50);
+  await expect(entries(page).filter({ hasText: 'Enhanced tier' })).toHaveCount(50);
+  await check(page);
+  await page.locator(`a[href="/customer-files/${planted.id}"]`).click();
+  const hit = page.getByRole('listitem').filter({ hasText: planted.reference });
+  await expect(hit).toContainText('Strong hit');
+  await expect(tier(page)).toHaveText(/^Enhanced/);
+
+  // Back keeps the filter.
+  await page.goBack();
+  await expect(page).toHaveURL('/customer-files?tier=Enhanced');
+  await expect(entries(page)).toHaveCount(50);
+  await page.getByRole('button', { name: 'Show more' }).click();
+  await expect(page.getByText(/ more files? shown\.$/)).toBeVisible();
+  await expect(entries(page).filter({ hasNotText: 'Enhanced tier' })).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await expect(page).toHaveURL('/customer-files');
+  await expect(page.getByLabel('Tier')).toHaveValue('');
+  await filterBy(page, 'Status', 'Draft');
+  // The newest files are the seeded ones.
+  await expect(page).toHaveURL('/customer-files?status=Draft');
+  await expect(page.getByText('First 50 files shown.')).toBeVisible();
+  await expect(entries(page).filter({ hasNotText: 'Draft' })).toHaveCount(0);
+  await entries(page).getByRole('link').first().click();
+  await page.getByRole('button', { name: 'Submit' }).click();
+  await page.getByRole('button', { name: 'Yes, submit it' }).click();
+  await expect(page.getByText('The file was submitted.')).toBeFocused();
+  const result = (await tier(page).textContent()) ?? '';
+  const draft = new URL(page.url()).pathname;
+
+  await signInAs(page, 'Guest', draft);
+  await expect(tier(page)).toHaveText(result);
+  await expect(page.getByRole('button', { name: 'Submit' })).toHaveCount(0);
+  await signInAs(page, 'Guest', '/customer-files?tier=Enhanced');
+  await page.locator(`a[href="/customer-files/${planted.id}"]`).click();
+  await expect(hit).toContainText('Strong hit');
+});
