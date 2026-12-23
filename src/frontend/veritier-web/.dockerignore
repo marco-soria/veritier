@@ -1,0 +1,13 @@
+# Only what the build needs.
+*
+!docker
+!public
+!src
+!vite
+!index.html
+!redirect.html
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!tsconfig*.json
+!vite.config.ts
