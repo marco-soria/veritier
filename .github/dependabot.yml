@@ -1,9 +1,13 @@
 version: 2
 updates:
+  # PR titles become commit messages: the prefix gives "chore(deps): ...".
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: monthly
+    commit-message:
+      prefix: chore
+      include: scope
     groups:
       github-actions:
         patterns: ["*"]
@@ -12,6 +16,9 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    commit-message:
+      prefix: chore
+      include: scope
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
@@ -20,11 +27,18 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    commit-message:
+      prefix: chore
+      include: scope
+    cooldown:
+      default-days: 3
     groups:
       nuget:
         patterns: ["*"]
         update-types: [minor, patch]
     ignore:
+      # Follows the Aspire CLI on the development machine (VT-D-028).
+      - dependency-name: "Aspire.*"
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
 
@@ -33,6 +47,9 @@ updates:
     directory: /src/frontend/veritier-web
     schedule:
       interval: monthly
+    commit-message:
+      prefix: chore
+      include: scope
     # pnpm refuses packages younger than this (minimumReleaseAge).
     cooldown:
       default-days: 3
@@ -44,15 +61,21 @@ updates:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
 
-  # The pnpm image and packageManager in package.json carry the same version: change both in one PR.
   - package-ecosystem: docker
     directory: /src/frontend/veritier-web
     schedule:
       interval: monthly
+    commit-message:
+      prefix: chore
+      include: scope
+    cooldown:
+      default-days: 3
+    # No update-types: they would leave digest-only updates out of the group.
     groups:
       docker:
         patterns: ["*"]
-        update-types: [minor, patch]
     ignore:
+      # The image and packageManager in package.json carry the same version: change both by hand in one PR.
+      - dependency-name: "pnpm/pnpm"
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]

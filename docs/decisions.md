@@ -86,3 +86,16 @@ This file is append-only, and CI checks it: the version on the base branch must 
 | --- | --- | --- |
 | VT-R-007 | GitHub may raise no security alerts for a pnpm 12 lockfile written as two YAML documents | `pnpm audit` in CI; monthly servicing |
 | VT-R-008 | CI cannot run a real Entra sign-in, so a tenant change can break it unseen | Partly covered by VT-D-049, which finds faults in the app, its headers and its configuration, but not in the tenant. The owner repeats the table in `docs/runbooks/entra-setup.md` after each deploy that touches sign-in |
+
+## 2026-12-22, dependency maintenance
+
+| ID | Decision | Notes |
+| --- | --- | --- |
+| VT-D-050 | Dependabot ignores `Aspire.*` and the pnpm image; both are updated by hand | Follows VT-D-028 and VT-D-035; `docs/runbooks/dependency-updates.md` |
+| VT-D-051 | Docker updates are one PR, digest-only updates included; NuGet and Docker versions wait 3 days, like npm; every Dependabot title starts with `chore(deps)` or `chore(deps-dev)` | Extends VT-D-020 and VT-D-041 |
+| VT-D-052 | Base images are pinned by the digest of the multi-platform index, and every image build passes `--platform linux/amd64`; the web image smoke checks the result | The earlier pins were amd64 manifests, so Dependabot proposed the index of the same tag as an update. Applies to the Brief #04 builds too |
+| VT-D-053 | OpenTelemetry 1.22.0 and xunit.v3 4.0.4; Aspire stays at 17.0.1 | The api's resource attributes were compared on 1.21.0 and 1.22.0 |
+
+| ID | Risk | Mitigation |
+| --- | --- | --- |
+| VT-R-009 | The ignore rules also hide security updates for Aspire and the pnpm image | Monthly manual check in the runbook; CI fails on High and Critical NuGet advisories |
