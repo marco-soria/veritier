@@ -44,8 +44,9 @@ internal static class CustomerFileEndpoints
             .RequireAuthorization(Policies.SignedIn)
             .WithNoStore();
 
-        endpoints.MapGet(Path, async (Guid? after, ListCustomerFiles list, CancellationToken cancellationToken) =>
-            TypedResults.Ok(await list.ExecuteAsync(after, cancellationToken)))
+        endpoints.MapGet(Path, async (
+                string? status, string? tier, Guid? after, ListCustomerFiles list, CancellationToken cancellationToken) =>
+            Answer(await list.ExecuteAsync(status, tier, after, cancellationToken)))
             .RequireAuthorization(Policies.SignedIn)
             .WithNoStore();
     }

@@ -1,6 +1,7 @@
 #!/usr/bin/env pwsh
 # End-to-end tests with development sign-in: a throwaway PostgreSQL container, the api in Development and the Vite server
-# on free ports, then Playwright. Runs the same way on Windows and in CI, and always stops what it started.
+# on free ports, then Playwright; then the seed command and the tests of the seeded database. Runs the same way on
+# Windows and in CI, and always stops what it started.
 # It does not use the AppHost, so the owner's Entra secrets play no part.
 # First run on a machine: `pnpm install` and `pnpm exec playwright install chromium` in src/frontend/veritier-web.
 [CmdletBinding()]
@@ -64,11 +65,12 @@ try {
     $databasePort = ((docker port $container 5432) | Select-Object -First 1).Split(':')[-1]
 
     $apiUrl = "http://localhost:$(Get-FreePort)"
-    Start-Logged 'api' 'dotnet' @('bin/Debug/net10.0/VeriTier.Api.dll') $apiProject @{
+    $apiSettings = @{
         ASPNETCORE_ENVIRONMENT       = 'Development'
         ASPNETCORE_URLS              = $apiUrl
         ConnectionStrings__veritier  = "Host=127.0.0.1;Port=$databasePort;Database=veritier;Username=postgres"
     }
+    Start-Logged 'api' 'dotnet' @('bin/Debug/net10.0/VeriTier.Api.dll') $apiProject $apiSettings
     Wait-Until 'the api' { Test-Url "$apiUrl/health" }
 
     $webPort = Get-FreePort
@@ -78,8 +80,19 @@ try {
     Wait-Until 'the web app' { Test-Url $env:E2E_BASE_URL }
 
     Push-Location $web
-    try { pnpm run e2e --project=app } finally { Pop-Location }
-    if ($LASTEXITCODE -ne 0) { throw 'The end-to-end tests failed.' }
+    try {
+        pnpm run e2e --project=app
+        if ($LASTEXITCODE -ne 0) { throw 'The end-to-end tests failed.' }
+
+        # Beside the running api, as in production. It needs the list that the tests published.
+        $seed = Start-Process 'dotnet' -ArgumentList 'bin/Debug/net10.0/VeriTier.Api.dll', 'seed' -NoNewWindow -Wait `
+            -PassThru -WorkingDirectory $apiProject -Environment $apiSettings
+        if ($seed.ExitCode -ne 0) { throw "The seed command ended with $($seed.ExitCode)." }
+
+        pnpm run e2e --project=seeded
+        if ($LASTEXITCODE -ne 0) { throw 'The end-to-end tests of the seeded database failed.' }
+    }
+    finally { Pop-Location }
     $passed = $true
 }
 finally {

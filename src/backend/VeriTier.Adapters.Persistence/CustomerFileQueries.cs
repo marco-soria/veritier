@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using VeriTier.Application.CustomerFiles;
+using VeriTier.Domain.CustomerFiles;
+using VeriTier.Domain.RiskScoring;
 
 namespace VeriTier.Adapters.Persistence;
 
@@ -30,9 +32,19 @@ internal sealed class CustomerFileQueries(VeriTierDbContext database) : ICustome
         }).SingleOrDefaultAsync(cancellationToken);
 
     public async Task<IReadOnlyList<CustomerFileListItem>> ListAsync(
-        Guid? after, int count, CancellationToken cancellationToken)
+        CustomerFileStatus? status, DueDiligenceTier? tier, Guid? after, int count, CancellationToken cancellationToken)
     {
         var files = database.CustomerFiles.AsNoTracking();
+        if (status is not null)
+        {
+            files = files.Where(file => file.Status == status);
+        }
+
+        if (tier is not null)
+        {
+            files = files.Where(file => file.Tier == tier);
+        }
+
         if (after is { } cursor)
         {
             files = files.Where(file => file.Id < cursor);

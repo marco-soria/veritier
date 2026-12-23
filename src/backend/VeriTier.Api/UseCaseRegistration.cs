@@ -15,6 +15,7 @@ internal static class UseCaseRegistration
             .AddScoped<EditCustomerFile>()
             .AddScoped<SubmitCustomerFile>()
             .AddScoped<GetCustomerFile>()
+            .AddScoped<FindCustomerFileByDocument>()
             .AddScoped<ListCustomerFiles>()
             .AddScoped<GetAssessment>()
             .AddScoped<GetRiskPolicy>()

@@ -22,6 +22,8 @@ internal sealed class DevelopmentTokenIssuer
         ["guest"] = (new Guid("00000000-0000-4000-8000-000000000005"), []),
     };
 
+    public static IEnumerable<Guid> UserIds => _identities.Values.Select(identity => identity.UserId);
+
     public SymmetricSecurityKey SigningKey { get; } = new(RandomNumberGenerator.GetBytes(32));
 
     /// <summary>Null when the user is not a development identity.</summary>

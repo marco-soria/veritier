@@ -1,5 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
-import { expectNoViolations, newDocumentNumber, secondAnalyst, signInAs, syntheticFile, tabTo } from './support.ts';
+import {
+  check,
+  expectNoViolations,
+  newDocumentNumber,
+  secondAnalyst,
+  signInAs,
+  syntheticFile,
+  tabTo,
+} from './support.ts';
 
 const heading = (page: Page) => page.getByRole('heading', { level: 1 });
 const save = (page: Page) => page.getByRole('button', { name: 'Save' }).click();
@@ -195,6 +203,44 @@ test('"Show more" shows each file once', async ({ page, request }) => {
   const shown = await links.evaluateAll((all) => all.map((link) => link.getAttribute('href')?.split('/').at(-1)));
   expect(new Set(shown).size).toBe(shown.length);
   expect(shown).toEqual(expect.arrayContaining(created));
+});
+
+test('the filters work with the keyboard and stay in the address', async ({ page, request }) => {
+  await (await secondAnalyst(request)).create();
+  await signInAs(page, 'Guest', '/customer-files');
+  const shown = page.getByText(/files? shown\.$/);
+  await expect(shown).toBeVisible();
+
+  await tabTo(page.getByLabel('Status'));
+  await page.keyboard.type('Draft');
+  await tabTo(page.getByRole('button', { name: 'Apply' }));
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL('/customer-files?status=Draft');
+  await expect(page.getByRole('button', { name: 'Apply' })).toBeFocused();
+  // The address changes just before the page does, and a choice made in between would be lost.
+  await expect(page.getByRole('button', { name: 'Clear filters' })).toBeVisible();
+  await expect(shown).toBeVisible();
+
+  await page.getByLabel('Tier').selectOption('Enhanced');
+  await page.getByRole('button', { name: 'Apply' }).click();
+  await expect(page.getByText(/^No customer files match these filters/)).toBeVisible();
+  await expect(page).toHaveURL('/customer-files?status=Draft&tier=Enhanced');
+  await check(page);
+
+  await page.goBack();
+  await expect(page.getByLabel('Tier')).toHaveValue('');
+  await expect(page.getByLabel('Status')).toHaveValue('Draft');
+  await expect(shown).toBeVisible();
+
+  // Development sign-in does not survive a reload; the address does.
+  await page.reload();
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Guest', exact: true }).click();
+  await expect(page.getByLabel('Status')).toHaveValue('Draft');
+  await expect(page).toHaveURL('/customer-files?status=Draft');
+
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await expect(page).toHaveURL('/customer-files');
 });
 
 for (const colorScheme of ['light', 'dark'] as const) {

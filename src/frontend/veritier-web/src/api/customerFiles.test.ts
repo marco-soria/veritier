@@ -24,6 +24,18 @@ describe('listCustomerFiles', () => {
     ]);
   });
 
+  it('sends the filters with and without a cursor', async () => {
+    const empty = () => Response.json({ items: [], next: null });
+    const fetchMock = answers(empty(), empty());
+
+    await listCustomerFiles(token, undefined, undefined, { tier: 'Enhanced' });
+    await listCustomerFiles(token, undefined, fileId, { status: 'Submitted', tier: 'Enhanced' });
+    expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([
+      '/api/v1/customer-files?tier=Enhanced',
+      `/api/v1/customer-files?status=Submitted&tier=Enhanced&after=${fileId}`,
+    ]);
+  });
+
   it.each([
     [null],
     [[]],

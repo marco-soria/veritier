@@ -194,6 +194,15 @@ try {
         $users = @(docker top (Get-Container $service) -eo pid,uid | Select-Object -Skip 1 | ForEach-Object { $_.Trim().Split()[-1] })
         Check "$service runs as a non-root user" ($users.Count -gt 0 -and $users -notcontains '0') "($users)"
     }
+    # A second process beside the api, as the owner starts it on the server (docs/runbooks/demo-data.md). There is no list yet.
+    $user = Get-State 'api' '{{ .Config.User }}'
+    Check 'docker exec runs in the api container as its non-root user' ($user -and $user -notin '0', 'root') "($user)"
+    $answer = "$(docker exec (Get-Container 'api') dotnet VeriTier.Api.dll seed --dry-run 2>&1)"
+    Check 'seed --dry-run without a list refuses with exit code 1' (
+        $LASTEXITCODE -eq 1 -and $answer.StartsWith('Refused: no screening list is published.')) "($LASTEXITCODE $answer)"
+    $answer = "$(docker exec (Get-Container 'api') dotnet VeriTier.Api.dll synthetic 2>&1)"
+    Check 'An unknown command shows the usage with exit code 2' (
+        $LASTEXITCODE -eq 2 -and $answer.StartsWith('Usage:')) "($LASTEXITCODE $answer)"
     foreach ($path in '/version.json', '/api/v1/version') {
         $response = Get-Url $path
         $content = $response.Content -is [byte[]] ? [Text.Encoding]::UTF8.GetString($response.Content) : $response.Content

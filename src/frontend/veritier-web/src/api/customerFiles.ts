@@ -86,13 +86,28 @@ function parsePage(body: unknown): CustomerFilePage | null {
   return Array.isArray(items) && items.every(isListItem) && (next === null || isId(next)) ? { items, next } : null;
 }
 
-/** Newest first. Pass the cursor of the last page for the one after it. */
+/** Codes of the closed lists. A missing one does not filter. */
+export interface CustomerFileFilters {
+  status?: string | undefined;
+  tier?: string | undefined;
+}
+
+/** Newest first. Pass the cursor of the last page for the one after it, with the same filters. */
 export const listCustomerFiles = (
   getAccessToken: GetAccessToken,
   signal?: AbortSignal,
   after?: string,
-): Promise<ApiResult<CustomerFilePage>> =>
-  send({ path: after ? `${path}?after=${after}` : path, getAccessToken, signal, parse: parsePage });
+  { status, tier }: CustomerFileFilters = {},
+): Promise<ApiResult<CustomerFilePage>> => {
+  const query = new URLSearchParams();
+  for (const [name, value] of Object.entries({ status, tier, after })) {
+    if (value) {
+      query.set(name, value);
+    }
+  }
+  const search = query.toString();
+  return send({ path: search ? `${path}?${search}` : path, getAccessToken, signal, parse: parsePage });
+};
 
 export const getCustomerFile = (
   id: string,

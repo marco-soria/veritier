@@ -251,10 +251,106 @@ public sealed class CustomerFileTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task List_EachFilterAloneAndTogether_PagesThroughItsFilesOnly()
+    {
+        // The rows are the subject here, not how they came to be.
+        await CreateAsync("ZZ000001");
+        await Database.ExecuteAsync(_database, """
+            CREATE TEMP TABLE copies AS SELECT customer_files.* FROM customer_files, generate_series(1, 180);
+            UPDATE copies SET id = uuidv7(), document_fingerprint = sha256(gen_random_uuid()::text::bytea);
+            WITH numbered AS (SELECT id, row_number() OVER (ORDER BY id) % 3 AS remainder FROM copies)
+            UPDATE copies SET status = 'Submitted', points = 5, tier = CASE remainder WHEN 0 THEN 'Enhanced' ELSE 'Standard' END
+            FROM numbered WHERE numbered.id = copies.id AND remainder < 2;
+            INSERT INTO customer_files SELECT * FROM copies;
+            """);
+
+        foreach (var (query, condition, pages) in new[]
+        {
+            ("status=Draft", "status = 'Draft'", new[] { 50, 11 }),
+            ("status=Submitted", "status = 'Submitted'", [50, 50, 20]),
+            ("tier=Enhanced", "tier = 'Enhanced'", [50, 10]),
+            ("status=Submitted&tier=Standard", "tier = 'Standard'", [50, 10]),
+            ("status=Draft&tier=Enhanced", "false", [0]),
+        })
+        {
+            var sizes = new List<int>();
+            var seen = new List<Guid>();
+            Guid? next = null;
+            do
+            {
+                var page = await GetAsync($"{Files}?{query}" + (next is null ? string.Empty : $"&after={next}"));
+                seen.AddRange(page["items"]!.AsArray().Select(item => (Guid)item!["id"]!));
+                sizes.Add(page["items"]!.AsArray().Count);
+                next = (Guid?)page["next"];
+            }
+            while (next is not null);
+
+            Assert.Equal(pages, sizes);
+            Assert.Equal(string.Join(',', seen), await Database.ScalarAsync<string>(_database,
+                $"SELECT coalesce(string_agg(id::text, ',' ORDER BY id DESC), '') FROM customer_files WHERE {condition}"));
+        }
+    }
+
+    [Theory]
+    [InlineData("status=draft", "status:invalid")]
+    [InlineData("status=0", "status:invalid")]
+    [InlineData("tier=Enhanced&tier=Standard", "tier:invalid")]
+    [InlineData("tier=", "tier:required")]
+    [InlineData("status=Synthetic&tier=Synthetic", "status:invalid,tier:invalid")]
+    public async Task List_UnknownFilter_Is400WithItsFieldCodeAndWithoutTheValue(string query, string expected)
+    {
+        using var response = await _analyst.GetAsync(Relative($"{Files}?{query}"), _cancellationToken);
+
+        var problem = await ProblemAsync(response, HttpStatusCode.BadRequest, "invalid_fields");
+        Assert.Equal(expected, string.Join(',', problem["errors"]!.AsArray().Select(error => $"{error!["field"]}:{error["code"]}")));
+        Assert.DoesNotContain("Synthetic", problem.ToJsonString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task List_AfterThatIsNotAnId_IsAMalformedRequest() => await ProblemAsync(
         await _analyst.GetAsync(Relative($"{Files}?after=synthetic"), _cancellationToken),
         HttpStatusCode.BadRequest,
         "malformed_request");
+
+    /// <summary>As the end-to-end tests do. PostgreSQL is shared with other apps, so the api must not take its connections.</summary>
+    [Fact]
+    public async Task Create_ManyAtOnce_AllSucceedWithinThePoolLimit()
+    {
+        const int limit = 20;
+        const int count = 105;
+        await using var holder = await Database.OpenAsync(_database);
+        await using (var take = new NpgsqlCommand($"SELECT pg_advisory_lock({UnitOfWork.AdvisoryLockKey})", holder))
+        {
+            await take.ExecuteNonQueryAsync(_cancellationToken);
+        }
+
+        // No commit can end before the lock is free, so every request that gets a connection keeps it.
+        var running = Enumerable.Range(0, count).Select(index => Task.Run(
+            () => _analyst.PostAsJsonAsync(Files, SyntheticFile.Body($"ZZ{index:000000}"), _cancellationToken), _cancellationToken)).ToArray();
+        var connections = $"SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND pid NOT IN (pg_backend_pid(), {holder.ProcessID})";
+        while (await Database.ScalarAsync<long>(_database, connections + " AND wait_event_type = 'Lock'") < limit)
+        {
+            Assert.DoesNotContain(running, task => task.IsCompleted);
+            await Task.Delay(50, _cancellationToken);
+        }
+
+        // Time for a pool without the limit to grow.
+        await Task.Delay(500, _cancellationToken);
+        Assert.Equal(limit, await Database.ScalarAsync<long>(_database, connections));
+        await holder.DisposeAsync();
+
+        foreach (var response in await Task.WhenAll(running))
+        {
+            using (response)
+            {
+                Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            }
+        }
+
+        // Idle connections stay open, so a later peak would still show.
+        Assert.Equal(limit, await Database.ScalarAsync<long>(_database, connections));
+        await AssertChainAsync(count);
+    }
 
     [Fact]
     public async Task Create_SameDocumentTwiceAtOnce_OneIsSavedAndTheOtherGetsItsId()

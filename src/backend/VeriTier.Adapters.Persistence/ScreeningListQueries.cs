@@ -45,6 +45,8 @@ internal sealed class ScreeningListQueries(VeriTierDbContext database) : IScreen
             OtherNames = entry.OtherNames.Select(name => name.Value).ToList(),
             DateOfBirth = entry.DateOfBirth,
             Nationalities = entry.Nationalities.Select(country => country.Code).ToList(),
-        }).ToListAsync(cancellationToken);
+        })
+            // Other names times nationalities is one or two rows per entry, for one page.
+            .AsSingleQuery().ToListAsync(cancellationToken);
     }
 }

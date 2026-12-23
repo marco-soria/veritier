@@ -1,4 +1,5 @@
 using VeriTier.Domain.CustomerFiles;
+using VeriTier.Domain.RiskScoring;
 
 namespace VeriTier.Application.CustomerFiles;
 
@@ -16,6 +17,7 @@ public interface ICustomerFileQueries
 {
     Task<CustomerFileDetails?> GetAsync(Guid id, CancellationToken cancellationToken);
 
-    /// <summary>Newest first, starting after <paramref name="after"/> or at the newest file.</summary>
-    Task<IReadOnlyList<CustomerFileListItem>> ListAsync(Guid? after, int count, CancellationToken cancellationToken);
+    /// <summary>Newest first, starting after <paramref name="after"/> or at the newest file. A null filter lets all pass.</summary>
+    Task<IReadOnlyList<CustomerFileListItem>> ListAsync(
+        CustomerFileStatus? status, DueDiligenceTier? tier, Guid? after, int count, CancellationToken cancellationToken);
 }

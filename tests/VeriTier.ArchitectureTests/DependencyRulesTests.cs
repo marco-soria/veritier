@@ -14,12 +14,13 @@ public sealed class DependencyRulesTests
     private const string Api = "VeriTier.Api";
     private const string Persistence = "VeriTier.Adapters.Persistence";
     private const string ScreeningLists = "VeriTier.Adapters.ScreeningLists";
+    private const string DemoData = "VeriTier.Adapters.DemoData";
     private const string AppHost = "VeriTier.AppHost";
 
     private static readonly string[] _persistencePackages = ["Microsoft.EntityFrameworkCore", "Npgsql", "EFCore."];
 
     // The AppHost is an orchestration project that no code references, so only its project file is checked.
-    private static readonly string[] _assemblies = [Domain, Application, Api, Persistence, ScreeningLists];
+    private static readonly string[] _assemblies = [Domain, Application, Api, Persistence, ScreeningLists, DemoData];
 
     public static TheoryData<string> Assemblies => [.. _assemblies];
 
@@ -62,6 +63,15 @@ public sealed class DependencyRulesTests
         Assert.Empty(AllReferences(name)
             .Where(reference => reference.StartsWith("VeriTier.", StringComparison.Ordinal))
             .Except([Application, Domain]));
+
+    [Theory]
+    [MemberData(nameof(Projects))]
+    public void DemoData_IsReferenced_OnlyByApi(string name) =>
+        Assert.Equal(name == Api, ProjectFile(name).References.Contains(DemoData));
+
+    [Fact]
+    public void DemoData_References_NoPackages() =>
+        Assert.Equal([Application], ProjectFile(DemoData).References);
 
     [Theory]
     [MemberData(nameof(Projects))]
