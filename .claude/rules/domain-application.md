@@ -12,6 +12,10 @@ The dependency rules are in `AGENTS.md`; the reasons are in ADR-0001 and ADR-000
 - Declare a port next to the use cases that need it, in Application, and name it after the need, not the technology.
 - Return a Result for expected failures (validation, a refused transition, a four-eyes refusal). Throw only for bugs and
   infrastructure faults.
+- Hold personal values in classes, never in records: a record's `ToString()` prints every member.
+- Give an invalid field a code from `FieldCodes`, never text or the value. Closed lists match by exact name.
+- Cut every stored time with `StoredTime.Cut`, so an answer equals the next read.
+- Pass an `AuditFact` to `IUnitOfWork.CommitAsync` for every change (ADR-0010).
 - Take the time from `TimeProvider` or the clock port. Never call `DateTime.UtcNow` or `DateTimeOffset.UtcNow`.
 - Keep domain services deterministic: the same file, list version and policy version always give the same result. No
   I/O, randomness or culture-dependent string operations.

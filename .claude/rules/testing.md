@@ -8,6 +8,7 @@ paths:
 - Name tests `Method_Scenario_ExpectedResult`.
 - Run database tests on PostgreSQL through Testcontainers. Never use an in-memory provider.
 - Do not mock `DbContext`. Test the adapter against the database, or replace the port.
+- To test a race, make the requests wait with `Database.RaceAsync`; do not rely on timing.
 - Use obviously synthetic values in test data and snapshots.
 - Give every threshold a boundary table: just below, exactly at and just above. This covers the name-match score, the
   risk score bands and the 18+ check.

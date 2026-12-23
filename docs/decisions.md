@@ -123,3 +123,22 @@ This file is append-only, and CI checks it: the version on the base branch must 
 | ID | Decision | Notes |
 | --- | --- | --- |
 | VT-D-062 | VeriTier is live at `veritier.marcosoria.dev` and every green merge to `main` deploys. Contract rows 14 and 16–18 are done, so the exit gate of Phase 1 is met | Release `c366670`: `verify-release` 8/8 by hand and from CI, sign-in passed for the three roles and a guest, restore drill MATCH (1 table, 1 row), freshness 4/4, monitor DOWN and UP received. Closes VT-R-011. The drill is repeated when the database holds customer files |
+
+## 2026-12-22, Brief #05
+
+| ID | Decision | Notes |
+| --- | --- | --- |
+| VT-D-063 | Phase 2 is delivered in five slices, Briefs #05–#09; Submit arrives with the risk policy | No file is `Submitted` without screening and assessment |
+| VT-D-064 | One file per document; the issuing country is captured to tell documents apart | ADR-0009; changes baseline section 4 |
+| VT-D-065 | Fingerprint: HMAC-SHA256 with a key from the environment, without rotation | ADR-0009; completes VT-D-010 |
+| VT-D-066 | A preparer is anyone who created or edited the file | Refines VT-D-008 |
+| VT-D-067 | A commit requires its audit fact; appends are serialized with an advisory lock; `TRUNCATE` is rejected too | ADR-0010; completes VT-D-009 |
+| VT-D-068 | Drafts are complete and valid; edits carry a version; failures are codes per field. A body or parameter that cannot be read is a 400 with `malformed_request` and no fields | |
+| VT-D-069 | Closed lists for occupation, volume, source of funds and document type | Their weights come in Brief #08 |
+| VT-D-070 | When two edits of one version add the same new preparer, PostgreSQL reports the preparer's key; it is answered as a stale version | EF Core inserts the preparer before it updates the file |
+
+| ID | Risk | Mitigation |
+| --- | --- | --- |
+| VT-R-012 | Losing the document hash key ends duplicate detection for existing files | Password manager; ADR-0009 |
+| VT-R-013 | Whoever has both the key and the database can recover document numbers by trying them | The key never sits in the database, its backups or the repository; all data is synthetic |
+| VT-R-014 | Audited writes run one at a time | Short transactions; measured with the seed data in Brief #09 |
