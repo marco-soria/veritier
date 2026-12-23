@@ -61,12 +61,12 @@ test('a weak hit goes from the queue to dismissed', async ({ page, request }) =>
   await check(page);
 
   await start(page);
-  await find(page, 'Another person', 'Different name');
+  await find(page, 'Another person', 'Different date of birth');
   await check(page);
   await finish(page, 'Yes, dismiss it');
 
   await expect(page.getByText('The case was dismissed.')).toBeFocused();
-  await expect(page.getByText(/because of a different name/).first()).toBeVisible();
+  await expect(page.getByText(/because of a different date of birth/).first()).toBeVisible();
   await expect(page.getByRole('button', { name: /the case/ })).toHaveCount(0);
   await check(page);
 

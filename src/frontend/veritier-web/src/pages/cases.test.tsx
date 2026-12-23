@@ -270,6 +270,28 @@ describe('finishing', () => {
     );
   });
 
+  it('offers no different name when the names are equal, and shows it beside the score', async () => {
+    const [first] = reviewCase.hits;
+    await openCase({ ...startedCase, hits: [{ ...first, sameName: true, score: 1 }] }, ['Analyst']);
+    await choose('SAN-0001', /false positive/);
+
+    expect(screen.getByRole('row', { name: /^Name\s*Same, score 1\.0000/ })).toBeVisible();
+    expect(reasonsOf('SAN-0001')).toEqual(['Choose…', 'Different date of birth']);
+    expect(screen.getByLabelText('Why is SAN-0001 another person?')).toHaveAccessibleDescription(
+      /The name is the same, so it cannot be a reason/,
+    );
+  });
+
+  it('says that only two answers are possible when no reason is left', async () => {
+    const [, second] = reviewCase.hits;
+    await openCase({ ...startedCase, hits: [{ ...second, sameName: true, score: 1 }] }, ['Analyst']);
+
+    const group = screen.getByRole('radiogroup', { name: 'What is PEP-0002?' });
+    expect(group).toHaveAccessibleDescription(/The name is the same.*so only two answers are possible/);
+    expect(within(group).getAllByRole('radio')).toHaveLength(2);
+    expect(within(group).queryByRole('radio', { name: /false positive/ })).not.toBeInTheDocument();
+  });
+
   it('needs every answer first', async () => {
     const { fetchMock } = await openCase(startedCase, ['Analyst']);
     await choose('SAN-0001', /false positive/);

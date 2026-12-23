@@ -2,6 +2,7 @@ using System.Reflection;
 using VeriTier.Domain;
 using VeriTier.Domain.Cases;
 using VeriTier.Domain.RiskScoring;
+using VeriTier.Domain.Screening;
 
 namespace VeriTier.UnitTests.Cases;
 
@@ -35,7 +36,15 @@ public sealed class ReviewCaseEvidenceTests
     public ReviewCaseEvidenceTests()
     {
         var file = SyntheticCustomer.File();
-        var run = SyntheticCustomer.Run(file, strong: 1, weak: 1);
+        // The name of the weak one has one more part, so a different name can be the reason.
+        var list = ScreeningListVersion.Publish(
+            Guid.NewGuid(), 7, "test", new DateOnly(2026, 12, 1),
+            [
+                .. SyntheticCustomer.List(strong: 1).Entries,
+                ScreeningEntry.Create("WEAK-1", "Pep", "Zorvan Quillmar Besomiro", [], null, []),
+            ],
+            SyntheticCustomer.Now);
+        var run = ScreeningRun.Screen(Guid.NewGuid(), file, list, SyntheticCustomer.Now);
         var assessment = RiskAssessment.Assess(
             new Guid("00000000-0000-4000-8000-0000000000d1"), file, run, SyntheticCustomer.Now);
         var reviewer = new Actor(new Guid("00000000-0000-4000-8000-0000000000a2"), [Role.Reviewer]);
@@ -48,7 +57,7 @@ public sealed class ReviewCaseEvidenceTests
             new() { Reference = "STRONG-1", Finding = HitFinding.ConfirmedMatch, Reason = null },
         ];
         Assert.Null(_case.Finish(
-            2, findings, run, assessment, SyntheticCustomer.List(1, 1), reviewer, SyntheticCustomer.Now.AddHours(2)));
+            2, findings, run, assessment, list, reviewer, SyntheticCustomer.Now.AddHours(2)));
     }
 
     /// <summary>The status and the version move on after the end of the work, and the trail has the time of the opening.</summary>

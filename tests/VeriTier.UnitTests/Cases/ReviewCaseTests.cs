@@ -122,7 +122,7 @@ public sealed class ReviewCaseTests
         {
             Reference = $"WEAK-{index + 1}",
             Finding = finding,
-            Reason = finding == HitFinding.FalsePositive ? FalsePositiveReason.DifferentName : null,
+            Reason = finding == HitFinding.FalsePositive ? FalsePositiveReason.DifferentDateOfBirth : null,
         })]));
 
         Assert.Equal(expected, work.Case.Outcome);
@@ -151,17 +151,14 @@ public sealed class ReviewCaseTests
 
     [Theory]
     // The customer was born on 1990-02-03 and is from PE.
-    [InlineData("1980-01-01", "CL", FalsePositiveReason.DifferentName, null)]
     [InlineData("1980-01-01", "CL", FalsePositiveReason.DifferentDateOfBirth, null)]
     [InlineData("1980-01-01", "CL", FalsePositiveReason.DifferentNationality, null)]
-    [InlineData("1990-02-03", "PE", FalsePositiveReason.DifferentName, null)]
     [InlineData("1990-02-03", "CL", FalsePositiveReason.DifferentDateOfBirth, FieldCodes.SameValue)]
     [InlineData("1990-02-03", "CL", FalsePositiveReason.DifferentNationality, null)]
     [InlineData("1980-01-01", "CL PE", FalsePositiveReason.DifferentNationality, FieldCodes.SameValue)]
     [InlineData("1980-01-01", "CL PE", FalsePositiveReason.DifferentDateOfBirth, null)]
     [InlineData(null, "CL", FalsePositiveReason.DifferentDateOfBirth, FieldCodes.NotOnTheList)]
     [InlineData("1980-01-01", "", FalsePositiveReason.DifferentNationality, FieldCodes.NotOnTheList)]
-    [InlineData(null, "", FalsePositiveReason.DifferentName, null)]
     [InlineData("1980-01-01", "CL", null, FieldCodes.Required)]
     public void Finish_ReasonAgainstTheEntry_MustBeTrue(
         string? dateOfBirth, string nationalities, FalsePositiveReason? reason, string? expected)
@@ -177,6 +174,35 @@ public sealed class ReviewCaseTests
             2, _analyst, new ReviewCaseFinding { Reference = "ONE-1", Finding = HitFinding.FalsePositive, Reason = reason });
 
         Assert.Equal(expected is null ? null : $"findings[0].reason {expected}", Errors(failure));
+    }
+
+    [Theory]
+    // The customer is Zorvan Quillmar.
+    [InlineData("Zorvan Quillmar", true)]
+    [InlineData("Quillmar Zorvan", true)]
+    [InlineData("ZÓRVAN QUÍLLMAR", true)]
+    // The score is 1 here too, and the names do differ.
+    [InlineData("Zorvan Quillmar Besomiro", false)]
+    [InlineData("Zorvan Quilmar", false)]
+    public void Finish_DifferentNameAsTheReason_IsRefusedOnlyWhenTheWholeNamesAreEqual(string name, bool isSame)
+    {
+        var list = ScreeningListVersion.Publish(
+            Guid.NewGuid(), 1, "test", new DateOnly(2026, 12, 1),
+            [ScreeningEntry.Create("ONE-1", "Pep", "Hadrik Lunde", [name], null, [])], _now);
+        var work = new Work(list, pep: false);
+        var hit = Assert.Single(work.Run.Hits);
+        Assert.Equal(isSame, hit.SameName);
+        Assert.Equal(name != "Zorvan Quilmar", new NameScore(hit.SortedText, hit.TokenAlignment).Value == 1);
+        Assert.Null(work.Case.Start(1, _analyst, _now));
+
+        var failure = work.Finish(2, _analyst, new ReviewCaseFinding
+        {
+            Reference = "ONE-1",
+            Finding = HitFinding.FalsePositive,
+            Reason = FalsePositiveReason.DifferentName,
+        });
+
+        Assert.Equal(isSame ? "findings[0].reason same_value" : null, Errors(failure));
     }
 
     [Theory]

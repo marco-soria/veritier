@@ -241,7 +241,7 @@ public sealed class PrivacyTests(PostgresFixture postgres)
             await SendAsync(analyst, HttpMethod.Post, $"{cases}/{reviewCase}/findings",
                 "{ \"version\": 2, \"findings\": [{ \"reference\": \"Velumeplo\", \"finding\": \"Unclear\" }] }", 400);
             var findings = string.Join(',', references.Split(',').Select(reference =>
-                $"{{ \"reference\": {reference}, \"finding\": \"FalsePositive\", \"reason\": \"DifferentName\" }}"));
+                $"{{ \"reference\": {reference}, \"finding\": \"Unclear\" }}"));
             await SendAsync(analyst, HttpMethod.Post, $"{cases}/{reviewCase}/findings", $"{{ \"version\": 2, \"findings\": [{findings}] }}", 200);
             await SendAsync(analyst, HttpMethod.Get, $"{cases}/{reviewCase}", null, 200);
         }

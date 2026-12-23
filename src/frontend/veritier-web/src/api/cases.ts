@@ -45,6 +45,8 @@ export interface ReviewCaseHit {
   /** Empty when the list has none. */
   nationalities: string[];
   score: number;
+  /** The whole names are equal. A score of 1 alone does not say it. */
+  sameName: boolean;
   sameDateOfBirth: boolean;
   sameNationality: boolean;
   strength: string;
@@ -103,6 +105,7 @@ const isHit = (hit: unknown): hit is ReviewCaseHit =>
   isOptional(hit.dateOfBirth, isDate) &&
   isTexts(hit.nationalities) &&
   typeof hit.score === 'number' &&
+  isBoolean(hit.sameName) &&
   isBoolean(hit.sameDateOfBirth) &&
   isBoolean(hit.sameNationality) &&
   isText(hit.strength) &&

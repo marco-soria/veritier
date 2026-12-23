@@ -87,26 +87,30 @@ export function FinishCase({ reviewCase, onFinished, onLoadCurrent }: FinishCase
     >
       <fieldset disabled={isConfirming} className="min-w-0 space-y-6">
         <legend className="sr-only">What each hit is</legend>
-        {hits.map((hit, position) => (
-          <div key={hit.reference} className="space-y-3">
-            <Comparison customer={customer} hit={hit} />
-            <RadioGroup
-              name={findingName(position)}
-              label={`What is ${hit.reference}?`}
-              options={optionsFor('hitFinding')}
-              error={errors.get(findingName(position))}
-            />
-            {findings[position]?.finding === falsePositive && (
-              <Select
-                name={reasonName(position)}
-                label={`Why is ${hit.reference} another person?`}
-                hint={hintFor(hit)}
-                options={reasonsFor(hit)}
-                error={errors.get(reasonName(position))}
+        {hits.map((hit, position) => {
+          const reasons = reasonsFor(hit);
+          return (
+            <div key={hit.reference} className="space-y-3">
+              <Comparison customer={customer} hit={hit} />
+              <RadioGroup
+                name={findingName(position)}
+                label={`What is ${hit.reference}?`}
+                hint={reasons.length === 0 ? noReason(hit) : undefined}
+                options={optionsFor('hitFinding').filter(({ code }) => reasons.length > 0 || code !== falsePositive)}
+                error={errors.get(findingName(position))}
               />
-            )}
-          </div>
-        ))}
+              {findings[position]?.finding === falsePositive && (
+                <Select
+                  name={reasonName(position)}
+                  label={`Why is ${hit.reference} another person?`}
+                  hint={hintFor(hit)}
+                  options={reasons}
+                  error={errors.get(reasonName(position))}
+                />
+              )}
+            </div>
+          );
+        })}
       </fieldset>
       <TwoSteps
         start="Finish the case"
@@ -146,6 +150,7 @@ export function FinishCase({ reviewCase, onFinished, onLoadCurrent }: FinishCase
 
 /** A value that is the same, or that the list does not have, is no reason. The api refuses it too. */
 const comparable = (hit: ReviewCaseHit) => [
+  { reason: 'DifferentName', value: 'name', isOnTheList: true, isSame: hit.sameName },
   {
     reason: 'DifferentDateOfBirth',
     value: 'date of birth',
@@ -165,13 +170,19 @@ const reasonsFor = (hit: ReviewCaseHit) => {
   return optionsFor('falsePositiveReason').filter(({ code }) => refused.every(({ reason }) => reason !== code));
 };
 
-function hintFor(hit: ReviewCaseHit): string | undefined {
-  const notes = comparable(hit).flatMap(({ value, isOnTheList, isSame }) =>
+const notesOn = (hit: ReviewCaseHit) =>
+  comparable(hit).flatMap(({ value, isOnTheList, isSame }) =>
     !isOnTheList
       ? [`The list has no ${value} for this entry, so it cannot be a reason.`]
       : isSame
         ? [`The ${value} is the same, so it cannot be a reason.`]
         : [],
   );
+
+function hintFor(hit: ReviewCaseHit): string | undefined {
+  const notes = notesOn(hit);
   return notes.length > 0 ? `${notes.join(' ')} When no reason fits, choose "Unclear".` : undefined;
 }
+
+const noReason = (hit: ReviewCaseHit) =>
+  `${notesOn(hit).join(' ')} No reason is left to call this another person, so only two answers are possible.`;

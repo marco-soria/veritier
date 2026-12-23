@@ -102,6 +102,9 @@ public sealed class ReviewCaseHit
 
     public required decimal Score { get; init; }
 
+    /// <summary>The whole names are equal, which a score of 1 alone does not say.</summary>
+    public required bool SameName { get; init; }
+
     public required bool SameDateOfBirth { get; init; }
 
     public required bool SameNationality { get; init; }

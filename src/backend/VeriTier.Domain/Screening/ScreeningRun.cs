@@ -70,6 +70,12 @@ public sealed class ScreeningRunHit
 
     public required decimal TokenAlignment { get; init; }
 
+    /// <summary>
+    /// The whole normalized names are equal. The score does not say it: the token alignment is also 1 when one name only lacks
+    /// a part. Two texts have a similarity of 1 only when they are equal.
+    /// </summary>
+    public bool SameName => SortedText == 1;
+
     public required bool SameDateOfBirth { get; init; }
 
     public required bool SameNationality { get; init; }

@@ -109,6 +109,7 @@ internal sealed class ReviewCaseQueries(VeriTierDbContext database) : IReviewCas
                         DateOfBirth = item.DateOfBirth,
                         Nationalities = [.. item.Nationalities.Select(country => country.Code)],
                         Score = Score(item.Hit),
+                        SameName = item.Hit.SameName,
                         SameDateOfBirth = item.Hit.SameDateOfBirth,
                         SameNationality = item.Hit.SameNationality,
                         Finding = findings.GetValueOrDefault(item.Hit.Reference)?.Finding.ToString(),

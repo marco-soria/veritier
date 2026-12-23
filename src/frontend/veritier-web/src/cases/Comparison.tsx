@@ -32,7 +32,7 @@ export function Comparison({ customer, hit }: ComparisonProps) {
         <tbody>
           <Row
             name="Name"
-            result={`Score ${hit.score.toFixed(4)}`}
+            result={`${hit.sameName ? 'Same, score' : 'Score'} ${hit.score.toFixed(4)}`}
             customer={`${customer.givenName} ${customer.familyName}`}
             entry={
               <>

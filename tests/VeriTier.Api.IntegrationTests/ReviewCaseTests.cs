@@ -49,9 +49,9 @@ public sealed class ReviewCaseTests(PostgresFixture postgres) : IAsyncLifetime
         // Its entry has a date of birth and no nationality.
         var hit = before["hits"]!.AsArray().Single(entry => (string?)entry!["reference"] == "PEP-0004")!;
         Assert.Equal(
-            "Pep Quiladran Wexustra-Besomiro false 1972-12-19 [] Weak false false null null",
+            "Pep Quiladran Wexustra-Besomiro false 1972-12-19 [] Weak true false false null null",
             string.Join(' ', hit["kind"], hit["name"], hit["isMainName"]!.ToJsonString(), hit["dateOfBirth"],
-                hit["nationalities"]!.ToJsonString(), hit["strength"], hit["sameDateOfBirth"]!.ToJsonString(),
+                hit["nationalities"]!.ToJsonString(), hit["strength"], hit["sameName"]!.ToJsonString(), hit["sameDateOfBirth"]!.ToJsonString(),
                 hit["sameNationality"]!.ToJsonString(), hit["finding"]?.ToJsonString() ?? "null", hit["reason"]?.ToJsonString() ?? "null"));
 
         var started = await SendAsync(_analyst, HttpMethod.Post, $"{Cases}/{id}/start", new { version = 1 }, 200);
@@ -64,7 +64,7 @@ public sealed class ReviewCaseTests(PostgresFixture postgres) : IAsyncLifetime
         var after = await GetAsync($"{Cases}/{id}");
         Assert.Equal(("Dismissed", 3, true, false), State(after));
         Assert.All(after["hits"]!.AsArray(), entry => Assert.Equal(
-            ("FalsePositive", "DifferentName"), ((string?)entry!["finding"], (string?)entry["reason"])));
+            ("FalsePositive", "DifferentDateOfBirth"), ((string?)entry!["finding"], (string?)entry["reason"])));
         Assert.Equal(("Dismissed", 3, false, true), State(await GetAsync($"{Cases}/{id}", _reviewer)));
 
         // The file and its tier are as they were.
@@ -81,7 +81,8 @@ public sealed class ReviewCaseTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task StrongHit_FoundFalse_IsStillEscalated()
     {
-        var id = await StartedAsync(StrongBody());
+        // Only its nationality is the same.
+        var id = await StartedAsync(Body("Velumeplo", "Oskustra"));
         var details = await GetAsync($"{Cases}/{id}");
         Assert.Equal("Strong", (string?)details["hits"]![0]!["strength"]);
 
@@ -128,6 +129,8 @@ public sealed class ReviewCaseTests(PostgresFixture postgres) : IAsyncLifetime
         Assert.Equal("findings[0].reason required", await FindingErrorsAsync(new { reference, finding = "FalsePositive" }));
         Assert.Equal("findings[0].reason same_value",
             await FindingErrorsAsync(new { reference, finding = "FalsePositive", reason = "DifferentDateOfBirth" }));
+        Assert.Equal("findings[0].reason same_value",
+            await FindingErrorsAsync(new { reference, finding = "FalsePositive", reason = "DifferentName" }));
         Assert.Equal("findings[1].reference invalid",
             await FindingErrorsAsync(new { reference, finding = "Unclear" }, new { reference = "Velumeplo", finding = "Unclear" }));
         await RefusedAsync($"{id}/findings", new { version = 2, findings = "synthetic" }, 400, "malformed_request");
@@ -374,15 +377,19 @@ public sealed class ReviewCaseTests(PostgresFixture postgres) : IAsyncLifetime
         return body;
     }
 
-    /// <summary>The same false positive for every hit of the case.</summary>
-    private static JsonObject Findings(JsonObject details, int version, string reason = "DifferentName") => new()
+    /// <summary>Every hit is a false positive with this reason. Without one, with the date of birth when it differs, or else unclear.</summary>
+    private static JsonObject Findings(JsonObject details, int version, string? reason = null) => new()
     {
         ["version"] = version,
-        ["findings"] = new JsonArray([.. details["hits"]!.AsArray().Select(hit => new JsonObject
+        ["findings"] = new JsonArray([.. details["hits"]!.AsArray().Select(hit =>
         {
-            ["reference"] = (string?)hit!["reference"],
-            ["finding"] = "FalsePositive",
-            ["reason"] = reason,
+            var found = reason ?? (hit!["dateOfBirth"] is null || (bool)hit["sameDateOfBirth"]! ? null : "DifferentDateOfBirth");
+            return new JsonObject
+            {
+                ["reference"] = (string?)hit!["reference"],
+                ["finding"] = found is null ? "Unclear" : "FalsePositive",
+                ["reason"] = found,
+            };
         })]),
     };
 

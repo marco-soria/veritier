@@ -203,11 +203,12 @@ public sealed class ReviewCase
             var code = (finding.Finding, finding.Reason) switch
             {
                 (HitFinding.FalsePositive, null) => FieldCodes.Required,
+                (HitFinding.FalsePositive, FalsePositiveReason.DifferentName) => CheckDifference(true, hit.SameName),
                 (HitFinding.FalsePositive, FalsePositiveReason.DifferentDateOfBirth) =>
                     CheckDifference(entry.DateOfBirth is not null, hit.SameDateOfBirth),
                 (HitFinding.FalsePositive, FalsePositiveReason.DifferentNationality) =>
                     CheckDifference(entry.Nationalities.Count > 0, hit.SameNationality),
-                (HitFinding.FalsePositive, _) or (_, null) => null,
+                (not HitFinding.FalsePositive, null) => null,
                 _ => FieldCodes.Invalid,
             };
             if (code is not null)
