@@ -6,7 +6,7 @@
 ## Context
 An empty demo shows nothing. The data must follow the same rules as the work of a person, must be invented, and must not
 stop the owner from approving files in Phase 3 (ADR-0004). The api container has no shell and publishes no port, and
-nothing can be deleted yet, so a mistake in production stays.
+nothing could be deleted when this was decided, so a mistake in production stayed.
 
 ## Decision
 **A command.** `dotnet VeriTier.Api.dll seed` builds the same services as the api, works and ends. It opens no port and
@@ -40,7 +40,7 @@ the plan in every field that can be read. Any other one belongs to somebody: it 
 - All files have almost the same date, so the list does not look like months of work.
 - The seed is a second process in the container of the api, within its memory limit. The peak of both is in
   `docs/runbooks/demo-data.md`.
-- Seeding cannot be undone until Phase 4 can erase.
+- A demo customer can be erased like any other (ADR-0022). A second run then creates the customer again, because the document is free.
 - When the active version is not the one of the plan, a planted hit can be stronger than planned, because a later edition can know more
   about an entry. With one version the check stays exact.
 - A change to the generator changes the plan. A newer list edition does not. A file that was already submitted is skipped; a

@@ -5,7 +5,7 @@ paths:
 
 # Frontend
 
-The reasons are in ADR-0007, ADR-0011, ADR-0019, ADR-0020 and ADR-0021.
+The reasons are in ADR-0007, ADR-0011, ADR-0019, ADR-0020, ADR-0021 and ADR-0022.
 
 - Import MSAL only in `src/auth/msalSession.tsx` and `src/redirect.ts`; ESLint checks it. Everything else uses
   `useAuthSession()`.
@@ -43,6 +43,8 @@ The reasons are in ADR-0007, ADR-0011, ADR-0019, ADR-0020 and ADR-0021.
   `src/customerFiles/reviewWords.ts`.
 - The comparison with a new list runs in `src/customerFiles/CompareWithList.tsx`. How many files are left comes from every answer. It stops
   on any failure and when an answer made no progress, so it never loops without end.
+- An erasure runs in `src/pages/RetentionPage.tsx` until an answer has no cursor. Files that are refused stay due, so what is left never ends it.
+- An erased file has no name, no cases and no links to them.
 - The wording of audit actions, groups and failures is in `src/customerFiles/labels.ts`. Something unknown is "changed, or written by a
   newer release". "Everything matches." needs no failure **and** nothing left unchecked (ADR-0018).
 - "Sign out" and the theme button stay on the first line of the header at every width, and at 1280 px so do all links of an Admin.

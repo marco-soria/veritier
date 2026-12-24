@@ -40,12 +40,12 @@ history of its file, and the check reports it.
 
 ## The steps
 This list replaces those of ADR-0014, ADR-0016 and ADR-0017. ADR-0020 added the reviews on 2026-12-24, and
-ADR-0021 the comparisons on the same day.
+ADR-0021 the comparisons and ADR-0022 the closings and erasures on the same day.
 
 1. **Stored values.** Every value of a closed list, every country and every time can be read: `unreadable_value`.
 2. **Chain.** Sequences have no gap and each entry has the hash of the one before (`chain_broken`). Each hash is the one of the stored
    fields, in the format of the entry (`entry_changed`). Only submissions, finished cases, decisions, started
-   reviews and comparisons have evidence (`unexpected_evidence`).
+   reviews, comparisons, closings and erasures have evidence (`unexpected_evidence`).
 3. **Assessments.** Each one has its run, its list and an entry with its evidence, and each submission has one:
    `run_missing`, `list_missing`, `assessment_changed`, `submission_unmatched`, `assessment_missing`. The tier and the points on the
    file are those of its newest assessment: `tier_copy_differs`.
@@ -60,21 +60,32 @@ ADR-0021 the comparisons on the same day.
    the time are those of the entry: `starter_differs`.
 7. **Comparisons.** Each one has an entry with its evidence, and the other way round: `comparison_changed`, `comparison_unmatched`. The
    person and the time are those of the entry: `comparer_differs`. A comparison changes nothing in the file, so no other step uses it.
-8. **State of the files.** It follows from the newest assessment, the decision on it and the review of it, and equals the last entry:
-   `file_state_differs`. The next review is the one of the last decision on the file: `next_review_differs`. A file with entries is stored:
+8. **Closings.** Each one has an entry with its evidence, and the other way round: `closure_changed`, `closure_unmatched`. The person and the
+   time are those of the entry: `closer_differs`.
+9. **Erasures.** Each record has an entry with its evidence, and the other way round: `erasure_changed`, `erasure_unmatched`. The person and the
+   time are those of the entry: `eraser_differs`. The counts and the case ids fit the entries: `erasure_counts_differ`. No row and no value of the
+   file is left: `erased_rows_left`, `erased_values_left`. No other file is without its values: `erasure_missing`. **Steps 3 to 8 leave an
+   erased file out,** because what they compare is gone.
+10. **State of the files.** It follows from the newest assessment, the decision on it, the review of it, the closing and the erasure, and
+   equals the last entry: `file_state_differs`. The time of the last change is the one of the last entry that changed the file:
+   `update_time_differs`. The period until the erasure starts there. The next review is the one of the last decision on
+   the file, unless it was erased: `next_review_differs`. A file with entries is stored:
    `file_missing`.
-9. **Preparers.** Who prepared a file or started a review of it, who submitted it and when are those of its entries: `preparers_differ`,
+11. **Preparers.** Who prepared a file or started a review of it, who submitted it and when are those of its entries: `preparers_differ`,
    `submission_differs`. A deleted preparer would let a person decide on their own work.
-10. **Four eyes.** Nobody who prepared a file or worked on one of its cases decided on it later: `four_eyes_broken`. An entry of a case does
-   not name the file. The link counts only when the evidence of the submission and of the finished case covers it; otherwise
-   it is `four_eyes_unproven`.
-11. **Kept head,** when one is given. The entry is there with the same hash: `head_missing`, `head_changed`.
+12. **Four eyes.** Nobody who prepared a file or worked on one of its cases decided on it later: `four_eyes_broken`. An entry of a case does
+   not name the file. The link counts only when the evidence of the submission and of the finished case covers it, or the record of an
+   erasure has the case; otherwise it is `four_eyes_unproven`.
+13. **Kept head,** when one is given. The entry is there with the same hash: `head_missing`, `head_changed`.
 
 A stored row accounts for one entry, so a copied entry is found too.
 
+Before an erasure the same steps run on the rows and entries of one file. Only the link between neighbouring entries is left out there.
+
 ## What it does not prove
-- A change of the personal or declared data of a file, of its creation and update times or of its version.
+- A change of the personal or declared data of a file, of its creation time or of its version.
 - A change of the entries of a published screening list.
+- What an erased file had: its earlier evidence has nothing left to compare with (ADR-0022).
 - Entries removed from the end together with their rows, or a whole chain written again, unless a head was kept where that person
   cannot change it.
 
@@ -105,7 +116,7 @@ grew during the runs. The memory is the peak of the whole container. Not a load 
 
 ## Rejected options
 - **Reading table by table:** a write in between would look like tampering.
-- **A schedule:** Phase 4 has the first background work.
+- **A schedule:** it would be the first background work, for something that a person starts in one click.
 - **An entry for each run:** the check would change what it checks.
 - **Signing or publishing the head:** keys and a service for no MVP gain.
 - **Hiding the history from guests:** they could not see what the product is about.

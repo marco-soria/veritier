@@ -77,7 +77,7 @@ sent back during a review and approved again:
 
 Back on the newer release, the check found no problem, and a review that had waited was submitted and approved.
 
-A comparison with a new list sets the current limit. Once one was saved, roll back only to
+A comparison with a new list sets another limit. Once one was saved, roll back only to
 `3d2ab1f7620987eb5891abdada7b3f1929c11cdb` or a later release (ADR-0021). That release was run on 2026-12-24 on a database of the next one
 with three compared files: two with new hits, one of them already in review with the reason `NewScreeningList`.
 - It starts, and its lists, "Reviews" and the history of those files work. The history has the comparison as an action that it does not know.
@@ -91,6 +91,28 @@ with three compared files: two with new hits, one of them already in review with
 "Reviews" shows with the filter "New hits": the older release cannot tell.
 
 Back on the newer release, the check found no problem.
+
+The end of a relationship and an erasure set the current limit. Once a file was closed or erased, roll back only to
+`44c942c3a4b5dfd9a1c3ce8a0cdde85ffb8b3ca6` or a later release (ADR-0022). An older one answers the whole list "Customer files" with a 500 because of
+one erased file. That release was run on 2026-12-24 on a database of the next one with a closed, an erased and an approved file. The first two
+had a hit, a case, a decision, a review and a comparison each:
+- It starts, and its lists and the pages of those files work. The page of a removed case is a 404.
+- An edit, a submission, a decision and a review of the closed and of the erased file are a 409. Other files are created and submitted.
+- The history of the erased file is there without the entries of its cases.
+- **Nobody can end a relationship or erase there.** Files that are due wait until the newer release returns.
+- **Its audit check reported exactly 10 failures and 7 rows not checked,** all about those two files. That is expected there, and not a sign of
+  tampering:
+
+  | File | Failures |
+  | --- | --- |
+  | Closed | `unreadable_value` |
+  | Erased | `unreadable_value` twice, and `assessment_missing`, `case_deleted`, `case_end_unmatched`, `comparison_unmatched`, `decision_unmatched`, `review_unmatched` and `four_eyes_unproven` once each |
+
+  The numbers grow with the closed and erased files and with what each one had. A failure about any other file is not expected.
+
+Back on the newer release, the check found no problem.
+
+Never run `Down` of the migrations: with an erased file, the columns cannot be required again.
 
 The audit check adds no stored value and only an index, so it does not move that limit. After a rollback and the return, run the
 check as in [audit-check.md](audit-check.md).

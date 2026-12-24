@@ -1,7 +1,7 @@
 # ADR-0014: Audit format 2 and evidence
 
 - Status: Accepted; finished cases have evidence of their own in [ADR-0016](0016-review-cases.md), comparisons with a new
-  list in [ADR-0021](0021-screening-approved-files-again.md),
+  list in [ADR-0021](0021-screening-approved-files-again.md), closings and erasures in [ADR-0022](0022-retention-and-erasure.md),
   and the steps of the check are in [ADR-0018](0018-checking-the-audit-trail.md)
 - Date: 2026-12-23
 
@@ -37,8 +37,8 @@ The ids tie the evidence to one file, so a good assessment cannot be moved to an
 - The evidence has references to the list and not its entries, so it does not show a change in a published list.
 - Whoever can rebuild the whole chain can also replace the evidence, as ADR-0010 says.
 - The entry holds no name, date of birth, country or document. The evidence is made of few possible values, so its hash
-  is not a secret: whoever knows the ids and the times could find the values by trying them. Phase 4 has to consider that
-  when it erases a file.
+  is not a secret: whoever knows the ids and the times could find the values by trying them. An
+  erasure therefore removes the ids of the run and the assessment, and nothing else has them (ADR-0022).
 - The release of VT-D-084 was run on 2026-12-23 on a database of this one, after submissions. It read the submitted file,
   refused to edit it with a 409, and created and edited others. The chain verified with its entries of format 1 after
   those of format 2, and again after this release had added more.

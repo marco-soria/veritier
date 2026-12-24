@@ -16,15 +16,17 @@ operated system. It complements the other two apps:
 ## 2. Actors and roles
 | Role | Can | Cannot |
 | --- | --- | --- |
-| Analyst | Create and edit customer files, run screening, work cases (say what each hit is; Domain dismisses or escalates), start a review of an approved file, compare the approved files with a new screening list, decide on Simplified and Standard files whose case was not escalated: approve, reject or request information | Decide on an Enhanced file or an escalated case; decide on a file they prepared, whose review they started or whose case they worked |
+| Analyst | Create and edit customer files, run screening, work cases (say what each hit is; Domain dismisses or escalates), start a review of an approved file, compare the approved files with a new screening list, end the relationship with a customer, decide on Simplified and Standard files whose case was not escalated: approve, reject or request information | Decide on an Enhanced file or an escalated case; decide on a file they prepared, whose review they started or whose case they worked |
 | Reviewer | Everything an analyst can, plus decide on escalated cases and Enhanced files | Decide on a file they prepared, whose review they started or whose case they worked (four-eyes) |
-| Admin | Publish screening-list versions (the risk policy is code, ADR-0013), run retention, read the whole audit trail and check it (ADR-0018) | Change or delete audit entries (nobody can) |
+| Admin | Publish screening-list versions (the risk policy is code, ADR-0013), erase the data of files whose period is over and of a draft on request (ADR-0022), read the whole audit trail and check it (ADR-0018) | Change or delete audit entries (nobody can) |
 | Guest (signed in, no app role) | Read the seeded synthetic data and the history of each file | Change anything |
 
 ## 3. Domain glossary
 - **Customer file**: an individual's onboarding record. States: `Draft → Submitted → Approved | Rejected |
   InformationRequested` (`InformationRequested → Submitted` when somebody corrects and submits it again).
-  `Rejected` is final. A periodic review adds `Approved → InReview → Submitted` (ADR-0020). While its case is worked on, the file
+  A periodic review adds `Approved → InReview → Submitted` (ADR-0020). The end of the relationship adds `Approved | InReview |
+  InformationRequested → Closed`, and an erasure `Draft | Rejected | Closed → Erased` (ADR-0022). `Rejected` and `Closed` are final: only
+  the erasure follows. While its case is worked on, the file
   stays `Submitted` and the case has the state (ADR-0016).
 - **Screening run**: matching the file against a **screening list version** (sanctions and PEP, synthetic). Produces
   zero or more **hits**, each with a match score and the fields that corroborate it.
@@ -41,6 +43,9 @@ operated system. It complements the other two apps:
   is the work on the hits of a submission.
 - **Comparison**: an approved file matched against a newer screening list version, with what is new since its approval. It never
   changes, and changes nothing in the file (ADR-0021).
+- **Closing**: the end of the relationship with a customer, with a reason from a closed list. The period until the erasure starts with it (ADR-0022).
+- **Erasure**: the removal of the values of a file and of every row that describes the person. The empty file, its audit entries and a
+  record of the erasure stay (ADR-0022).
 - **Audit entry**: who (user id + role), what (action, entity id, before/after state names, policy or list version),
   when (UTC). No personal values.
 
@@ -67,7 +72,7 @@ Closed lists
 - Countries: ISO 3166-1 alpha-2, plus two invented ones with codes that ISO reserves for private use: `XV` "Kelvaria
   (invented)" and `XY` "Zefronia (invented)".
 
-There is one file per document. A saved draft is complete and valid.
+There is one file per document, until the file is erased. A saved draft is complete and valid.
 
 There are no free-text personal fields and no notes in the MVP (ADR-0017).
 
@@ -130,7 +135,8 @@ Approved files and a new list (ADR-0021)
   record and an audit entry, also without news.
 - A hit is known only when it was a hit of the approval and its entry has the same content. Every other hit is new: a new entry, a
   changed one, or an unchanged one that was no hit.
-- New hits ask for a review. A person starts it, or a later comparison without new hits ends the alert.
+- New hits ask for a review. A person starts it, or a later comparison without new hits ends the alert. The end of the relationship ends it
+  too, without a review, after a warning (ADR-0022).
 - A comparison changes nothing in the file, and whoever runs it is not a preparer.
 
 Audit trail
@@ -139,10 +145,10 @@ Audit trail
 - The entry of a submission has the list version, the policy version and a hash of the run and the assessment (ADR-0014).
   The entry of a finished case has a hash of the case and its findings (ADR-0016), the entry of a decision one of the
   decision (ADR-0017), the entry of a started review one of the review (ADR-0020) and the entry of a comparison one of the comparison
-  (ADR-0021).
+  (ADR-0021). The entries of a closing and of an erasure have one of theirs (ADR-0022).
 - An Admin checks the trail against the rest of the database, in one snapshot (ADR-0018). The result has the head, the last sequence
   and its hash. Kept outside the system, it proves later that no entry up to it was removed.
-- The check does not see a change of the personal or declared data of a file, of its times or its version, or of a published list.
+- The check does not see a change of the personal or declared data of a file, of its creation time or its version, or of a published list.
 - Everyone signed in reads the history of a file, without user ids and hashes. Only an Admin reads the whole trail.
 
 Finding files (ADR-0019)
@@ -151,10 +157,15 @@ Finding files (ADR-0019)
 - The name travels only in the body of a request, and the web app keeps it only in memory.
 - "Decisions" shows the files that wait for one, or those that were approved, rejected or sent back.
 
-Retention (Phase 4)
-- Rejected files: personal fields erased (pseudonymized) after a configurable period; approved files: after the
-  relationship ends plus the period. Audit entries remain (they hold no personal values). Proposed demo periods are
-  short and labelled as demo values, not legal advice.
+Retention and erasure (ADR-0022)
+- An analyst or a reviewer ends the relationship with a customer whose file is approved, in review or sent back for information. Reasons:
+  `CustomerRequest`, `NoAnswer`, `EndedByUs`.
+- The periods are code with a version: 7 days after a rejection or a closing, and 30 days after the last change of a draft. They are demo
+  values, not legal advice. Days are counted in UTC, and a file in any other state is never due.
+- An admin starts the erasure, and nothing runs in the background. A draft can be erased at once when the customer asks for it.
+- A file whose rows do not agree with the audit trail is refused, because an erasure would remove the proof.
+- The fingerprint of the document goes too, so the same person can start again.
+- Backups keep a copy for about 8 days.
 
 ## 5. Non-functional requirements
 - Privacy rules of the Project instructions, enforced by a capturing-logger test and an endpoint-policy test.
@@ -166,6 +177,7 @@ Retention (Phase 4)
   With 20,000 files the first page of each list has a p95 of at most 62 ms without criteria and 130 ms with a name (ADR-0019).
   The queue of reviews: 12 and 129 ms (ADR-0020), and 15 ms together with its numbers about the active list (ADR-0021).
   Comparing 18,000 approved files: 130 s in requests of 0.5 s (p95), and each commit holds the audit lock for 6 ms (p95) (ADR-0021).
+  Erasing 5,000 of 20,000 files: 169 s in requests of 1.0 s (p95), and each commit holds the audit lock for 6 ms (p95) (ADR-0022).
 - Customer data is not cached anywhere.
 - Rate limits on by default: 300 requests a minute for each signed-in user, from a measured session (ADR-0019), and 20 for each
   anonymous address; request size limits; ProblemDetails without personal values.
@@ -181,7 +193,7 @@ Retention (Phase 4)
 | Driving ports | Use-case classes, one per use case, called by endpoints | `IUseCase` interfaces per use case (ceremony with one implementation); a mediator library (indirection without need) |
 | Read side | CQRS at the port level: query ports return read models, implemented with EF Core `AsNoTracking` projections | EF writes + Dapper reads as in FinGuard (no new skill shown, two mapping styles, the same tenant-filter-style hazard for role filters); one model for reads and writes (couples screens to aggregates) |
 | When Dapper | Only for a query whose ADR shows a measured need (likely candidates: dashboard aggregates, audit export) | Dapper by default |
-| Messaging | None: audit and side effects in the same transaction; background work (Phase 4) as a hosted service under an advisory lock | Wolverine/outbox (no cross-process consumers) |
+| Messaging | None: audit and side effects in the same transaction. Nothing runs in the background: a person starts reviews, comparisons and erasures (ADR-0020 to ADR-0022) | Wolverine/outbox (no cross-process consumers) |
 | Matching | Deterministic similarity in Domain | `pg_trgm` or `fuzzystrmatch` (needs the platform bootstrap to create an extension; harder to unit test) |
 | Document numbers | Keyed hash (HMAC-SHA256, key from env) + last 4 | Encryption at rest with Data Protection (key management and backup of keys on the VPS for no MVP gain) |
 
@@ -192,7 +204,7 @@ Retention (Phase 4)
 | 1 | Deployable walking skeleton: Briefs #01–#04, then first deploy (`add-app.md` Part B) | `verify-release` passes on `veritier.marcosoria.dev`; backup, freshness, restore drill and monitor done |
 | 2 | Onboarding + screening + risk scoring | A seeded file goes Draft → Submitted → assessed with tier and hits, all audited. Met on 2026-12-23: `PhaseGateTests` and `e2e/seeded/phaseGate.spec.ts` |
 | 3 | Cases, four-eyes decisions, audit timeline and hash-chain check | Reviewer approves an EDD file; self-approval refused (API + E2E). Met on 2026-12-23: `PhaseGateTests` and `e2e/seeded/phaseGate.spec.ts` |
-| 4 | Periodic review queue (done in Brief #14), re-screening on a new list version (done in Brief #15), retention and erasure | Erasure test proves personal fields are gone and the audit chain still verifies |
+| 4 | Periodic review queue (done in Brief #14), re-screening on a new list version (done in Brief #15), retention and erasure (done in Brief #16) | Erasure test proves personal fields are gone and the audit chain still verifies. Met on 2026-12-24: `Gate_CustomerWithEveryKindOfRow_LeavesNothingThatLeadsToThem` in `ErasureTests` |
 | 5 | Polish: README, videos, OpenAPI with Scalar in Development, what the user sees during a short loss of the database, release `v1.0.0`, interview notes | Release tagged; videos linked |
 
 ## 8. Phase 0 answers
