@@ -90,7 +90,7 @@ internal sealed class RetentionWorld : IAsyncDisposable
     public async Task<Guid> CreateAsync(string given = "Zyxwina", string family = "Testperson", string? number = null)
     {
         Clock.Advance(TimeSpan.FromMilliseconds(1));
-        var body = SyntheticFile.Body(number ?? $"ZZ{++_number:000000}", givenName: given);
+        var body = SyntheticFile.Body(number ?? $"ZZ{++_number:00000}K", givenName: given);
         body["familyName"] = family;
         if (family == "Testperson")
         {
@@ -169,8 +169,8 @@ internal sealed class RetentionWorld : IAsyncDisposable
         public Task<IReadOnlyList<SourceEdition>> GetEditionsAsync(CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<SourceEdition>>(
             [
-                Edition("first", Entry("E-7731", "Quiladran Wexustra")),
-                Edition("second", Entry("E-7731", "Quiladran Wexustra"), Entry("N-4452", "Quiladran Wexustra")),
+                Edition("first", Entry("K-7731", "Quiladran Wexustra")),
+                Edition("second", Entry("K-7731", "Quiladran Wexustra"), Entry("N-4452", "Quiladran Wexustra")),
             ]);
 
         private static SourceEdition Edition(string name, params SourceEntry[] entries) =>

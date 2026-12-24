@@ -37,6 +37,8 @@ test('an analyst creates a file, corrects it, meets a duplicate and a stale vers
   page.on('pageerror', (error) => consoleOutput.push(error.message));
   const number = newDocumentNumber();
   const personal = ['Qwertina', 'Editina', 'Samplename', '1991-04-05', number, number.slice(-4)];
+  // The address has a uuid, which can have any four digits.
+  expect(number.slice(-4)).toMatch(/[G-SU-Y]/);
   const expectNoTrace = async () => {
     const places = await page.evaluate(() =>
       [

@@ -95,7 +95,7 @@ public sealed class ErasedFileTests(AuditScene scene) : IClassFixture<AuditScene
         foreach (var (method, path, body, code) in new (HttpMethod, string, object, string)[]
         {
             (HttpMethod.Put, FilePath, AuditScene.Body(null, version), "not_a_draft"),
-            (HttpMethod.Put, FilePath, AuditScene.Body("ZZ000001", version), "not_a_draft"),
+            (HttpMethod.Put, FilePath, AuditScene.Body(AuditScene.Number, version), "not_a_draft"),
             (HttpMethod.Post, $"{FilePath}/submission", new { version }, "not_a_draft"),
             (HttpMethod.Post, $"{FilePath}/decisions", new { version, kind = "Approve" }, "not_submitted"),
             (HttpMethod.Post, $"{FilePath}/reviews", new { version, reason = "RequestedEarly" }, "not_approved"),
@@ -118,7 +118,7 @@ public sealed class ErasedFileTests(AuditScene scene) : IClassFixture<AuditScene
         await AuditScene.SendAsync(client, HttpMethod.Post, $"{AuditScene.Files}/{other}/submission", new { version = 1 }, 200);
         Assert.Empty(await AuditCheck.RunAsync(factory.Services));
         var duplicate = await AuditScene.SendAsync(
-            client, HttpMethod.Post, AuditScene.Files, SyntheticFile.Body("ZZ000001"), state == "Closed" ? 409 : 201);
+            client, HttpMethod.Post, AuditScene.Files, SyntheticFile.Body(AuditScene.Number), state == "Closed" ? 409 : 201);
         Assert.Equal(state == "Closed" ? "duplicate_document" : null, (string?)duplicate["code"]);
     }
 

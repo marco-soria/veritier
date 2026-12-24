@@ -12,6 +12,8 @@ paths:
 - To test a race, make the requests wait with `Database.RaceAsync`; do not rely on timing.
   `Database.WhileHeldAsync` holds one request at the audit lock while another runs to its end.
 - Use obviously synthetic values in test data and snapshots.
+- A value that a test looks for where it must not be has a letter after F, or is long: ids and hashes have any four digits by chance.
+  Check it with `SearchedValue.AssertNotByChance`.
 - Give every threshold a boundary table: just below, exactly at and just above. This covers the name-match score, the
   risk score bands and the 18+ check.
 - `AuditCheck.RunAsync` runs the check of the product (ADR-0018). Use it after a test that writes to the trail.

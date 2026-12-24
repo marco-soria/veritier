@@ -12,7 +12,7 @@ namespace VeriTier.Api.IntegrationTests;
 public sealed class ErasureTests(PostgresFixture postgres) : IAsyncLifetime
 {
     private const string Retention = "/api/v1/retention";
-    private const string Number = "QK73194628";
+    private const string Number = "QK731946KX";
 
     private RetentionWorld _world = null!;
 
@@ -492,6 +492,7 @@ public sealed class ErasureTests(PostgresFixture postgres) : IAsyncLifetime
                 || ARRAY(SELECT DISTINCT h.reference::text FROM screening_run_hits h JOIN screening_runs r ON r.id = h.screening_run_id WHERE r.customer_file_id = f.id)
             FROM customer_files f WHERE id = '{file}'
             """);
+        SearchedValue.AssertNotByChance(values);
         return values;
     }
 

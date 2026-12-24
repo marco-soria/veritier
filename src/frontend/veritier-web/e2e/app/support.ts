@@ -81,7 +81,7 @@ export async function find(page: Page, finding: string, reason?: string) {
 let numbers = 0;
 
 /** Unique in the run's database, and obviously synthetic. */
-export const newDocumentNumber = () => `ZZ${process.pid.toString()}X${(++numbers).toString().padStart(6, '0')}`;
+export const newDocumentNumber = () => `ZZ${process.pid.toString()}X${(++numbers).toString().padStart(6, '0')}X`;
 
 export const syntheticFile = () => ({
   givenName: 'Zyxwina',
