@@ -9,14 +9,16 @@ workflow: screening, explainable risk scoring, four-eyes approval and a tamper-e
 ## Status
 The api creates, edits and lists customer files in draft, and every change adds one entry to a tamper-evident audit
 trail in the same transaction. An admin publishes versions of a synthetic sanctions and PEP list. Submitting a file
-screens it against the active list, scores it with a versioned risk policy and gives it a due-diligence tier, with every
-point, rule and hit stored. A hit or an Enhanced tier opens a review case, which ends dismissed or escalated once somebody
-has said what each hit is. Commands create 200 invented customers and open missing cases through the same use cases.
+screens it against the active list, scores it with a versioned risk policy and gives it a due-diligence tier, with
+every point, rule and hit stored. A hit or an Enhanced tier opens a review case, which ends dismissed or escalated
+once somebody has said what each hit is. Then a second person approves the file, rejects it or sends it back for
+information. One rule in Domain refuses whoever prepared the file or worked on its case. Commands create 200 invented
+customers and open missing cases through the same use cases.
 
-The web app signs in with Entra External ID: analysts and reviewers list, open, create, edit and submit files and work
-on cases, everyone signed in filters and reads the files, the cases, the reasons for each tier, the lists and the risk
-policy, and it has a light and a dark theme. Both are in a generated Compose file, and every green commit on `main` publishes their tested images and
-deploys them to <https://veritier.marcosoria.dev>. There are no approvals yet.
+The web app signs in with Entra External ID: analysts and reviewers list, open, create, edit and submit files, work on
+cases and decide, everyone signed in filters and reads the files, the cases, the decisions, the reasons for each tier,
+the lists and the risk policy, and it has a light and a dark theme. Both are in a generated Compose file, and every
+green commit on `main` publishes their tested images and deploys them to <https://veritier.marcosoria.dev>.
 
 ## Run it locally
 You need the .NET SDK from `global.json`, Docker, PowerShell 7, the Aspire CLI 17.0.1, Node 26 and pnpm 12.

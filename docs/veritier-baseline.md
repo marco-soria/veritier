@@ -16,14 +16,15 @@ operated system. It complements the other two apps:
 ## 2. Actors and roles
 | Role | Can | Cannot |
 | --- | --- | --- |
-| Analyst | Create and edit customer files, run screening, work cases (say what each hit is; Domain dismisses or escalates), request information | Approve or reject an Enhanced file; approve a file they prepared |
-| Reviewer | Everything an analyst can, plus approve or reject escalated cases and Enhanced files | Approve a case they prepared or worked (four-eyes) |
+| Analyst | Create and edit customer files, run screening, work cases (say what each hit is; Domain dismisses or escalates), decide on Simplified and Standard files whose case was not escalated: approve, reject or request information | Decide on an Enhanced file or an escalated case; decide on a file they prepared or whose case they worked |
+| Reviewer | Everything an analyst can, plus decide on escalated cases and Enhanced files | Decide on a file they prepared or whose case they worked (four-eyes) |
 | Admin | Publish screening-list versions (the risk policy is code, ADR-0013), run retention, see the audit trail of everything | Change or delete audit entries (nobody can) |
 | Guest (signed in, no app role) | Read the seeded synthetic data | Change anything |
 
 ## 3. Domain glossary
 - **Customer file**: an individual's onboarding record. States: `Draft → Submitted → Approved | Rejected |
-  InformationRequested` (`InformationRequested → Submitted` when the analyst updates it). During the review the file stays
+  InformationRequested` (`InformationRequested → Submitted` when somebody corrects and submits it again).
+  `Approved` and `Rejected` are final. During the review the file stays
   `Submitted` and its case has the state (ADR-0016).
 - **Screening run**: matching the file against a **screening list version** (sanctions and PEP, synthetic). Produces
   zero or more **hits**, each with a match score and the fields that corroborate it.
@@ -32,8 +33,10 @@ operated system. It complements the other two apps:
 - **Due-diligence tier**: Simplified (SDD), Standard (CDD), Enhanced (EDD). Drives review frequency and who may
   approve.
 - **Case**: work item opened by a screening hit or by an Enhanced tier. States: `Open → InProgress →
-  Dismissed | Escalated → Approved | Rejected`. One per assessment.
+  Dismissed | Escalated`. One per assessment. The decision belongs to the file.
 - **Finding**: what a person says about one hit: false positive with a reason, confirmed match or unclear.
+- **Decision**: what a second person decides on a submitted file: approve, reject or request information. It never changes and
+  is based on one assessment (ADR-0017).
 - **Audit entry**: who (user id + role), what (action, entity id, before/after state names, policy or list version),
   when (UTC). No personal values.
 
@@ -62,8 +65,7 @@ Closed lists
 
 There is one file per document. A saved draft is complete and valid.
 
-No free-text personal fields in the MVP; analyst notes are free text, never logged, and the seed tool never puts
-personal values into them.
+There are no free-text personal fields and no notes in the MVP (ADR-0017).
 
 Screening
 - Names are normalized (case fold, diacritics removed, punctuation and honorifics stripped, tokens sorted) and
@@ -79,13 +81,14 @@ Risk scoring
   country risk, living outside the country of nationality, PEP status, screening outcome), from a versioned policy; the
   assessment stores every contribution. The policy is code, and its numbers are demo values (ADR-0013).
 - Real countries are not ranked. The two invented ones carry the country risk: `XV` increased, `XY` high.
-- Rules that raise the tier whatever the score, and never lower it: PEP (declared or confirmed), a country of high risk or
-  a strong hit → **Enhanced**; a weak hit → at least **Standard**. A confirmed sanctions match → **Rejected** (no approval
-  path), which arrives with the decisions in Phase 3; until then a strong sanctions hit is Enhanced.
+- Rules that raise the tier whatever the score, and never lower it: a declared PEP, a country of high risk or
+  a strong hit → **Enhanced**; a weak hit → at least **Standard**. A match that a person confirms does not score the file
+  again: a confirmed sanctions match can only be rejected, and a confirmed PEP is reviewed as Enhanced (ADR-0017).
 - Tier from score bands: < 30 SDD, 30–59 CDD, ≥ 60 EDD.
-- Review frequency: EDD 12 months, CDD 24, SDD 36. `nextReviewOn` stored on approval.
+- Review frequency: EDD 12 months, CDD 24, SDD 36, and 12 for a confirmed PEP at any tier. `nextReviewOn` is stored on
+  approval, from its date in UTC.
 - Submitting needs a published list. It screens, assesses and records the file in one transaction, and nobody can edit or
-  withdraw the file afterwards.
+  withdraw the file afterwards, unless a decision asks for information.
 
 Cases (ADR-0016)
 - An assessment with a hit or an Enhanced tier opens one case, in the transaction of the submission.
@@ -95,18 +98,25 @@ Cases (ADR-0016)
   refused when the value is the same or when the list does not have it.
 - A case never changes the tier.
 
-Decisions and four-eyes
-- A **preparer** is anyone who created, edited or submitted the file. Nobody approves a file they prepared (ADR-0004).
-- SDD and CDD files without open cases: an analyst may approve.
-- EDD files and escalated cases: only a reviewer may decide, and the reviewer must differ from the user who submitted
-  the file and from any user who worked its cases.
+Decisions and four-eyes (ADR-0004, ADR-0017)
+- A submitted file whose case is finished, or that needs none, can be approved, rejected or sent back for information.
+- A **preparer** is anyone who created, edited or submitted the file. Nobody decides on a file that they prepared or on which
+  they worked any case, whatever their role and the tier.
+- SDD and CDD files whose case was not escalated: an analyst or a reviewer may decide. EDD files and escalated cases: only a
+  reviewer.
+- A confirmed sanctions match can only be rejected. An unclear hit needs the statement that it is another person, before an
+  approval.
+- A rejection and a request for information have a reason from a closed list. Rejection: `ConfirmedSanctionsMatch`, `RiskTooHigh`,
+  `InformationNotReliable`. Request: `Identity`, `Document`, `Residence`, `OccupationAndFunds`.
+- A request for information sends the file back to be edited and submitted again, with a new assessment.
 - Every state change writes one audit entry in the same transaction.
 
 Audit trail
 - Append-only table; triggers reject UPDATE, DELETE and TRUNCATE. Each entry stores the previous entry's SHA-256 and its
   own, both over the canonical form (hash chain, ADR-0010), checked by an admin endpoint (Phase 3) and a test.
 - The entry of a submission has the list version, the policy version and a hash of the run and the assessment (ADR-0014).
-  The entry of a finished case has a hash of the case and its findings (ADR-0016).
+  The entry of a finished case has a hash of the case and its findings (ADR-0016), and the entry of a decision one of the
+  decision (ADR-0017).
   The check also compares the tier and the points on the file with its newest assessment.
 
 Retention (Phase 4)

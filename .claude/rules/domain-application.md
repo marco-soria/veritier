@@ -27,4 +27,6 @@ The dependency rules are in `AGENTS.md`; the reasons are in ADR-0001 and ADR-000
 - Screening and risk results carry the version they used and every contribution (ADR-0003).
 - A person never chooses the outcome of a case: Domain derives it and stores it once (ADR-0016).
 - Whether two names are equal is `ScreeningRunHit.SameName`, never a score of 1 (ADR-0016).
-- Check four-eyes in Domain, even when a policy or the UI also checks it (ADR-0004).
+- `DecisionRule` is the only place that says who can decide what, with four-eyes in it (ADR-0004, ADR-0017). A policy or the
+  page may check less, never something else.
+- `CustomerFile.IsEditable` says whether a file can be edited and submitted, never `Status == Draft`.
