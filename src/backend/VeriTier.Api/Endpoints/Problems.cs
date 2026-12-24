@@ -49,6 +49,8 @@ internal static class Problems
             ("existingId", published.ExistingId)),
         EditionChanged => Problem(
             StatusCodes.Status409Conflict, "The available edition is another one.", "edition_changed"),
+        CheckRunning => Problem(
+            StatusCodes.Status409Conflict, "Another check of the audit trail is running.", "check_running"),
         _ => throw new InvalidOperationException($"No response for the failure {failure.GetType().Name}."),
     };
 

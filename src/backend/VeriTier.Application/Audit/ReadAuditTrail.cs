@@ -10,7 +10,7 @@ public sealed class GetFileTimeline(IAuditQueries queries)
     {
         ArgumentNullException.ThrowIfNull(actor);
         var entries = await queries.ListOfFileAsync(customerFileId, after ?? 0, AuditEntryPage.Size + 1, cancellationToken);
-        return entries is null ? new CustomerFileNotFound() : AuditEntryPage.From(entries, actor);
+        return entries is null ? new CustomerFileNotFound() : AuditEntryPage.From(entries, actor, withHash: false);
     }
 }
 
@@ -21,6 +21,6 @@ public sealed class ListAuditEntries(IAuditQueries queries)
     public async Task<AuditEntryPage> ExecuteAsync(Actor actor, long? after, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(actor);
-        return AuditEntryPage.From(await queries.ListAsync(after, AuditEntryPage.Size + 1, cancellationToken), actor);
+        return AuditEntryPage.From(await queries.ListAsync(after, AuditEntryPage.Size + 1, cancellationToken), actor, withHash: true);
     }
 }

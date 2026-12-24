@@ -42,15 +42,18 @@ public sealed class AuditEntryItem
 
     public required int? PolicyVersion { get; init; }
 
-    /// <summary>In lowercase hexadecimal.</summary>
-    public required string Hash { get; init; }
+    /// <summary>
+    /// In lowercase hexadecimal, and only in the whole trail. It covers the user id of the person: next to the other fields,
+    /// it would confirm a guess of who "somebody else" is.
+    /// </summary>
+    public required string? Hash { get; init; }
 
     /// <summary>Null for something that this release does not know.</summary>
     public required string? Subject { get; init; }
 
     public required Guid SubjectId { get; init; }
 
-    public static AuditEntryItem From(StoredAuditEntry entry, Guid userId)
+    public static AuditEntryItem From(StoredAuditEntry entry, Guid userId, bool withHash)
     {
         ArgumentNullException.ThrowIfNull(entry);
         return new AuditEntryItem
@@ -66,7 +69,7 @@ public sealed class AuditEntryItem
             StateAfter = Known(entry.StateAfter),
             ListVersion = entry.ListVersion,
             PolicyVersion = entry.PolicyVersion,
-            Hash = Convert.ToHexStringLower(entry.Hash),
+            Hash = withHash ? Convert.ToHexStringLower(entry.Hash) : null,
             Subject = entry.Subject?.ToString(),
             SubjectId = entry.EntityId,
         };
@@ -86,8 +89,8 @@ public sealed class AuditEntryPage(IReadOnlyList<AuditEntryItem> items, long? ne
     public long? Next { get; } = next;
 
     /// <param name="entries">One more than a page when there is another.</param>
-    internal static AuditEntryPage From(IReadOnlyList<StoredAuditEntry> entries, Actor actor) => new(
-        [.. entries.Take(Size).Select(entry => AuditEntryItem.From(entry, actor.UserId))],
+    internal static AuditEntryPage From(IReadOnlyList<StoredAuditEntry> entries, Actor actor, bool withHash) => new(
+        [.. entries.Take(Size).Select(entry => AuditEntryItem.From(entry, actor.UserId, withHash))],
         entries.Count > Size ? entries[Size - 1].Sequence : null);
 }
 
