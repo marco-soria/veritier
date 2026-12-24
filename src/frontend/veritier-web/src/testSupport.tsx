@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react';
+import { act, render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { vi } from 'vitest';
 import { App } from './App.tsx';
@@ -64,7 +64,8 @@ export function answers(...responses: Answer[]) {
 export function answersWithHistory(history: Answer[], ...responses: Answer[]) {
   const timeline = inOrder(history.length > 0 ? history : [Response.json({ items: [], next: null })]);
   const fetchMock = inOrder(responses);
-  vi.stubGlobal('fetch', (...[path, init]: Parameters<typeof fetch>) =>
+  // `fetchMock` has only the requests of the test. All of them are in `vi.mocked(fetch)`.
+  const all = vi.fn((...[path, init]: Parameters<typeof fetch>) =>
     typeof path !== 'string'
       ? fetchMock(path, init)
       : path.includes('/timeline')
@@ -75,6 +76,7 @@ export function answersWithHistory(history: Answer[], ...responses: Answer[]) {
             ? Promise.resolve(Response.json(comparisonStatus))
             : fetchMock(path, init),
   );
+  vi.stubGlobal('fetch', all);
   return fetchMock;
 }
 
@@ -84,6 +86,17 @@ function inOrder(responses: Answer[]) {
     fetchMock.mockImplementationOnce(typeof response === 'function' ? response : () => Promise.resolve(response));
   }
   return fetchMock;
+}
+
+/**
+ * Waits until nothing is on its way any more: effects, the promise of the token, requests, their answers and what those start. Only
+ * then does a count of the requests prove that there is none too many. It waits for turns of the event loop, so a slow machine
+ * changes nothing. A promise that a test never keeps does not hold it up.
+ */
+export async function settled() {
+  for (let turn = 0; turn < 10; turn++) {
+    await act(() => new Promise((resolve) => setTimeout(resolve)));
+  }
 }
 
 /** The JSON body of a request, counted from 0. */

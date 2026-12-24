@@ -13,6 +13,7 @@ import {
   fileId,
   renderApp,
   sentBody,
+  settled,
 } from '../testSupport.tsx';
 
 const signedIn = { state: 'signedIn' } as const;
@@ -54,11 +55,12 @@ describe('the navigation', () => {
     expect(session.signOut).toHaveBeenCalledOnce();
   });
 
-  it.each(['/', '/audit', '/privacy'])('makes no request for a visitor at %s', (path) => {
+  it.each(['/', '/audit', '/privacy'])('makes no request for a visitor at %s', async (path) => {
     const fetchMock = answers();
     renderApp(path);
 
     expect(screen.getByRole('heading', { level: 1 })).toBeVisible();
+    await settled();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
@@ -70,6 +72,7 @@ describe('the audit page', () => {
 
     expect(await screen.findByText(/Only an admin can read the whole audit trail/)).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Run the check' })).not.toBeInTheDocument();
+    await settled();
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
@@ -101,6 +104,7 @@ describe('the audit page', () => {
     const fetchMock = await openAudit(new Response(null, { status: 500 }), Response.json(auditReport));
     await runCheck();
     expect(await screen.findByText(/no usable answer/)).toBeVisible();
+    await settled();
     expect(fetchMock).toHaveBeenCalledTimes(3);
 
     await runCheck();
@@ -250,6 +254,7 @@ describe('the audit page', () => {
     await userEvent.dblClick(screen.getByRole('button', { name: 'Run the check' }));
 
     expect(screen.getByText('Checking…')).toBeVisible();
+    await settled();
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 });

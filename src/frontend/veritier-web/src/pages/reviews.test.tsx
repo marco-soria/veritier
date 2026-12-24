@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   accessOf,
   answerReviewOptions,
@@ -16,6 +16,7 @@ import {
   renderApp,
   reviewOptions,
   sentBody,
+  settled,
   submittedFile,
 } from '../testSupport.tsx';
 
@@ -186,6 +187,7 @@ describe('starting a review', () => {
     expect(confirmation()).toHaveTextContent('Whoever starts a review cannot decide on this file later.');
     expect(confirmation()).toHaveTextContent('A review cannot be cancelled.');
     expect(confirmation()).not.toHaveTextContent('You are a reviewer');
+    await settled();
     expect(fetchMock).toHaveBeenCalledTimes(loads);
     await userEvent.click(screen.getByRole('button', { name: 'Yes, start it' }));
 
@@ -221,8 +223,8 @@ describe('starting a review', () => {
     expect(confirmation()).toHaveTextContent('Reason: the review is due.');
     await userEvent.click(screen.getByRole('button', { name: 'Yes, start it' }));
 
-    expect(sentBody(fetchMock, loads)).toEqual({ version: 5, reason: 'Due' });
     expect(await screen.findByText(/The file is not as it was when you opened it\./)).toBeVisible();
+    expect(sentBody(fetchMock, loads)).toEqual({ version: 5, reason: 'Due' });
   });
 
   it.each([
@@ -327,10 +329,12 @@ it('a guest reads why a file is in review, without its actions', async () => {
 });
 
 it('a draft asks for no review', async () => {
-  const fetchMock = answers(accessOf(), Response.json(customerFile));
+  answers(accessOf(), Response.json(customerFile));
   renderApp(`/customer-files/${fileId}`, signedIn);
 
   await screen.findByText('Draft');
-  expect(fetchMock).toHaveBeenCalledTimes(2);
+  await settled();
+  const file = `/api/v1/customer-files/${fileId}`;
+  expect(vi.mocked(fetch).mock.calls.map(([path]) => path)).toEqual(['/api/v1/me', file, `${file}/timeline`]);
   expect(screen.queryByRole('heading', { name: 'Next review' })).not.toBeInTheDocument();
 });

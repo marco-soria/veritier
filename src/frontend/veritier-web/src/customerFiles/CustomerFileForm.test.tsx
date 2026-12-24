@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { SignInRequiredError } from '../auth/AuthSession.ts';
-import { accessOf, answers, customerFile, fileId, renderApp, sentBody } from '../testSupport.tsx';
+import { accessOf, answers, customerFile, fileId, renderApp, sentBody, settled } from '../testSupport.tsx';
 
 const signedIn = { state: 'signedIn' } as const;
 const typed = { 'Given name': 'Qwertina', 'Family name': 'Samplename', 'Document number': 'ZZ-999 888' };
@@ -163,6 +163,7 @@ describe('the form', () => {
     expect(await screen.findByText(/Signing in again clears the form/)).toBeVisible();
     expect(session.getAccessToken).toHaveBeenLastCalledWith({ redirect: false });
     expect(session.signIn).not.toHaveBeenCalled();
+    await settled();
     expect(fetchMock).toHaveBeenCalledTimes(who === 'Entra' ? 1 : 2);
     expectTyped();
 
@@ -182,6 +183,7 @@ describe('the form', () => {
     await userEvent.dblClick(screen.getByRole('button', { name: 'Save' }));
     expect(screen.getByText('Please wait…')).toBeVisible();
     await save();
+    await settled();
     expect(fetchMock).toHaveBeenCalledTimes(2);
 
     answer(Response.json(customerFile));

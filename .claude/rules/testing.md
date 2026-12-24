@@ -1,6 +1,7 @@
 ---
 paths:
   - "tests/**"
+  - "src/frontend/**/*.test.*"
 ---
 
 # Testing
@@ -23,5 +24,7 @@ paths:
 - The active screening list is shared by a whole database. A test that publishes another edition belongs to the Playwright project
   `screening`, which has a database of its own.
 - An E2E test asserts on a locator with an assertion that retries, never on a value that it read once.
+- A Vitest test that counts requests, or says that there was none, first waits for what the last answer shows and then for `settled()`.
+  Never count inside `waitFor`: it accepts the count before a request too many.
 - Run `e2e.ps1` and `web-image-smoke.ps1` one after the other: both write to `test-results`.
 - An unknown path returns 401 to an anonymous caller, because the fallback policy covers it. Test 404 with a token.
