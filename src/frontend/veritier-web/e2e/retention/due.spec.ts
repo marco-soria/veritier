@@ -65,6 +65,7 @@ test('a guest reads the history of an erased file and finds nobody by name', asy
     .click();
   await expect(page.getByText(/The period after the end of the relationship was over\./)).toBeVisible();
   await expect(page.getByText('Case finished')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Open the case' })).toHaveCount(0);
   await expect(page.getByText('Data erased')).toBeVisible();
   await check(page);
 });

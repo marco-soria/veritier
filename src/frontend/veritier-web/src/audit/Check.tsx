@@ -104,7 +104,7 @@ function Limits() {
       <h3 className="font-semibold">What the check does not prove</h3>
       <ul className="list-disc space-y-1 pl-6">
         <li>It does not see a change of the personal details or the declared data of a file.</li>
-        <li>It does not see a change of the creation and update times or the version of a file.</li>
+        <li>It does not see a change of the creation time or the version of a file.</li>
         <li>It does not see a change of the entries of a published screening list.</li>
         <li>Whoever removes the last entries together with their rows is only found with a kept head.</li>
         <li>

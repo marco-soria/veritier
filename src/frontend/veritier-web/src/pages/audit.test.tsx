@@ -131,7 +131,7 @@ describe('the audit page', () => {
     await openAudit();
 
     expect(screen.getByText(/personal details or the declared data/)).toBeVisible();
-    expect(screen.getByText(/creation and update times or the version/)).toBeVisible();
+    expect(screen.getByText(/creation time or the version/)).toBeVisible();
     expect(screen.getByText(/entries of a published screening list/)).toBeVisible();
     expect(screen.getByText(/only found with a kept head/)).toBeVisible();
     expect(screen.getByText(/write the whole trail again/)).toBeVisible();

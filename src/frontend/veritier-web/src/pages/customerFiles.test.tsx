@@ -188,7 +188,7 @@ describe('an erased file', () => {
 
   it('has only its history, and asks for nothing else', async () => {
     const fetchMock = answersWithHistory(
-      [listPage([auditEntry])],
+      [listPage([auditEntry, { ...auditEntry, sequence: 99, action: 'ReviewCaseOpened', subject: 'ReviewCase' }])],
       accessOf('Analyst', 'Admin'),
       Response.json(erasedFile),
     );
@@ -200,7 +200,8 @@ describe('an erased file', () => {
     expect(screen.getByText(/The period after the end of the relationship was over\./)).toHaveTextContent(
       /^Erased .*2 Jan 2027/,
     );
-    expect(await screen.findByText('The oldest entry first.')).toBeVisible();
+    expect(await screen.findByText('Case opened')).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'Open the case' })).not.toBeInTheDocument();
     expect(screen.getAllByRole('heading', { level: 2 }).map(({ textContent }) => textContent)).toEqual(['History']);
     expect(within(screen.getByRole('main')).queryByRole('button')).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Edit' })).not.toBeInTheDocument();

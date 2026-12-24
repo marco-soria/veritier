@@ -116,7 +116,7 @@ function Erased({ file }: { file: ErasedFile }) {
         )}
         <p>The data of the customer is gone. Only the history is left.</p>
       </Message>
-      <History fileId={file.id} />
+      <History fileId={file.id} isErased />
     </>
   );
 }
