@@ -126,6 +126,7 @@ export function DecideFile({ file, options, unclear, onDecided, onLoadCurrent }:
         start="Decide"
         question={`${labelFor('decisionKind', kind)}?`}
         confirm={confirms.get(kind) ?? ''}
+        isDanger={kind === 'Reject'}
         busy="Saving the decision…"
         isConfirming={isConfirming}
         isBusy={isBusy}

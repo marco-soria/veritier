@@ -208,6 +208,7 @@ function FinalStep<T>({
       )}
       <TwoSteps
         {...words}
+        isDanger
         isConfirming={isConfirming}
         isBusy={isBusy}
         onConfirming={(confirming) => {

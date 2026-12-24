@@ -10,6 +10,8 @@ interface TwoStepsProps {
   /** What the user has to know before the second step. */
   children: ReactNode;
   confirm: string;
+  /** The action ends or erases something. */
+  isDanger?: boolean;
   busy: string;
   isConfirming: boolean;
   isBusy: boolean;
@@ -17,9 +19,9 @@ interface TwoStepsProps {
   onConfirm: () => void;
 }
 
-/** For an action that cannot be undone. */
+/** For an action that cannot be undone. "Cancel" comes first, and the final button stands apart from it (ADR-0011). */
 export function TwoSteps(props: TwoStepsProps) {
-  const { start, question, children, confirm, busy, isConfirming, isBusy, onConfirming, onConfirm } = props;
+  const { start, question, children, confirm, isDanger, busy, isConfirming, isBusy, onConfirming, onConfirm } = props;
   const group = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const wasConfirming = useRef(false);
@@ -50,10 +52,7 @@ export function TwoSteps(props: TwoStepsProps) {
   return (
     <Message ref={group} tabIndex={-1} role="group" aria-label={question}>
       {children}
-      <div className="flex flex-wrap gap-2">
-        <Button aria-disabled={isBusy} onClick={onConfirm}>
-          {confirm}
-        </Button>
+      <div className="flex flex-wrap gap-x-16 gap-y-6 pt-2">
         <Button
           variant="secondary"
           aria-disabled={isBusy}
@@ -64,6 +63,9 @@ export function TwoSteps(props: TwoStepsProps) {
           }}
         >
           Cancel
+        </Button>
+        <Button variant={isDanger ? 'danger' : 'primary'} aria-disabled={isBusy} onClick={onConfirm}>
+          {confirm}
         </Button>
       </div>
       <p role="status">{isBusy && busy}</p>

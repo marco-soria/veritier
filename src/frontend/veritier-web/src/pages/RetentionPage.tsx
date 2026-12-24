@@ -160,6 +160,7 @@ function Due({
             start={due === 1 ? 'Erase the file that is due' : `Erase the ${files(due)} that are due`}
             question={`Erase ${files(due)}?`}
             confirm={due === 1 ? 'Yes, erase it' : 'Yes, erase them'}
+            isDanger
             busy=""
             isConfirming={isConfirming}
             isBusy={false}
