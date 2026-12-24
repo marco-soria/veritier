@@ -87,6 +87,7 @@ internal sealed class TestRoutes(IPAddress? peer) : IStartupFilter
             });
         }
 
+        app.Use(DescribedAnswers.CheckAsync);
         next(app);
         app.Use(async (HttpContext context, RequestDelegate following) =>
         {

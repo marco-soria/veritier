@@ -20,6 +20,8 @@ internal static class DevelopmentSignIn
                     : TypedResults.Problem(
                         title: "The user is not a development identity.", statusCode: StatusCodes.Status400BadRequest))
             .AllowAnonymous()
+            // It is not part of the api, and no other environment has it.
+            .ExcludeFromDescription()
             .WithNoStore();
     }
 }

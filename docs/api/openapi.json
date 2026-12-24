@@ -1,0 +1,7266 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "VeriTier API",
+    "description": "Onboarding of invented customers: files, screening, risk, cases, decisions, reviews, retention and the audit trail.\n\nErrors are problem details. `code` is stable and `title` is not. A list has pages of 50: send `next` as `after`, unchanged.\n\nNo field of a request body is marked as required here. The api names all the missing ones in one answer: `invalid_fields`, with\nthe code `required` for each.",
+    "version": "v1"
+  },
+  "paths": {
+    "/api/v1/version": {
+      "get": {
+        "tags": [
+          "version"
+        ],
+        "summary": "Says which commit the api was built from.",
+        "description": "Who may call it: everyone, also without a token.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/api/v1/me": {
+      "get": {
+        "tags": [
+          "me"
+        ],
+        "summary": "Says who the caller is for the api, and with which roles.",
+        "description": "Who may call it: everyone who is signed in.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/customer-files": {
+      "post": {
+        "tags": [
+          "customer-files"
+        ],
+        "summary": "Creates a customer file as a draft.",
+        "description": "Who may call it: an Analyst or a Reviewer.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerFileInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "headers": {
+              "Location": {
+                "description": "The address of what was created.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerFileDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "- `invalid_fields`: Some fields are not valid.\n- `malformed_request`: The body or a parameter cannot be read.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "code"
+                  ],
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "invalid_fields",
+                        "malformed_request"
+                      ],
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/FieldError"
+                      },
+                      "description": "With `invalid_fields`: what is wrong with each field."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "description": "- `duplicate_document`: Another customer file has this document.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "code"
+                  ],
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "duplicate_document"
+                      ],
+                      "type": "string"
+                    },
+                    "existingId": {
+                      "type": "string",
+                      "description": "What is there already.",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/RequestEntityTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "get": {
+        "tags": [
+          "customer-files"
+        ],
+        "summary": "Lists customer files.",
+        "description": "Who may call it: everyone who is signed in.",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/CustomerFileStatus"
+            }
+          },
+          {
+            "name": "tier",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/DueDiligenceTier"
+            }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/ListOrder"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "The `next` of the answer before, unchanged. Without it, from the start.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListPageOfCustomerFileListItem"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "- `invalid_fields`: Some fields are not valid.\n- `malformed_request`: The body or a parameter cannot be read.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "code"
+                  ],
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "invalid_fields",
+                        "malformed_request"
+                      ],
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/FieldError"
+                      },
+                      "description": "With `invalid_fields`: what is wrong with each field."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/customer-files/{id}": {
+      "put": {
+        "tags": [
+          "customer-files"
+        ],
+        "summary": "Replaces every field of a file that can be edited.",
+        "description": "Who may call it: an Analyst or a Reviewer.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerFileEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerFileDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "- `invalid_fields`: Some fields are not valid.\n- `malformed_request`: The body or a parameter cannot be read.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "code"
+                  ],
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "invalid_fields",
+                        "malformed_request"
+                      ],
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/FieldError"
+                      },
+                      "description": "With `invalid_fields`: what is wrong with each field."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "- `customer_file_not_found`: The customer file does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "code"
+                  ],
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "customer_file_not_found"
+                      ],
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "- `stale_version`: It changed since it was read.\n- `not_a_draft`: The customer file cannot be changed in its state.\n- `duplicate_document`: Another customer file has this document.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "code"
+                  ],
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "stale_version",
+                        "not_a_draft",
+                        "duplicate_document"
+                      ],
+                      "type": "string"
+                    },
+                    "existingId": {
+                      "type": "string",
+                      "description": "What is there already.",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/RequestEntityTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "get": {
+        "tags": [
+          "customer-files"
+        ],
+        "summary": "Reads a customer file.",
+        "description": "Who may call it: everyone who is signed in.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerFileDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "- `customer_file_not_found`: The customer file does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "code"
+                  ],
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "customer_file_not_found"
+                      ],
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/customer-files/{id}/submission": {
+      "post": {
+        "tags": [
+          "customer-files"
+        ],
+        "summary": "Screens a file against the active list, scores it and submits it.",
+        "description": "Who may call it: an Analyst or a Reviewer.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerFileDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "- `invalid_fields`: Some fields are not valid.\n- `malformed_request`: The body or a parameter cannot be read.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "code"
+                  ],
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "invalid_fields",
+                        "malformed_request"
+                      ],
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/FieldError"
+                      },
+                      "description": "With `invalid_fields`: what is wrong with each field."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "- `customer_file_not_found`: The customer file does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "code"
+                  ],
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "customer_file_not_found"
+                      ],
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "- `stale_version`: It changed since it was read.\n- `not_a_draft`: The customer file cannot be changed in its state.\n- `no_screening_list`: No screening list is published yet.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "code"
+                  ],
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "stale_version",
+                        "not_a_draft",
+                        "no_screening_list"
+                      ],
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/RequestEntityTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/customer-files/{id}/assessment": {
+      "get": {
+        "tags": [
+          "customer-files"
+        ],
+        "summary": "Reads why the newest submission of a file has its tier.",
+        "description": "Who may call it: everyone who is signed in.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssessmentDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "- `assessment_not_found`: The customer file has no assessment.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "code"
+                  ],
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "assessment_not_found"
+                      ],
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/customer-files/search": {
+      "post": {
+        "tags": [
+          "customer-files"
+        ],
+        "summary": "Finds customer files by name. It changes nothing.",
+        "description": "Who may call it: everyone who is signed in.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerFileListInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListPageOfCustomerFileListItem"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "- `invalid_fields`: Some fields are not valid.\n- `malformed_request`: The body or a parameter cannot be read.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "code"
+                  ],
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "invalid_fields",
+                        "malformed_request"
+                      ],
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/FieldError"
+                      },
+                      "description": "With `invalid_fields`: what is wrong with each field."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "413": {
+            "$ref": "#/components/responses/RequestEntityTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/cases": {
+      "get": {
+        "tags": [
+          "cases"
+        ],
+        "summary": "Lists review cases.",
+        "description": "Who may call it: everyone who is signed in.",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/ReviewCaseStatus"
+            }
+          },
+          {
+            "name": "tier",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/DueDiligenceTier"
+            }
+          },
+          {
+            "name": "hits",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/CaseHits"
+            }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/ListOrder"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "The `next` of the answer before, unchanged. Without it, from the start.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListPageOfReviewCaseListItem"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "- `invalid_fields`: Some fields are not valid.\n- `malformed_request`: The body or a parameter cannot be read.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "code"
+                  ],
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "invalid_fields",
+                        "malformed_request"
+                      ],
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/FieldError"
+                      },
+                      "description": "With `invalid_fields`: what is wrong with each field."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/cases/search": {
+      "post": {
+        "tags": [
+          "cases"
+        ],
+        "summary": "Finds review cases by the name of the customer. It changes nothing.",
+        "description": "Who may call it: everyone who is signed in.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewCaseListInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListPageOfReviewCaseListItem"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "- `invalid_fields`: Some fields are not valid.\n- `malformed_request`: The body or a parameter cannot be read.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "code"
+                  ],
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "invalid_fields",
+                        "malformed_request"
+                      ],
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/FieldError"
+                      },
+                      "description": "With `invalid_fields`: what is wrong with each field."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "413": {
+            "$ref": "#/components/responses/RequestEntityTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/cases/{id}": {
+      "get": {
+        "tags": [
+          "cases"
+        ],
+        "summary": "Reads a case with the customer and each hit side by side.",
+        "description": "Who may call it: everyone who is signed in.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewCaseDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "- `case_not_found`: The case does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "code"
+                  ],
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "case_not_found"
+                      ],
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/customer-files/{id}/case": {
+      "get": {
+        "tags": [
+          "customer-files"
+        ],
+        "summary": "Reads the newest case of a customer file.",
+        "description": "Who may call it: everyone who is signed in.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewCaseListItem"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "- `case_not_found`: The case does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "code"
+                  ],
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "case_not_found"
+                      ],
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/cases/{id}/start": {
+      "post": {
+        "tags": [
+          "cases"
+        ],
+        "summary": "Starts the work on an open case.",
+        "description": "Who may call it: an Analyst or a Reviewer.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewCaseState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "- `invalid_fields`: Some fields are not valid.\n- `malformed_request`: The body or a parameter cannot be read.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "code"
+                  ],
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "invalid_fields",
+                        "malformed_request"
+                      ],
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/FieldError"
+                      },
+                      "description": "With `invalid_fields`: what is wrong with each field."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "- `case_not_found`: The case does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "code"
+                  ],
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "case_not_found"
+                      ],
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "- `stale_version`: It changed since it was read.\n- `case_not_open`: The case is not open.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "code"
+                  ],
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "stale_version",
+                        "case_not_open"
+                      ],
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/RequestEntityTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/cases/{id}/findings": {
+      "post": {
+        "tags": [
+          "cases"
+        ],
+        "summary": "Finishes a case with a finding for every hit.",
+        "description": "Who may call it: an Analyst or a Reviewer.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FindingsInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewCaseState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "- `invalid_fields`: Some fields are not valid.\n- `malformed_request`: The body or a parameter cannot be read.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "code"
+                  ],
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "invalid_fields",
+                        "malformed_request"
+                      ],
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/FieldError"
+                      },
+                      "description": "With `invalid_fields`: what is wrong with each field."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "- `case_not_found`: The case does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "code"
+                  ],
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "case_not_found"
+                      ],
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "- `stale_version`: It changed since it was read.\n- `case_not_in_progress`: The case is not in progress.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "code"
+                  ],
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "stale_version",
+                        "case_not_in_progress"
+                      ],
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/RequestEntityTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/decisions": {
+      "get": {
+        "tags": [
+          "decisions"
+        ],
+        "summary": "Lists the files that wait for a decision or have one.",
+        "description": "Who may call it: everyone who is signed in.",
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/DecisionState"
+            }
+          },
+          {
+            "name": "tier",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/DueDiligenceTier"
+            }
+          },
+          {
+            "name": "ending",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/CaseEnding"
+            }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/ListOrder"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "The `next` of the answer before, unchanged. Without it, from the start.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListPageOfDecisionFileItem"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "- `invalid_fields`: Some fields are not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "code"
+                  ],
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "invalid_fields"
+                      ],
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/FieldError"
+                      },
+                      "description": "With `invalid_fields`: what is wrong with each field."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/decisions/search": {
+      "post": {
+        "tags": [
+          "decisions"
+        ],
+        "summary": "Finds files that wait for a decision or have one by name. It changes nothing.",
+        "description": "Who may call it: everyone who is signed in.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionListInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListPageOfDecisionFileItem"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "- `invalid_fields`: Some fields are not valid.\n- `malformed_request`: The body or a parameter cannot be read.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "code"
+                  ],
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "invalid_fields",
+                        "malformed_request"
+                      ],
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/FieldError"
+                      },
+                      "description": "With `invalid_fields`: what is wrong with each field."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "413": {
+            "$ref": "#/components/responses/RequestEntityTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/customer-files/{id}/decision-options": {
+      "get": {
+        "tags": [
+          "customer-files"
+        ],
+        "summary": "Says which decisions the caller can take on a file, and why not the others.",
+        "description": "Who may call it: everyone who is signed in.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionOptionsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "- `customer_file_not_found`: The customer file does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "code"
+                  ],
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "customer_file_not_found"
+                      ],
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/customer-files/{id}/decisions": {
+      "get": {
+        "tags": [
+          "customer-files"
+        ],
+        "summary": "Reads every decision on a file, newest first.",
+        "description": "Who may call it: everyone who is signed in.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionList"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "- `customer_file_not_found`: The customer file does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "code"
+                  ],
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "customer_file_not_found"
+                      ],
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "customer-files"
+        ],
+        "summary": "Approves a file, rejects it or asks for information.",
+        "description": "Who may call it: an Analyst or a Reviewer.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerFileDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "- `invalid_fields`: Some fields are not valid.\n- `malformed_request`: The body or a parameter cannot be read.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "code"
+                  ],
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "invalid_fields",
+                        "malformed_request"
+                      ],
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/FieldError"
+                      },
+                      "description": "With `invalid_fields`: what is wrong with each field."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "The token has no permission for this.\n- `prepared_by_you`: Whoever prepared the customer file cannot decide on it.\n- `worked_by_you`: Whoever worked on a case of the customer file cannot decide on it.\n- `needs_reviewer`: Only a reviewer can decide on this customer file.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "prepared_by_you",
+                        "worked_by_you",
+                        "needs_reviewer"
+                      ],
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "- `customer_file_not_found`: The customer file does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "code"
+                  ],
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "customer_file_not_found"
+                      ],
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "- `stale_version`: It changed since it was read.\n- `not_submitted`: The customer file is not waiting for a decision.\n- `case_not_finished`: The case of the customer file is not finished.\n- `sanctions_match`: A confirmed sanctions match can only be rejected.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "code"
+                  ],
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "stale_version",
+                        "not_submitted",
+                        "case_not_finished",
+                        "sanctions_match"
+                      ],
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/RequestEntityTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/reviews": {
+      "get": {
+        "tags": [
+          "reviews"
+        ],
+        "summary": "Lists approved files by the date of their next review.",
+        "description": "Who may call it: everyone who is signed in.",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/ReviewStatus"
+            }
+          },
+          {
+            "name": "tier",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/DueDiligenceTier"
+            }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/ListOrder"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "The `next` of the answer before, unchanged. Without it, from the start.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "- `invalid_fields`: Some fields are not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "code"
+                  ],
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "invalid_fields"
+                      ],
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/FieldError"
+                      },
+                      "description": "With `invalid_fields`: what is wrong with each field."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/reviews/search": {
+      "post": {
+        "tags": [
+          "reviews"
+        ],
+        "summary": "Finds approved files and files in review by name. It changes nothing.",
+        "description": "Who may call it: everyone who is signed in.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewListInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "- `invalid_fields`: Some fields are not valid.\n- `malformed_request`: The body or a parameter cannot be read.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "code"
+                  ],
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "invalid_fields",
+                        "malformed_request"
+                      ],
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/FieldError"
+                      },
+                      "description": "With `invalid_fields`: what is wrong with each field."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "413": {
+            "$ref": "#/components/responses/RequestEntityTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/reviews/screening": {
+      "get": {
+        "tags": [
+          "reviews"
+        ],
+        "summary": "Counts the approved files that were not compared with the active list, and those with new hits.",
+        "description": "Who may call it: everyone who is signed in.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComparisonStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "reviews"
+        ],
+        "summary": "Compares the next approved files with the active list.",
+        "description": "Who may call it: an Analyst or a Reviewer.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompareInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComparisonProgress"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "- `invalid_fields`: Some fields are not valid.\n- `malformed_request`: The body or a parameter cannot be read.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "code"
+                  ],
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "invalid_fields",
+                        "malformed_request"
+                      ],
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/FieldError"
+                      },
+                      "description": "With `invalid_fields`: what is wrong with each field."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "description": "- `no_screening_list`: No screening list is published yet.\n- `list_changed`: Another list version is active now.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "code"
+                  ],
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "no_screening_list",
+                        "list_changed"
+                      ],
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/RequestEntityTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/customer-files/{id}/review-options": {
+      "get": {
+        "tags": [
+          "customer-files"
+        ],
+        "summary": "Says whether the caller can start a review of a file, and with which reasons.",
+        "description": "Who may call it: everyone who is signed in.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewOptionsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "- `customer_file_not_found`: The customer file does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "code"
+                  ],
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "customer_file_not_found"
+                      ],
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/customer-files/{id}/reviews": {
+      "post": {
+        "tags": [
+          "customer-files"
+        ],
+        "summary": "Starts the review of an approved file.",
+        "description": "Who may call it: an Analyst or a Reviewer.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartReviewInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerFileDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "- `invalid_fields`: Some fields are not valid.\n- `malformed_request`: The body or a parameter cannot be read.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "code"
+                  ],
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "invalid_fields",
+                        "malformed_request"
+                      ],
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/FieldError"
+                      },
+                      "description": "With `invalid_fields`: what is wrong with each field."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "- `customer_file_not_found`: The customer file does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "code"
+                  ],
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "customer_file_not_found"
+                      ],
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "- `stale_version`: It changed since it was read.\n- `not_approved`: The customer file is not approved.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "code"
+                  ],
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "stale_version",
+                        "not_approved"
+                      ],
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/RequestEntityTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/customer-files/{id}/closure": {
+      "post": {
+        "tags": [
+          "customer-files"
+        ],
+        "summary": "Ends the relationship with a customer. This is final.",
+        "description": "Who may call it: an Analyst or a Reviewer.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloseInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerFileDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "- `invalid_fields`: Some fields are not valid.\n- `malformed_request`: The body or a parameter cannot be read.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "code"
+                  ],
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "invalid_fields",
+                        "malformed_request"
+                      ],
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/FieldError"
+                      },
+                      "description": "With `invalid_fields`: what is wrong with each field."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "- `customer_file_not_found`: The customer file does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "code"
+                  ],
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "customer_file_not_found"
+                      ],
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "- `stale_version`: It changed since it was read.\n- `not_closable`: The relationship with the customer cannot end in this state.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "code"
+                  ],
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "stale_version",
+                        "not_closable"
+                      ],
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/RequestEntityTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/retention": {
+      "get": {
+        "tags": [
+          "retention"
+        ],
+        "summary": "Reads the periods and the files that are due.",
+        "description": "Who may call it: an Admin.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetentionStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/retention/erasures": {
+      "post": {
+        "tags": [
+          "retention"
+        ],
+        "summary": "Erases the data of the next files that are due.",
+        "description": "Who may call it: an Admin.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EraseDueInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErasureProgress"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "- `invalid_fields`: Some fields are not valid.\n- `malformed_request`: The body or a parameter cannot be read.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "code"
+                  ],
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "invalid_fields",
+                        "malformed_request"
+                      ],
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/FieldError"
+                      },
+                      "description": "With `invalid_fields`: what is wrong with each field."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "413": {
+            "$ref": "#/components/responses/RequestEntityTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/customer-files/{id}/erasure": {
+      "post": {
+        "tags": [
+          "customer-files"
+        ],
+        "summary": "Erases the data of a draft because the customer asked for it.",
+        "description": "Who may call it: an Admin.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EraseOnRequestInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerFileDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "- `invalid_fields`: Some fields are not valid.\n- `malformed_request`: The body or a parameter cannot be read.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "code"
+                  ],
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "invalid_fields",
+                        "malformed_request"
+                      ],
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/FieldError"
+                      },
+                      "description": "With `invalid_fields`: what is wrong with each field."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "- `customer_file_not_found`: The customer file does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "code"
+                  ],
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "customer_file_not_found"
+                      ],
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "- `stale_version`: It changed since it was read.\n- `not_erasable`: The customer file cannot be erased now.\n- `trail_mismatch`: The customer file does not agree with the audit trail, so nothing was erased.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "code"
+                  ],
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "stale_version",
+                        "not_erasable",
+                        "trail_mismatch"
+                      ],
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/RequestEntityTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/customer-files/{id}/timeline": {
+      "get": {
+        "tags": [
+          "customer-files"
+        ],
+        "summary": "Reads what happened to a customer file and its cases, oldest first.",
+        "description": "Who may call it: everyone who is signed in.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "The `next` of the answer before, unchanged. Without it, from the start.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditEntryPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "- `malformed_request`: The body or a parameter cannot be read.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "code"
+                  ],
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "malformed_request"
+                      ],
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "- `customer_file_not_found`: The customer file does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "code"
+                  ],
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "customer_file_not_found"
+                      ],
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/audit/entries": {
+      "get": {
+        "tags": [
+          "audit"
+        ],
+        "summary": "Reads the whole audit trail, newest first.",
+        "description": "Who may call it: an Admin.",
+        "parameters": [
+          {
+            "name": "after",
+            "in": "query",
+            "description": "The `next` of the answer before, unchanged. Without it, from the start.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditEntryPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "- `malformed_request`: The body or a parameter cannot be read.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "code"
+                  ],
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "malformed_request"
+                      ],
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/audit/check": {
+      "post": {
+        "tags": [
+          "audit"
+        ],
+        "summary": "Compares the audit trail with the rest of the database. It changes nothing.",
+        "description": "Who may call it: an Admin.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/KeptHeadInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditCheckReport"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "- `invalid_fields`: Some fields are not valid.\n- `malformed_request`: The body or a parameter cannot be read.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "code"
+                  ],
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "invalid_fields",
+                        "malformed_request"
+                      ],
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/FieldError"
+                      },
+                      "description": "With `invalid_fields`: what is wrong with each field."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "description": "- `check_running`: Another check of the audit trail is running.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "code"
+                  ],
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "check_running"
+                      ],
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/RequestEntityTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/screening-lists": {
+      "get": {
+        "tags": [
+          "screening-lists"
+        ],
+        "summary": "Lists the published versions of the screening list, newest first.",
+        "description": "Who may call it: everyone who is signed in.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ScreeningListSummary"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "screening-lists"
+        ],
+        "summary": "Publishes the available edition as the active version.",
+        "description": "Who may call it: an Admin.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "headers": {
+              "Location": {
+                "description": "The address of what was created.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningListSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "- `invalid_fields`: Some fields are not valid.\n- `malformed_request`: The body or a parameter cannot be read.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "code"
+                  ],
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "invalid_fields",
+                        "malformed_request"
+                      ],
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/FieldError"
+                      },
+                      "description": "With `invalid_fields`: what is wrong with each field."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "description": "- `edition_already_published`: This edition is already published.\n- `edition_changed`: The available edition is another one.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "code"
+                  ],
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "edition_already_published",
+                        "edition_changed"
+                      ],
+                      "type": "string"
+                    },
+                    "existingId": {
+                      "type": "string",
+                      "description": "What is there already.",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/RequestEntityTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/screening-lists/{id}/entries": {
+      "get": {
+        "tags": [
+          "screening-lists"
+        ],
+        "summary": "Reads the entries of a version.",
+        "description": "Who may call it: everyone who is signed in.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "The `next` of the answer before, unchanged. Without it, from the start.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningEntryPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "- `invalid_fields`: Some fields are not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "code"
+                  ],
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "invalid_fields"
+                      ],
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/FieldError"
+                      },
+                      "description": "With `invalid_fields`: what is wrong with each field."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "- `screening_list_not_found`: The screening list does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "code"
+                  ],
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "screening_list_not_found"
+                      ],
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/screening-lists/available": {
+      "get": {
+        "tags": [
+          "screening-lists"
+        ],
+        "summary": "Reads the next edition that can be published.",
+        "description": "Who may call it: an Admin.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvailableEdition"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/risk-policy": {
+      "get": {
+        "tags": [
+          "risk-policy"
+        ],
+        "summary": "Reads the risk policy: factors, points, tiers and rules.",
+        "description": "Who may call it: everyone who is signed in.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiskPolicyDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/health": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Says whether the api and its database work.",
+        "description": "Who may call it: everyone, also without a token.",
+        "responses": {
+          "200": {
+            "description": "It does.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "enum": [
+                    "Healthy"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "It does not.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "enum": [
+                    "Unhealthy"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/alive": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Says whether the process answers.",
+        "description": "Who may call it: everyone, also without a token.",
+        "responses": {
+          "200": {
+            "description": "It does.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "enum": [
+                    "Healthy"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AssessmentDetails": {
+        "required": [
+          "policyVersion",
+          "tier",
+          "points",
+          "assessedAt",
+          "contributions",
+          "rules",
+          "run"
+        ],
+        "type": "object",
+        "properties": {
+          "policyVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tier": {
+            "$ref": "#/components/schemas/DueDiligenceTier"
+          },
+          "points": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "assessedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "contributions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContributionItem"
+            }
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TierRule"
+            }
+          },
+          "run": {
+            "$ref": "#/components/schemas/ScreeningRunDetails"
+          }
+        }
+      },
+      "AuditAction": {
+        "enum": [
+          "CustomerFileCreated",
+          "CustomerFileEdited",
+          "ScreeningListPublished",
+          "CustomerFileSubmitted",
+          "ReviewCaseOpened",
+          "ReviewCaseStarted",
+          "ReviewCaseFinished",
+          "CustomerFileApproved",
+          "CustomerFileRejected",
+          "InformationRequested",
+          "ReviewStarted",
+          "ApprovedFileScreened",
+          "CustomerFileClosed",
+          "CustomerFileErased"
+        ],
+        "type": "string"
+      },
+      "AuditAuthor": {
+        "enum": [
+          "You",
+          "SomebodyElse",
+          "System"
+        ],
+        "type": "string"
+      },
+      "AuditCheckGroup": {
+        "enum": [
+          "StoredValues",
+          "Chain",
+          "Assessments",
+          "Cases",
+          "Decisions",
+          "Reviews",
+          "Comparisons",
+          "Closures",
+          "Erasures",
+          "FileStates",
+          "Preparers",
+          "FourEyes",
+          "Head"
+        ],
+        "type": "string"
+      },
+      "AuditCheckReport": {
+        "required": [
+          "ranAt",
+          "counts",
+          "groups",
+          "failureCount",
+          "failures",
+          "head"
+        ],
+        "type": "object",
+        "properties": {
+          "ranAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/AuditCounts"
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuditGroupItem"
+            }
+          },
+          "failureCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "failures": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuditFailureItem"
+            }
+          },
+          "head": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AuditHeadItem"
+              }
+            ]
+          }
+        }
+      },
+      "AuditCounts": {
+        "required": [
+          "entries",
+          "files",
+          "assessments",
+          "cases",
+          "decisions",
+          "reviews",
+          "comparisons",
+          "closures",
+          "erasures"
+        ],
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "files": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "assessments": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "cases": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "decisions": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reviews": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "comparisons": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "closures": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "erasures": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "AuditEntryItem": {
+        "required": [
+          "sequence",
+          "time",
+          "by",
+          "roles",
+          "action",
+          "stateBefore",
+          "stateAfter",
+          "listVersion",
+          "policyVersion",
+          "hash",
+          "subject",
+          "subjectId"
+        ],
+        "type": "object",
+        "properties": {
+          "sequence": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "time": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "by": {
+            "$ref": "#/components/schemas/AuditAuthor"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Role"
+            }
+          },
+          "action": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AuditAction"
+              }
+            ]
+          },
+          "stateBefore": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AuditState"
+              }
+            ]
+          },
+          "stateAfter": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AuditState"
+              }
+            ]
+          },
+          "listVersion": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "policyVersion": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "hash": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "subject": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AuditSubject"
+              }
+            ]
+          },
+          "subjectId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "AuditEntryPage": {
+        "required": [
+          "items",
+          "next"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuditEntryItem"
+            }
+          },
+          "next": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Send it as `after`, unchanged, to go on. Null at the end.",
+            "format": "int64"
+          }
+        }
+      },
+      "AuditFailureCode": {
+        "enum": [
+          "unreadable_value",
+          "chain_broken",
+          "entry_changed",
+          "unexpected_evidence",
+          "run_missing",
+          "list_missing",
+          "assessment_changed",
+          "submission_unmatched",
+          "tier_copy_differs",
+          "assessment_missing",
+          "case_missing",
+          "case_not_needed",
+          "case_moved",
+          "case_deleted",
+          "case_changed",
+          "case_end_unmatched",
+          "case_state_differs",
+          "case_opening_differs",
+          "case_start_differs",
+          "case_end_differs",
+          "case_outcome_differs",
+          "decision_changed",
+          "decision_unmatched",
+          "decider_differs",
+          "review_changed",
+          "review_unmatched",
+          "starter_differs",
+          "comparison_changed",
+          "comparison_unmatched",
+          "comparer_differs",
+          "closure_changed",
+          "closure_unmatched",
+          "closer_differs",
+          "erasure_changed",
+          "erasure_unmatched",
+          "eraser_differs",
+          "erasure_counts_differ",
+          "erased_rows_left",
+          "erased_values_left",
+          "erasure_missing",
+          "file_missing",
+          "file_state_differs",
+          "next_review_differs",
+          "update_time_differs",
+          "preparers_differ",
+          "submission_differs",
+          "four_eyes_broken",
+          "four_eyes_unproven",
+          "head_changed",
+          "head_missing"
+        ],
+        "type": "string"
+      },
+      "AuditFailureItem": {
+        "required": [
+          "group",
+          "code",
+          "sequence",
+          "subject",
+          "subjectId"
+        ],
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/AuditCheckGroup"
+          },
+          "code": {
+            "$ref": "#/components/schemas/AuditFailureCode"
+          },
+          "sequence": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "subject": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AuditSubject"
+              }
+            ]
+          },
+          "subjectId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "AuditGroupItem": {
+        "required": [
+          "group",
+          "failures",
+          "notChecked"
+        ],
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/AuditCheckGroup"
+          },
+          "failures": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "notChecked": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "AuditHeadItem": {
+        "required": [
+          "sequence",
+          "hash"
+        ],
+        "type": "object",
+        "properties": {
+          "sequence": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "hash": {
+            "type": "string"
+          }
+        }
+      },
+      "AuditState": {
+        "enum": [
+          "Draft",
+          "Submitted",
+          "InformationRequested",
+          "Approved",
+          "Rejected",
+          "InReview",
+          "Closed",
+          "Erased",
+          "Open",
+          "InProgress",
+          "Dismissed",
+          "Escalated",
+          "Published"
+        ],
+        "type": "string"
+      },
+      "AuditSubject": {
+        "enum": [
+          "CustomerFile",
+          "ReviewCase",
+          "ScreeningListVersion"
+        ],
+        "type": "string"
+      },
+      "AvailableEdition": {
+        "required": [
+          "edition",
+          "date",
+          "entryCount",
+          "isPublished"
+        ],
+        "type": "object",
+        "properties": {
+          "edition": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "entryCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "isPublished": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CaseEnding": {
+        "enum": [
+          "NoCase",
+          "Dismissed",
+          "Escalated"
+        ],
+        "type": "string"
+      },
+      "CaseHits": {
+        "enum": [
+          "Strong",
+          "OnlyWeak",
+          "None"
+        ],
+        "type": "string"
+      },
+      "CloseInput": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "reason": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ClosureReason"
+              }
+            ]
+          }
+        }
+      },
+      "ClosingItem": {
+        "required": [
+          "reason",
+          "closedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "$ref": "#/components/schemas/ClosureReason"
+          },
+          "closedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ClosureReason": {
+        "enum": [
+          "CustomerRequest",
+          "NoAnswer",
+          "EndedByUs"
+        ],
+        "type": "string"
+      },
+      "CompareInput": {
+        "type": "object",
+        "properties": {
+          "listNumber": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "ComparisonDetails": {
+        "required": [
+          "listId",
+          "listNumber",
+          "comparedAt",
+          "newHits"
+        ],
+        "type": "object",
+        "properties": {
+          "listId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "listNumber": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "comparedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "newHits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NewHitItem"
+            }
+          }
+        }
+      },
+      "ComparisonProgress": {
+        "required": [
+          "listNumber",
+          "compared",
+          "withNewHits",
+          "left"
+        ],
+        "type": "object",
+        "properties": {
+          "listNumber": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "compared": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "withNewHits": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "left": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ComparisonStatus": {
+        "required": [
+          "listNumber",
+          "notCompared",
+          "withNewHits"
+        ],
+        "type": "object",
+        "properties": {
+          "listNumber": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "notCompared": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "withNewHits": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ContributionItem": {
+        "required": [
+          "factor",
+          "value",
+          "causes",
+          "points"
+        ],
+        "type": "object",
+        "properties": {
+          "factor": {
+            "$ref": "#/components/schemas/RiskFactor"
+          },
+          "value": {
+            "$ref": "#/components/schemas/RiskFactorValue"
+          },
+          "causes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CountryField"
+            }
+          },
+          "points": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "Country": {
+        "enum": [
+          "AD",
+          "AE",
+          "AF",
+          "AG",
+          "AI",
+          "AL",
+          "AM",
+          "AO",
+          "AQ",
+          "AR",
+          "AS",
+          "AT",
+          "AU",
+          "AW",
+          "AX",
+          "AZ",
+          "BA",
+          "BB",
+          "BD",
+          "BE",
+          "BF",
+          "BG",
+          "BH",
+          "BI",
+          "BJ",
+          "BL",
+          "BM",
+          "BN",
+          "BO",
+          "BQ",
+          "BR",
+          "BS",
+          "BT",
+          "BV",
+          "BW",
+          "BY",
+          "BZ",
+          "CA",
+          "CC",
+          "CD",
+          "CF",
+          "CG",
+          "CH",
+          "CI",
+          "CK",
+          "CL",
+          "CM",
+          "CN",
+          "CO",
+          "CR",
+          "CU",
+          "CV",
+          "CW",
+          "CX",
+          "CY",
+          "CZ",
+          "DE",
+          "DJ",
+          "DK",
+          "DM",
+          "DO",
+          "DZ",
+          "EC",
+          "EE",
+          "EG",
+          "EH",
+          "ER",
+          "ES",
+          "ET",
+          "FI",
+          "FJ",
+          "FK",
+          "FM",
+          "FO",
+          "FR",
+          "GA",
+          "GB",
+          "GD",
+          "GE",
+          "GF",
+          "GG",
+          "GH",
+          "GI",
+          "GL",
+          "GM",
+          "GN",
+          "GP",
+          "GQ",
+          "GR",
+          "GS",
+          "GT",
+          "GU",
+          "GW",
+          "GY",
+          "HK",
+          "HM",
+          "HN",
+          "HR",
+          "HT",
+          "HU",
+          "ID",
+          "IE",
+          "IL",
+          "IM",
+          "IN",
+          "IO",
+          "IQ",
+          "IR",
+          "IS",
+          "IT",
+          "JE",
+          "JM",
+          "JO",
+          "JP",
+          "KE",
+          "KG",
+          "KH",
+          "KI",
+          "KM",
+          "KN",
+          "KP",
+          "KR",
+          "KW",
+          "KY",
+          "KZ",
+          "LA",
+          "LB",
+          "LC",
+          "LI",
+          "LK",
+          "LR",
+          "LS",
+          "LT",
+          "LU",
+          "LV",
+          "LY",
+          "MA",
+          "MC",
+          "MD",
+          "ME",
+          "MF",
+          "MG",
+          "MH",
+          "MK",
+          "ML",
+          "MM",
+          "MN",
+          "MO",
+          "MP",
+          "MQ",
+          "MR",
+          "MS",
+          "MT",
+          "MU",
+          "MV",
+          "MW",
+          "MX",
+          "MY",
+          "MZ",
+          "NA",
+          "NC",
+          "NE",
+          "NF",
+          "NG",
+          "NI",
+          "NL",
+          "NO",
+          "NP",
+          "NR",
+          "NU",
+          "NZ",
+          "OM",
+          "PA",
+          "PE",
+          "PF",
+          "PG",
+          "PH",
+          "PK",
+          "PL",
+          "PM",
+          "PN",
+          "PR",
+          "PS",
+          "PT",
+          "PW",
+          "PY",
+          "QA",
+          "RE",
+          "RO",
+          "RS",
+          "RU",
+          "RW",
+          "SA",
+          "SB",
+          "SC",
+          "SD",
+          "SE",
+          "SG",
+          "SH",
+          "SI",
+          "SJ",
+          "SK",
+          "SL",
+          "SM",
+          "SN",
+          "SO",
+          "SR",
+          "SS",
+          "ST",
+          "SV",
+          "SX",
+          "SY",
+          "SZ",
+          "TC",
+          "TD",
+          "TF",
+          "TG",
+          "TH",
+          "TJ",
+          "TK",
+          "TL",
+          "TM",
+          "TN",
+          "TO",
+          "TR",
+          "TT",
+          "TV",
+          "TW",
+          "TZ",
+          "UA",
+          "UG",
+          "UM",
+          "US",
+          "UY",
+          "UZ",
+          "VA",
+          "VC",
+          "VE",
+          "VG",
+          "VI",
+          "VN",
+          "VU",
+          "WF",
+          "WS",
+          "XV",
+          "XY",
+          "YE",
+          "YT",
+          "ZA",
+          "ZM",
+          "ZW"
+        ],
+        "type": "string"
+      },
+      "CountryField": {
+        "enum": [
+          "Nationality",
+          "CountryOfResidence",
+          "DocumentIssuingCountry"
+        ],
+        "type": "string"
+      },
+      "CountryRisk": {
+        "enum": [
+          "Standard",
+          "Increased",
+          "High"
+        ],
+        "type": "string"
+      },
+      "CurrentReview": {
+        "required": [
+          "reason",
+          "dueOn",
+          "startedAt",
+          "byYou"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "$ref": "#/components/schemas/ReviewReason"
+          },
+          "dueOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "byYou": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CustomerFileDetails": {
+        "required": [
+          "id",
+          "status",
+          "version",
+          "givenName",
+          "familyName",
+          "dateOfBirth",
+          "nationality",
+          "countryOfResidence",
+          "documentType",
+          "documentIssuingCountry",
+          "documentLast4",
+          "occupation",
+          "expectedMonthlyVolumeUsd",
+          "sourceOfFunds",
+          "isPoliticallyExposed",
+          "tier",
+          "points",
+          "nextReviewOn",
+          "createdAt",
+          "updatedAt",
+          "erasableOn",
+          "closing",
+          "erasure"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CustomerFileStatus"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "givenName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "familyName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "dateOfBirth": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "nationality": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Country"
+              }
+            ]
+          },
+          "countryOfResidence": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Country"
+              }
+            ]
+          },
+          "documentType": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DocumentType"
+              }
+            ]
+          },
+          "documentIssuingCountry": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Country"
+              }
+            ]
+          },
+          "documentLast4": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "occupation": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Occupation"
+              }
+            ]
+          },
+          "expectedMonthlyVolumeUsd": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MonthlyVolume"
+              }
+            ]
+          },
+          "sourceOfFunds": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SourceOfFunds"
+              }
+            ]
+          },
+          "isPoliticallyExposed": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "tier": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DueDiligenceTier"
+              }
+            ]
+          },
+          "points": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "nextReviewOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "erasableOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "closing": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ClosingItem"
+              }
+            ]
+          },
+          "erasure": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ErasureItem"
+              }
+            ]
+          }
+        }
+      },
+      "CustomerFileEdit": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "givenName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "familyName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "dateOfBirth": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "nationality": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Country"
+              }
+            ]
+          },
+          "countryOfResidence": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Country"
+              }
+            ]
+          },
+          "documentType": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DocumentType"
+              }
+            ]
+          },
+          "documentIssuingCountry": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Country"
+              }
+            ]
+          },
+          "documentNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "occupation": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Occupation"
+              }
+            ]
+          },
+          "expectedMonthlyVolumeUsd": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MonthlyVolume"
+              }
+            ]
+          },
+          "sourceOfFunds": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SourceOfFunds"
+              }
+            ]
+          },
+          "isPoliticallyExposed": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        }
+      },
+      "CustomerFileInput": {
+        "type": "object",
+        "properties": {
+          "givenName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "familyName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "dateOfBirth": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "nationality": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Country"
+              }
+            ]
+          },
+          "countryOfResidence": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Country"
+              }
+            ]
+          },
+          "documentType": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DocumentType"
+              }
+            ]
+          },
+          "documentIssuingCountry": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Country"
+              }
+            ]
+          },
+          "documentNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "occupation": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Occupation"
+              }
+            ]
+          },
+          "expectedMonthlyVolumeUsd": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MonthlyVolume"
+              }
+            ]
+          },
+          "sourceOfFunds": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SourceOfFunds"
+              }
+            ]
+          },
+          "isPoliticallyExposed": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        }
+      },
+      "CustomerFileListInput": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CustomerFileStatus"
+              }
+            ]
+          },
+          "tier": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DueDiligenceTier"
+              }
+            ]
+          },
+          "order": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ListOrder"
+              }
+            ]
+          },
+          "after": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The `next` of the answer before, unchanged. Without it, from the start."
+          }
+        }
+      },
+      "CustomerFileListItem": {
+        "required": [
+          "id",
+          "status",
+          "givenName",
+          "familyName",
+          "tier",
+          "points",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CustomerFileStatus"
+          },
+          "givenName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "familyName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "tier": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DueDiligenceTier"
+              }
+            ]
+          },
+          "points": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "CustomerFileStatus": {
+        "enum": [
+          "Draft",
+          "Submitted",
+          "InformationRequested",
+          "Approved",
+          "Rejected",
+          "InReview",
+          "Closed",
+          "Erased"
+        ],
+        "type": "string"
+      },
+      "DecisionFileItem": {
+        "required": [
+          "id",
+          "givenName",
+          "familyName",
+          "tier",
+          "points",
+          "submittedAt",
+          "caseOutcome",
+          "decision"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "givenName": {
+            "type": "string"
+          },
+          "familyName": {
+            "type": "string"
+          },
+          "tier": {
+            "$ref": "#/components/schemas/DueDiligenceTier"
+          },
+          "points": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "submittedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "caseOutcome": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ReviewOutcome"
+              }
+            ]
+          },
+          "decision": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DecisionItem"
+              }
+            ]
+          }
+        }
+      },
+      "DecisionInput": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "kind": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DecisionKind"
+              }
+            ]
+          },
+          "reason": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DecisionReason"
+              }
+            ]
+          },
+          "statement": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        }
+      },
+      "DecisionItem": {
+        "required": [
+          "kind",
+          "reason",
+          "statement",
+          "decidedAt",
+          "byYou",
+          "nextReviewOn"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/DecisionKind"
+          },
+          "reason": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DecisionReason"
+              }
+            ]
+          },
+          "statement": {
+            "type": "boolean"
+          },
+          "decidedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "byYou": {
+            "type": "boolean"
+          },
+          "nextReviewOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        }
+      },
+      "DecisionKind": {
+        "enum": [
+          "Approve",
+          "Reject",
+          "RequestInformation"
+        ],
+        "type": "string"
+      },
+      "DecisionList": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DecisionItem"
+            }
+          }
+        }
+      },
+      "DecisionListInput": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "state": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DecisionState"
+              }
+            ]
+          },
+          "tier": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DueDiligenceTier"
+              }
+            ]
+          },
+          "ending": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CaseEnding"
+              }
+            ]
+          },
+          "order": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ListOrder"
+              }
+            ]
+          },
+          "after": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The `next` of the answer before, unchanged. Without it, from the start."
+          }
+        }
+      },
+      "DecisionOptionResponse": {
+        "required": [
+          "kind",
+          "refusal",
+          "reasons",
+          "needsStatement",
+          "nextReviewOn"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/DecisionKind"
+          },
+          "refusal": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DecisionRefusal"
+              }
+            ]
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DecisionReason"
+            }
+          },
+          "needsStatement": {
+            "type": "boolean"
+          },
+          "nextReviewOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        }
+      },
+      "DecisionOptionsResponse": {
+        "required": [
+          "options"
+        ],
+        "type": "object",
+        "properties": {
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DecisionOptionResponse"
+            }
+          }
+        }
+      },
+      "DecisionReason": {
+        "enum": [
+          "ConfirmedSanctionsMatch",
+          "RiskTooHigh",
+          "InformationNotReliable",
+          "Identity",
+          "Document",
+          "Residence",
+          "OccupationAndFunds"
+        ],
+        "type": "string"
+      },
+      "DecisionRefusal": {
+        "enum": [
+          "not_submitted",
+          "case_not_finished",
+          "read_only",
+          "prepared_by_you",
+          "worked_by_you",
+          "needs_reviewer",
+          "sanctions_match"
+        ],
+        "type": "string"
+      },
+      "DecisionState": {
+        "enum": [
+          "Waiting",
+          "Approved",
+          "Rejected",
+          "InformationRequested"
+        ],
+        "type": "string"
+      },
+      "DocumentType": {
+        "enum": [
+          "Passport",
+          "NationalId",
+          "ResidencePermit"
+        ],
+        "type": "string"
+      },
+      "DueDiligenceTier": {
+        "enum": [
+          "Simplified",
+          "Standard",
+          "Enhanced"
+        ],
+        "type": "string"
+      },
+      "DueFileItem": {
+        "required": [
+          "id",
+          "status",
+          "dueOn"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CustomerFileStatus"
+          },
+          "dueOn": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "EraseDueInput": {
+        "type": "object",
+        "properties": {
+          "after": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The `next` of the answer before, unchanged. Without it, from the start."
+          }
+        }
+      },
+      "EraseOnRequestInput": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "ErasureBasis": {
+        "enum": [
+          "RejectedPeriodOver",
+          "ClosedPeriodOver",
+          "DraftPeriodOver",
+          "DraftOnRequest"
+        ],
+        "type": "string"
+      },
+      "ErasureItem": {
+        "required": [
+          "basis",
+          "erasedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "basis": {
+            "$ref": "#/components/schemas/ErasureBasis"
+          },
+          "erasedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ErasureProgress": {
+        "required": [
+          "erased",
+          "refused",
+          "next",
+          "left",
+          "isCleanupPending"
+        ],
+        "type": "object",
+        "properties": {
+          "erased": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "refused": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "next": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Send it as `after`, unchanged, to go on. Null at the end."
+          },
+          "left": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "isCleanupPending": {
+            "type": "boolean"
+          }
+        }
+      },
+      "FalsePositiveReason": {
+        "enum": [
+          "DifferentName",
+          "DifferentDateOfBirth",
+          "DifferentNationality"
+        ],
+        "type": "string"
+      },
+      "FieldCode": {
+        "enum": [
+          "required",
+          "invalid",
+          "too_short",
+          "too_long",
+          "under_age",
+          "over_age",
+          "same_value",
+          "not_on_the_list"
+        ],
+        "type": "string"
+      },
+      "FieldError": {
+        "required": [
+          "field",
+          "code"
+        ],
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "description": "Its name in the request."
+          },
+          "code": {
+            "$ref": "#/components/schemas/FieldCode"
+          }
+        }
+      },
+      "FindingInput": {
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "finding": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/HitFinding"
+              }
+            ]
+          },
+          "reason": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FalsePositiveReason"
+              }
+            ]
+          }
+        }
+      },
+      "FindingsInput": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "findings": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/FindingInput"
+            }
+          }
+        }
+      },
+      "HitFinding": {
+        "enum": [
+          "FalsePositive",
+          "ConfirmedMatch",
+          "Unclear"
+        ],
+        "type": "string"
+      },
+      "HitItem": {
+        "required": [
+          "reference",
+          "kind",
+          "name",
+          "isMainName",
+          "sortedText",
+          "tokenAlignment",
+          "sameDateOfBirth",
+          "sameNationality",
+          "score",
+          "strength"
+        ],
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ScreeningEntryKind"
+          },
+          "name": {
+            "type": "string"
+          },
+          "isMainName": {
+            "type": "boolean"
+          },
+          "sortedText": {
+            "type": "number",
+            "format": "double"
+          },
+          "tokenAlignment": {
+            "type": "number",
+            "format": "double"
+          },
+          "sameDateOfBirth": {
+            "type": "boolean"
+          },
+          "sameNationality": {
+            "type": "boolean"
+          },
+          "score": {
+            "type": "number",
+            "format": "double"
+          },
+          "strength": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/HitStrength"
+              }
+            ]
+          }
+        }
+      },
+      "HitNovelty": {
+        "enum": [
+          "Known",
+          "NewEntry",
+          "ChangedEntry",
+          "UnchangedEntry"
+        ],
+        "type": "string"
+      },
+      "HitStrength": {
+        "enum": [
+          "Weak",
+          "Strong"
+        ],
+        "type": "string"
+      },
+      "KeptHeadInput": {
+        "type": "object",
+        "properties": {
+          "sequence": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "hash": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ListComparison": {
+        "required": [
+          "notComparedWith",
+          "newest"
+        ],
+        "type": "object",
+        "properties": {
+          "notComparedWith": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "newest": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ComparisonDetails"
+              }
+            ]
+          }
+        }
+      },
+      "ListOrder": {
+        "enum": [
+          "NewestFirst",
+          "OldestFirst"
+        ],
+        "type": "string"
+      },
+      "ListPageOfCustomerFileListItem": {
+        "required": [
+          "items",
+          "next",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerFileListItem"
+            }
+          },
+          "next": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Send it as `after`, unchanged, to go on. Null at the end."
+          },
+          "total": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "ListPageOfDecisionFileItem": {
+        "required": [
+          "items",
+          "next",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DecisionFileItem"
+            }
+          },
+          "next": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Send it as `after`, unchanged, to go on. Null at the end."
+          },
+          "total": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "ListPageOfReviewCaseListItem": {
+        "required": [
+          "items",
+          "next",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReviewCaseListItem"
+            }
+          },
+          "next": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Send it as `after`, unchanged, to go on. Null at the end."
+          },
+          "total": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "MeResponse": {
+        "required": [
+          "userId",
+          "roles",
+          "isGuest"
+        ],
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Role"
+            }
+          },
+          "isGuest": {
+            "type": "boolean"
+          }
+        }
+      },
+      "MonthlyVolume": {
+        "enum": [
+          "Under1000",
+          "From1000To4999",
+          "From5000To19999",
+          "From20000"
+        ],
+        "type": "string"
+      },
+      "NewHitItem": {
+        "required": [
+          "novelty",
+          "reference",
+          "kind",
+          "name",
+          "isMainName",
+          "sortedText",
+          "tokenAlignment",
+          "sameDateOfBirth",
+          "sameNationality",
+          "score",
+          "strength"
+        ],
+        "type": "object",
+        "properties": {
+          "novelty": {
+            "$ref": "#/components/schemas/HitNovelty"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ScreeningEntryKind"
+          },
+          "name": {
+            "type": "string"
+          },
+          "isMainName": {
+            "type": "boolean"
+          },
+          "sortedText": {
+            "type": "number",
+            "format": "double"
+          },
+          "tokenAlignment": {
+            "type": "number",
+            "format": "double"
+          },
+          "sameDateOfBirth": {
+            "type": "boolean"
+          },
+          "sameNationality": {
+            "type": "boolean"
+          },
+          "score": {
+            "type": "number",
+            "format": "double"
+          },
+          "strength": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/HitStrength"
+              }
+            ]
+          }
+        }
+      },
+      "Occupation": {
+        "enum": [
+          "Salaried",
+          "PublicSector",
+          "SelfEmployed",
+          "BusinessOwner",
+          "CashIntensiveTrade",
+          "Student",
+          "Retired",
+          "NotEmployed"
+        ],
+        "type": "string"
+      },
+      "PolicyCountryItem": {
+        "required": [
+          "code",
+          "risk"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/Country"
+          },
+          "risk": {
+            "$ref": "#/components/schemas/CountryRisk"
+          }
+        }
+      },
+      "PolicyFactorItem": {
+        "required": [
+          "factor",
+          "values"
+        ],
+        "type": "object",
+        "properties": {
+          "factor": {
+            "$ref": "#/components/schemas/RiskFactor"
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PolicyValue"
+            }
+          }
+        }
+      },
+      "PolicyRuleItem": {
+        "required": [
+          "rule",
+          "lowestTier"
+        ],
+        "type": "object",
+        "properties": {
+          "rule": {
+            "$ref": "#/components/schemas/TierRule"
+          },
+          "lowestTier": {
+            "$ref": "#/components/schemas/DueDiligenceTier"
+          }
+        }
+      },
+      "PolicyTierItem": {
+        "required": [
+          "tier",
+          "fromPoints",
+          "reviewEveryMonths"
+        ],
+        "type": "object",
+        "properties": {
+          "tier": {
+            "$ref": "#/components/schemas/DueDiligenceTier"
+          },
+          "fromPoints": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reviewEveryMonths": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "PolicyValue": {
+        "required": [
+          "value",
+          "points"
+        ],
+        "type": "object",
+        "properties": {
+          "value": {
+            "$ref": "#/components/schemas/RiskFactorValue"
+          },
+          "points": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "Problem": {
+        "required": [
+          "title",
+          "status",
+          "traceId"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "What the status means. A 429 has none."
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "traceId": {
+            "type": "string",
+            "description": "To find the request in the logs."
+          }
+        }
+      },
+      "PublishRequest": {
+        "type": "object",
+        "properties": {
+          "edition": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "RetentionPeriodItem": {
+        "required": [
+          "basis",
+          "status",
+          "days",
+          "due"
+        ],
+        "type": "object",
+        "properties": {
+          "basis": {
+            "$ref": "#/components/schemas/ErasureBasis"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CustomerFileStatus"
+          },
+          "days": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "due": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "RetentionStatus": {
+        "required": [
+          "policyVersion",
+          "periods",
+          "due",
+          "files",
+          "isCleanupPending"
+        ],
+        "type": "object",
+        "properties": {
+          "policyVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "periods": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RetentionPeriodItem"
+            }
+          },
+          "due": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DueFileItem"
+            }
+          },
+          "isCleanupPending": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ReviewCaseCustomer": {
+        "required": [
+          "givenName",
+          "familyName",
+          "dateOfBirth",
+          "nationality"
+        ],
+        "type": "object",
+        "properties": {
+          "givenName": {
+            "type": "string"
+          },
+          "familyName": {
+            "type": "string"
+          },
+          "dateOfBirth": {
+            "type": "string",
+            "format": "date"
+          },
+          "nationality": {
+            "$ref": "#/components/schemas/Country"
+          }
+        }
+      },
+      "ReviewCaseDetails": {
+        "required": [
+          "id",
+          "customerFileId",
+          "status",
+          "version",
+          "fileStatus",
+          "isEarlierSubmission",
+          "openedAt",
+          "startedAt",
+          "startedByYou",
+          "finishedAt",
+          "finishedByYou",
+          "outcome",
+          "tier",
+          "points",
+          "customer",
+          "hits"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "customerFileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ReviewCaseStatus"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "fileStatus": {
+            "$ref": "#/components/schemas/CustomerFileStatus"
+          },
+          "isEarlierSubmission": {
+            "type": "boolean"
+          },
+          "openedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "startedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "startedByYou": {
+            "type": "boolean"
+          },
+          "finishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "finishedByYou": {
+            "type": "boolean"
+          },
+          "outcome": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ReviewOutcome"
+              }
+            ]
+          },
+          "tier": {
+            "$ref": "#/components/schemas/DueDiligenceTier"
+          },
+          "points": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "customer": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ReviewCaseCustomer"
+              }
+            ]
+          },
+          "hits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReviewCaseHit"
+            }
+          }
+        }
+      },
+      "ReviewCaseHit": {
+        "required": [
+          "reference",
+          "kind",
+          "name",
+          "isMainName",
+          "dateOfBirth",
+          "nationalities",
+          "score",
+          "sameName",
+          "sameDateOfBirth",
+          "sameNationality",
+          "strength",
+          "finding",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ScreeningEntryKind"
+          },
+          "name": {
+            "type": "string"
+          },
+          "isMainName": {
+            "type": "boolean"
+          },
+          "dateOfBirth": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "nationalities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Country"
+            }
+          },
+          "score": {
+            "type": "number",
+            "format": "double"
+          },
+          "sameName": {
+            "type": "boolean"
+          },
+          "sameDateOfBirth": {
+            "type": "boolean"
+          },
+          "sameNationality": {
+            "type": "boolean"
+          },
+          "strength": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/HitStrength"
+              }
+            ]
+          },
+          "finding": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/HitFinding"
+              }
+            ]
+          },
+          "reason": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FalsePositiveReason"
+              }
+            ]
+          }
+        }
+      },
+      "ReviewCaseListInput": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ReviewCaseStatus"
+              }
+            ]
+          },
+          "tier": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DueDiligenceTier"
+              }
+            ]
+          },
+          "hits": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CaseHits"
+              }
+            ]
+          },
+          "order": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ListOrder"
+              }
+            ]
+          },
+          "after": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The `next` of the answer before, unchanged. Without it, from the start."
+          }
+        }
+      },
+      "ReviewCaseListItem": {
+        "required": [
+          "id",
+          "customerFileId",
+          "status",
+          "fileStatus",
+          "givenName",
+          "familyName",
+          "tier",
+          "points",
+          "strongHits",
+          "weakHits",
+          "openedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "customerFileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ReviewCaseStatus"
+          },
+          "fileStatus": {
+            "$ref": "#/components/schemas/CustomerFileStatus"
+          },
+          "givenName": {
+            "type": "string"
+          },
+          "familyName": {
+            "type": "string"
+          },
+          "tier": {
+            "$ref": "#/components/schemas/DueDiligenceTier"
+          },
+          "points": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "strongHits": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "weakHits": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "openedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ReviewCaseState": {
+        "required": [
+          "id",
+          "status",
+          "version",
+          "outcome"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ReviewCaseStatus"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "outcome": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ReviewOutcome"
+              }
+            ]
+          }
+        }
+      },
+      "ReviewCaseStatus": {
+        "enum": [
+          "Open",
+          "InProgress",
+          "Dismissed",
+          "Escalated"
+        ],
+        "type": "string"
+      },
+      "ReviewFileItem": {
+        "required": [
+          "id",
+          "givenName",
+          "familyName",
+          "tier",
+          "dueOn",
+          "daysUntilDue",
+          "startedAt",
+          "newHitsOnList"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "givenName": {
+            "type": "string"
+          },
+          "familyName": {
+            "type": "string"
+          },
+          "tier": {
+            "$ref": "#/components/schemas/DueDiligenceTier"
+          },
+          "dueOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "daysUntilDue": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "startedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "newHitsOnList": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "ReviewListInput": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ReviewStatus"
+              }
+            ]
+          },
+          "tier": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DueDiligenceTier"
+              }
+            ]
+          },
+          "order": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ListOrder"
+              }
+            ]
+          },
+          "after": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The `next` of the answer before, unchanged. Without it, from the start."
+          }
+        }
+      },
+      "ReviewOptionsResponse": {
+        "required": [
+          "refusal",
+          "reasons",
+          "daysUntilDue",
+          "leavesItToAnotherReviewer",
+          "current",
+          "comparison"
+        ],
+        "type": "object",
+        "properties": {
+          "refusal": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ReviewRefusal"
+              }
+            ]
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReviewReason"
+            }
+          },
+          "daysUntilDue": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "leavesItToAnotherReviewer": {
+            "type": "boolean"
+          },
+          "current": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CurrentReview"
+              }
+            ]
+          },
+          "comparison": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ListComparison"
+              }
+            ]
+          }
+        }
+      },
+      "ReviewOutcome": {
+        "enum": [
+          "Dismissed",
+          "Escalated"
+        ],
+        "type": "string"
+      },
+      "ReviewPage": {
+        "required": [
+          "items",
+          "next",
+          "total",
+          "nextDueOn"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReviewFileItem"
+            }
+          },
+          "next": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Send it as `after`, unchanged, to go on. Null at the end."
+          },
+          "total": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "nextDueOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        }
+      },
+      "ReviewReason": {
+        "enum": [
+          "Due",
+          "CircumstancesChanged",
+          "RequestedEarly",
+          "NewScreeningList"
+        ],
+        "type": "string"
+      },
+      "ReviewRefusal": {
+        "enum": [
+          "not_approved",
+          "read_only"
+        ],
+        "type": "string"
+      },
+      "ReviewStatus": {
+        "enum": [
+          "Overdue",
+          "Within90Days",
+          "Later",
+          "InReview",
+          "NewHits"
+        ],
+        "type": "string"
+      },
+      "RiskFactor": {
+        "enum": [
+          "Occupation",
+          "ExpectedMonthlyVolume",
+          "SourceOfFunds",
+          "VolumeDoesNotFitOccupation",
+          "CountryRisk",
+          "LivesOutsideNationality",
+          "PoliticallyExposed",
+          "Screening"
+        ],
+        "type": "string"
+      },
+      "RiskFactorValue": {
+        "enum": [
+          "Salaried",
+          "Retired",
+          "PublicSector",
+          "Student",
+          "NotEmployed",
+          "SelfEmployed",
+          "BusinessOwner",
+          "CashIntensiveTrade",
+          "Under1000",
+          "From1000To4999",
+          "From5000To19999",
+          "From20000",
+          "Salary",
+          "Pension",
+          "Savings",
+          "BusinessIncome",
+          "Investments",
+          "FamilySupport",
+          "Inheritance",
+          "PropertySale",
+          "No",
+          "Yes",
+          "Standard",
+          "Increased",
+          "High",
+          "NoHit",
+          "OnlyWeakHits",
+          "StrongHit"
+        ],
+        "type": "string"
+      },
+      "RiskPolicyDetails": {
+        "required": [
+          "version",
+          "factors",
+          "tiers",
+          "rules",
+          "countries"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "factors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PolicyFactorItem"
+            }
+          },
+          "tiers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PolicyTierItem"
+            }
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PolicyRuleItem"
+            }
+          },
+          "countries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PolicyCountryItem"
+            }
+          }
+        }
+      },
+      "Role": {
+        "enum": [
+          "Analyst",
+          "Reviewer",
+          "Admin"
+        ],
+        "type": "string"
+      },
+      "ScreeningEntryItem": {
+        "required": [
+          "reference",
+          "kind",
+          "name",
+          "otherNames",
+          "dateOfBirth",
+          "nationalities"
+        ],
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ScreeningEntryKind"
+          },
+          "name": {
+            "type": "string"
+          },
+          "otherNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "dateOfBirth": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "nationalities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Country"
+            }
+          }
+        }
+      },
+      "ScreeningEntryKind": {
+        "enum": [
+          "Sanctions",
+          "Pep"
+        ],
+        "type": "string"
+      },
+      "ScreeningEntryPage": {
+        "required": [
+          "list",
+          "items",
+          "next"
+        ],
+        "type": "object",
+        "properties": {
+          "list": {
+            "$ref": "#/components/schemas/ScreeningListSummary"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScreeningEntryItem"
+            }
+          },
+          "next": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Send it as `after`, unchanged, to go on. Null at the end."
+          }
+        }
+      },
+      "ScreeningListSummary": {
+        "required": [
+          "id",
+          "number",
+          "edition",
+          "editionDate",
+          "entryCount",
+          "threshold",
+          "publishedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "edition": {
+            "type": "string"
+          },
+          "editionDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "entryCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "threshold": {
+            "type": "number",
+            "format": "double"
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ScreeningRunDetails": {
+        "required": [
+          "listId",
+          "listNumber",
+          "ruleVersion",
+          "threshold",
+          "hits"
+        ],
+        "type": "object",
+        "properties": {
+          "listId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "listNumber": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "ruleVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "threshold": {
+            "type": "number",
+            "format": "double"
+          },
+          "hits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HitItem"
+            }
+          }
+        }
+      },
+      "SourceOfFunds": {
+        "enum": [
+          "Salary",
+          "BusinessIncome",
+          "Savings",
+          "Investments",
+          "Pension",
+          "FamilySupport",
+          "Inheritance",
+          "PropertySale"
+        ],
+        "type": "string"
+      },
+      "StartRequest": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "StartReviewInput": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "reason": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ReviewReason"
+              }
+            ]
+          }
+        }
+      },
+      "SubmitRequest": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "TierRule": {
+        "enum": [
+          "DeclaredPep",
+          "HighRiskCountry",
+          "StrongHit",
+          "WeakHit"
+        ],
+        "type": "string"
+      },
+      "VersionResponse": {
+        "required": [
+          "sha"
+        ],
+        "type": "object",
+        "properties": {
+          "sha": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "responses": {
+      "Unauthorized": {
+        "description": "No valid token.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "The token has no permission for this.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "RequestEntityTooLarge": {
+        "description": "The body has more than 64 KiB.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "UnsupportedMediaType": {
+        "description": "The body is not JSON.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "TooManyRequests": {
+        "description": "Too many requests in this minute.",
+        "headers": {
+          "Retry-After": {
+            "description": "Seconds.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "InternalServerError": {
+        "description": "A fault of the api.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "Bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "version"
+    },
+    {
+      "name": "me"
+    },
+    {
+      "name": "customer-files"
+    },
+    {
+      "name": "cases"
+    },
+    {
+      "name": "decisions"
+    },
+    {
+      "name": "reviews"
+    },
+    {
+      "name": "retention"
+    },
+    {
+      "name": "audit"
+    },
+    {
+      "name": "screening-lists"
+    },
+    {
+      "name": "risk-policy"
+    },
+    {
+      "name": "health"
+    }
+  ]
+}

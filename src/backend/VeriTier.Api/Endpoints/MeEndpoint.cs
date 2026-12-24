@@ -1,3 +1,4 @@
+using VeriTier.Api.Description;
 using VeriTier.Api.Security;
 using VeriTier.Application;
 
@@ -14,6 +15,7 @@ internal static class MeEndpoint
                 return TypedResults.Ok(new MeResponse(
                     access.UserId, [.. access.Roles.Select(role => role.ToString())], access.IsGuest));
             })
+            .Answers<MeResponse>("Says who the caller is for the api, and with which roles.")
             .RequireAuthorization(Policies.SignedIn)
             .WithNoStore();
 }

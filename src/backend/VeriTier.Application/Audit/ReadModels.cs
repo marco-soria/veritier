@@ -22,6 +22,8 @@ public sealed class AuditEntryItem
 
     private static readonly HashSet<string> _roles = [.. Enum.GetNames<Role>()];
 
+    public static IReadOnlyCollection<string> KnownStates => _states;
+
     public required long Sequence { get; init; }
 
     public required DateTimeOffset Time { get; init; }
