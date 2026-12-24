@@ -45,8 +45,17 @@ internal static class CustomerFileEndpoints
             .WithNoStore();
 
         endpoints.MapGet(Path, async (
-                string? status, string? tier, Guid? after, ListCustomerFiles list, CancellationToken cancellationToken) =>
-            Answer(await list.ExecuteAsync(status, tier, after, cancellationToken)))
+                string? status, string? tier, string? order, Guid? after,
+                ListCustomerFiles list, CancellationToken cancellationToken) =>
+            Answer(await list.ExecuteAsync(
+                new CustomerFileListInput { Status = status, Tier = tier, Order = order, After = after }, cancellationToken)))
+            .RequireAuthorization(Policies.SignedIn)
+            .WithNoStore();
+
+        // The text of a search is a name, so it is only in a body: a query string stays in histories and logs (ADR-0019).
+        endpoints.MapPost(Path + "/search", async (
+                CustomerFileListInput input, ListCustomerFiles list, CancellationToken cancellationToken) =>
+            Answer(await list.ExecuteAsync(input, cancellationToken)))
             .RequireAuthorization(Policies.SignedIn)
             .WithNoStore();
     }

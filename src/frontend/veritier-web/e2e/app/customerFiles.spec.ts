@@ -225,12 +225,12 @@ test('the filters work with the keyboard and stay in the address', async ({ page
   await expect(page).toHaveURL('/customer-files?status=Draft');
   await expect(page.getByRole('button', { name: 'Apply' })).toBeFocused();
   // The address changes just before the page does, and a choice made in between would be lost.
-  await expect(page.getByRole('button', { name: 'Clear filters' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Clear' })).toBeVisible();
   await expect(shown).toBeVisible();
 
   await page.getByLabel('Tier').selectOption('Enhanced');
   await page.getByRole('button', { name: 'Apply' }).click();
-  await expect(page.getByText(/^No customer files match these filters/)).toBeVisible();
+  await expect(page.getByText(/^No files match the status “Draft” and the tier “Enhanced”/)).toBeVisible();
   await expect(page).toHaveURL('/customer-files?status=Draft&tier=Enhanced');
   await check(page);
 
@@ -246,7 +246,7 @@ test('the filters work with the keyboard and stay in the address', async ({ page
   await expect(page.getByLabel('Status')).toHaveValue('Draft');
   await expect(page).toHaveURL('/customer-files?status=Draft');
 
-  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await page.getByRole('button', { name: 'Clear' }).click();
   await expect(page).toHaveURL('/customer-files');
 });
 

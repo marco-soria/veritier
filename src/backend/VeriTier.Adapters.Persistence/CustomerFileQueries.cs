@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using VeriTier.Application;
 using VeriTier.Application.CustomerFiles;
 using VeriTier.Domain.CustomerFiles;
-using VeriTier.Domain.RiskScoring;
 
 namespace VeriTier.Adapters.Persistence;
 
@@ -33,25 +33,18 @@ internal sealed class CustomerFileQueries(VeriTierDbContext database) : ICustome
         }).SingleOrDefaultAsync(cancellationToken);
 
     public async Task<IReadOnlyList<CustomerFileListItem>> ListAsync(
-        CustomerFileStatus? status, DueDiligenceTier? tier, Guid? after, int count, CancellationToken cancellationToken)
+        CustomerFileCriteria criteria, int count, CancellationToken cancellationToken)
     {
-        var files = database.CustomerFiles.AsNoTracking();
-        if (status is not null)
+        var files = Matching(criteria);
+        var newestFirst = criteria.Order == ListOrder.NewestFirst;
+        if (criteria.After is { } after)
         {
-            files = files.Where(file => file.Status == status);
+            files = newestFirst ? files.Where(file => file.Id < after) : files.Where(file => file.Id > after);
         }
 
-        if (tier is not null)
-        {
-            files = files.Where(file => file.Tier == tier);
-        }
-
-        if (after is { } cursor)
-        {
-            files = files.Where(file => file.Id < cursor);
-        }
-
-        return await files.OrderByDescending(file => file.Id).Take(count).Select(file => new CustomerFileListItem
+        // Ids sort by creation.
+        files = newestFirst ? files.OrderByDescending(file => file.Id) : files.OrderBy(file => file.Id);
+        return await files.Take(count).Select(file => new CustomerFileListItem
         {
             Id = file.Id,
             Status = file.Status.ToString(),
@@ -62,5 +55,30 @@ internal sealed class CustomerFileQueries(VeriTierDbContext database) : ICustome
             CreatedAt = file.CreatedAt,
             UpdatedAt = file.UpdatedAt,
         }).ToListAsync(cancellationToken);
+    }
+
+    public Task<int> CountAsync(CustomerFileCriteria criteria, CancellationToken cancellationToken) =>
+        Matching(criteria).CountAsync(cancellationToken);
+
+    private IQueryable<CustomerFile> Matching(CustomerFileCriteria criteria)
+    {
+        var files = database.CustomerFiles.AsNoTracking();
+        if (criteria.Status is { } status)
+        {
+            files = files.Where(file => file.Status == status);
+        }
+
+        if (criteria.Tier is { } tier)
+        {
+            files = files.Where(file => file.Tier == tier);
+        }
+
+        if (criteria.Text is { } text)
+        {
+            var found = database.IdsOfMatching(text);
+            files = files.Where(file => found.Contains(file.Id));
+        }
+
+        return files;
     }
 }

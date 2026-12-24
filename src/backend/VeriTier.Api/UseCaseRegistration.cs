@@ -28,7 +28,7 @@ internal static class UseCaseRegistration
             .AddScoped<StartReviewCase>()
             .AddScoped<FinishReviewCase>()
             .AddScoped<OpenMissingCase>()
-            .AddScoped<ListWaitingFiles>()
+            .AddScoped<ListDecisionFiles>()
             .AddScoped<GetDecisionOptions>()
             .AddScoped<ListDecisions>()
             .AddScoped<DecideOnCustomerFile>()

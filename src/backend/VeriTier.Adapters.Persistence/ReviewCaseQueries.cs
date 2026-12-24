@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using VeriTier.Application;
 using VeriTier.Application.Cases;
 using VeriTier.Domain.Cases;
 using VeriTier.Domain.CustomerFiles;
@@ -9,22 +10,24 @@ namespace VeriTier.Adapters.Persistence;
 internal sealed class ReviewCaseQueries(VeriTierDbContext database) : IReviewCaseQueries
 {
     public async Task<IReadOnlyList<ReviewCaseListItem>> ListAsync(
-        ReviewCaseStatus? status, Guid? after, int count, CancellationToken cancellationToken)
+        ReviewCaseCriteria criteria, int count, CancellationToken cancellationToken)
     {
-        var cases = database.ReviewCases.AsNoTracking();
-        if (status is not null)
+        var cases = Matching(criteria);
+        var newestFirst = criteria.Order == ListOrder.NewestFirst;
+        if (criteria.After is { } after)
         {
-            cases = cases.Where(item => item.Status == status);
-        }
-
-        if (after is { } cursor)
-        {
-            cases = cases.Where(item => item.Id > cursor);
+            cases = newestFirst ? cases.Where(item => item.Id < after) : cases.Where(item => item.Id > after);
         }
 
         // Ids sort by creation.
-        return await Items(cases.OrderBy(item => item.Id).Take(count)).OrderBy(item => item.Id).ToListAsync(cancellationToken);
+        return newestFirst
+            ? await Items(cases.OrderByDescending(item => item.Id).Take(count))
+                .OrderByDescending(item => item.Id).ToListAsync(cancellationToken)
+            : await Items(cases.OrderBy(item => item.Id).Take(count)).OrderBy(item => item.Id).ToListAsync(cancellationToken);
     }
+
+    public Task<int> CountAsync(ReviewCaseCriteria criteria, CancellationToken cancellationToken) =>
+        Matching(criteria).CountAsync(cancellationToken);
 
     public Task<ReviewCaseListItem?> GetLatestOfFileAsync(Guid customerFileId, CancellationToken cancellationToken) =>
         Items(database.ReviewCases.AsNoTracking()
@@ -125,6 +128,45 @@ internal sealed class ReviewCaseQueries(VeriTierDbContext database) : IReviewCas
                     }),
             ],
         };
+    }
+
+    private IQueryable<ReviewCase> Matching(ReviewCaseCriteria criteria)
+    {
+        var cases = database.ReviewCases.AsNoTracking();
+        if (criteria.Status is { } status)
+        {
+            cases = cases.Where(item => item.Status == status);
+        }
+
+        if (criteria.Tier is { } tier)
+        {
+            cases = cases.Where(item => database.RiskAssessments.Any(
+                assessment => assessment.Id == item.RiskAssessmentId && assessment.Tier == tier));
+        }
+
+        if (criteria.Hits is { } hits)
+        {
+            var runs = database.ScreeningRuns.AsNoTracking();
+            // As ScreeningHit.StrengthOf, which the database cannot run.
+            runs = hits switch
+            {
+                CaseHits.Strong => runs.Where(run => run.Hits.Any(hit => hit.SameDateOfBirth || hit.SameNationality)),
+                CaseHits.OnlyWeak => runs.Where(run =>
+                    run.Hits.Any() && !run.Hits.Any(hit => hit.SameDateOfBirth || hit.SameNationality)),
+                CaseHits.None => runs.Where(run => !run.Hits.Any()),
+                _ => throw new InvalidOperationException($"No filter for the hits {hits}."),
+            };
+            cases = cases.Where(item => database.RiskAssessments.Any(assessment =>
+                assessment.Id == item.RiskAssessmentId && runs.Any(run => run.Id == assessment.ScreeningRunId)));
+        }
+
+        if (criteria.Text is { } text)
+        {
+            var found = database.IdsOfMatching(text);
+            cases = cases.Where(item => found.Contains(item.CustomerFileId));
+        }
+
+        return cases;
     }
 
     private static decimal Score(ScreeningRunHit hit) => new NameScore(hit.SortedText, hit.TokenAlignment).Value;

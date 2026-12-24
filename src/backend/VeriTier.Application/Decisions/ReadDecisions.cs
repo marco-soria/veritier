@@ -1,35 +1,97 @@
 using VeriTier.Domain;
-using VeriTier.Domain.CustomerFiles;
 using VeriTier.Domain.Decisions;
 using VeriTier.Domain.RiskScoring;
 
 namespace VeriTier.Application.Decisions;
 
-/// <summary>The queue of files that can get a decision now, by somebody.</summary>
-public sealed class ListWaitingFiles(IDecisionQueries queries)
+/// <summary>The states of a file in the list of decisions. A draft is not there.</summary>
+public enum DecisionState
 {
-    public const int PageSize = 50;
+    /// <summary>Submitted, and its case is finished or none is needed: somebody can decide now.</summary>
+    Waiting,
 
-    /// <summary>The filter is an exact name of its closed list. Null does not filter.</summary>
-    public async Task<Result<WaitingFilePage>> ExecuteAsync(string? tier, Guid? after, CancellationToken cancellationToken)
+    Approved,
+    Rejected,
+    InformationRequested,
+}
+
+/// <summary>How the case of a waiting file ended.</summary>
+public enum CaseEnding
+{
+    NoCase,
+    Dismissed,
+    Escalated,
+}
+
+/// <summary>
+/// As the caller sent it. Null does not filter, except that without a state the waiting files come. Without an order these start
+/// with the oldest submission, and the others with the newest decision.
+/// </summary>
+public sealed class DecisionListInput
+{
+    public string? Text { get; init; }
+
+    public string? State { get; init; }
+
+    public string? Tier { get; init; }
+
+    /// <summary>Only for the waiting files.</summary>
+    public string? Ending { get; init; }
+
+    public string? Order { get; init; }
+
+    public Guid? After { get; init; }
+}
+
+public sealed class DecisionCriteria
+{
+    public required SearchText? Text { get; init; }
+
+    public required DecisionState State { get; init; }
+
+    public required DueDiligenceTier? Tier { get; init; }
+
+    public required CaseEnding? Ending { get; init; }
+
+    public required ListOrder Order { get; init; }
+
+    /// <summary>The cursor of the last file of the page before. A position in the order, so any id gives an answer.</summary>
+    public required Guid? After { get; init; }
+}
+
+/// <summary>The files that wait for a decision, or that have one.</summary>
+public sealed class ListDecisionFiles(IDecisionQueries queries)
+{
+    public async Task<Result<ListPage<DecisionFileItem>>> ExecuteAsync(
+        Actor actor, DecisionListInput input, CancellationToken cancellationToken)
     {
-        DueDiligenceTier? wanted = null;
-        if (tier is not null)
+        ArgumentNullException.ThrowIfNull(actor);
+        ArgumentNullException.ThrowIfNull(input);
+        var reader = new CriteriaReader();
+        var text = reader.Text(input.Text);
+        var state = reader.Choice<DecisionState>("state", input.State) ?? DecisionState.Waiting;
+        var criteria = new DecisionCriteria
         {
-            var parsed = ClosedList.Parse<DueDiligenceTier>("tier", tier);
-            if (parsed.Failure is not null)
-            {
-                return parsed.Failure;
-            }
-
-            wanted = parsed.Value;
+            Text = text,
+            State = state,
+            Tier = reader.Choice<DueDiligenceTier>("tier", input.Tier),
+            Ending = reader.Choice<CaseEnding>("ending", input.Ending),
+            Order = reader.Choice<ListOrder>("order", input.Order)
+                ?? (state == DecisionState.Waiting ? ListOrder.OldestFirst : ListOrder.NewestFirst),
+            After = input.After,
+        };
+        if (criteria.Ending is not null && state != DecisionState.Waiting)
+        {
+            reader.Errors.Add(new FieldError("ending", FieldCodes.Invalid));
         }
 
-        // One more than a page tells whether there is another.
-        var files = await queries.ListWaitingAsync(wanted, after, PageSize + 1, cancellationToken);
-        return files.Count > PageSize
-            ? new WaitingFilePage([.. files.Take(PageSize)], files[PageSize - 1].AssessmentId)
-            : new WaitingFilePage(files, null);
+        return reader.Errors.Count > 0
+            ? new InvalidFields(reader.Errors)
+            : await ListPage<DecisionFileItem>.ReadAsync(
+                count => queries.ListAsync(criteria, actor.UserId, count, cancellationToken),
+                () => queries.CountAsync(criteria, cancellationToken),
+                input.After,
+                file => file.Cursor);
     }
 }
 

@@ -4,44 +4,55 @@ using VeriTier.Domain.RiskScoring;
 
 namespace VeriTier.Application.CustomerFiles;
 
+/// <summary>As the caller sent it. Null does not filter, and without an order the newest file comes first.</summary>
+public sealed class CustomerFileListInput
+{
+    public string? Text { get; init; }
+
+    public string? Status { get; init; }
+
+    public string? Tier { get; init; }
+
+    public string? Order { get; init; }
+
+    public Guid? After { get; init; }
+}
+
+public sealed class CustomerFileCriteria
+{
+    public required SearchText? Text { get; init; }
+
+    public required CustomerFileStatus? Status { get; init; }
+
+    public required DueDiligenceTier? Tier { get; init; }
+
+    public required ListOrder Order { get; init; }
+
+    /// <summary>The last file of the page before. A position in the order, so any id gives an answer.</summary>
+    public required Guid? After { get; init; }
+}
+
 public sealed class ListCustomerFiles(ICustomerFileQueries queries)
 {
-    public const int PageSize = 50;
-
-    /// <summary>The filters are exact names of their closed lists. Null does not filter.</summary>
-    public async Task<Result<CustomerFilePage>> ExecuteAsync(
-        string? status, string? tier, Guid? after, CancellationToken cancellationToken)
+    public async Task<Result<ListPage<CustomerFileListItem>>> ExecuteAsync(
+        CustomerFileListInput input, CancellationToken cancellationToken)
     {
-        var errors = new List<FieldError>();
-        var wantedStatus = Take<CustomerFileStatus>("status", status);
-        var wantedTier = Take<DueDiligenceTier>("tier", tier);
-        if (errors.Count > 0)
+        ArgumentNullException.ThrowIfNull(input);
+        var reader = new CriteriaReader();
+        var criteria = new CustomerFileCriteria
         {
-            return new InvalidFields(errors);
-        }
-
-        // One more than a page tells whether there is another.
-        var files = await queries.ListAsync(wantedStatus, wantedTier, after, PageSize + 1, cancellationToken);
-        return files.Count > PageSize
-            ? new CustomerFilePage([.. files.Take(PageSize)], files[PageSize - 1].Id)
-            : new CustomerFilePage(files, null);
-
-        T? Take<T>(string field, string? text)
-            where T : struct, Enum
-        {
-            if (text is null)
-            {
-                return null;
-            }
-
-            var parsed = ClosedList.Parse<T>(field, text);
-            if (parsed.Failure is null)
-            {
-                return parsed.Value;
-            }
-
-            errors.AddRange(((InvalidFields)parsed.Failure).Errors);
-            return null;
-        }
+            Text = reader.Text(input.Text),
+            Status = reader.Choice<CustomerFileStatus>("status", input.Status),
+            Tier = reader.Choice<DueDiligenceTier>("tier", input.Tier),
+            Order = reader.Choice<ListOrder>("order", input.Order) ?? ListOrder.NewestFirst,
+            After = input.After,
+        };
+        return reader.Errors.Count > 0
+            ? new InvalidFields(reader.Errors)
+            : await ListPage<CustomerFileListItem>.ReadAsync(
+                count => queries.ListAsync(criteria, count, cancellationToken),
+                () => queries.CountAsync(criteria, cancellationToken),
+                input.After,
+                file => file.Id);
     }
 }

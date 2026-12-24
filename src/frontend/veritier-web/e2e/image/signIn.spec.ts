@@ -17,7 +17,9 @@ test('sign-in through the bridge, reload, sign-out and Back work under the produ
     tokens.push(route.request().headers().authorization);
     await route.fulfill({ json: { userId: 'synthetic', roles: ['Analyst'], isGuest: false } });
   });
-  await page.route('/api/v1/customer-files', (route) => route.fulfill({ json: { items: [], next: null } }));
+  await page.route(/\/api\/v1\/customer-files\?/, (route) =>
+    route.fulfill({ json: { items: [], next: null, total: 0 } }),
+  );
   const role = page.getByRole('main').getByRole('listitem');
   const signIn = page.getByRole('button', { name: 'Sign in' });
   const expectNoPersonalData = async () => {

@@ -1,5 +1,4 @@
 using VeriTier.Domain.Decisions;
-using VeriTier.Domain.RiskScoring;
 
 namespace VeriTier.Application.Decisions;
 
@@ -17,12 +16,13 @@ public interface IDecisionRepository
 
 public interface IDecisionQueries
 {
-    /// <summary>
-    /// Submitted files whose newest assessment has a finished case or needs none, the oldest submission first, starting after
-    /// <paramref name="after"/>. A null filter lets all pass.
-    /// </summary>
-    Task<IReadOnlyList<WaitingFileItem>> ListWaitingAsync(
-        DueDiligenceTier? tier, Guid? after, int count, CancellationToken cancellationToken);
+    /// <summary>The waiting files in the order of their submission, and the others in the order of their newest decision.</summary>
+    /// <param name="userId">Who is asking, to say what they did. The answer has no user id.</param>
+    Task<IReadOnlyList<DecisionFileItem>> ListAsync(
+        DecisionCriteria criteria, Guid userId, int count, CancellationToken cancellationToken);
+
+    /// <summary>All that match, wherever the page starts.</summary>
+    Task<int> CountAsync(DecisionCriteria criteria, CancellationToken cancellationToken);
 
     /// <summary>Newest first, or null when there is no such file.</summary>
     /// <param name="userId">Who is asking, to say what they did. The answer has no user id.</param>

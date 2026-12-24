@@ -3,8 +3,8 @@ import { controlClass, describedBy, LabelledField, type FieldProps } from './Fie
 interface SelectProps extends FieldProps {
   options: readonly { code: string; label: string }[];
   defaultValue?: string | undefined;
-  /** What no choice means. */
-  emptyLabel?: string;
+  /** What no choice means. Null when there is always a choice. */
+  emptyLabel?: string | null;
 }
 
 export function Select({ options, defaultValue = '', emptyLabel = 'Choose…', ...field }: SelectProps) {
@@ -18,7 +18,7 @@ export function Select({ options, defaultValue = '', emptyLabel = 'Choose…', .
         className={controlClass}
         {...describedBy(field)}
       >
-        <option value="">{emptyLabel}</option>
+        {emptyLabel !== null && <option value="">{emptyLabel}</option>}
         {options.map(({ code, label }) => (
           <option key={code} value={code}>
             {label}

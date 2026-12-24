@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { accessOf, answers, renderApp } from '../testSupport.tsx';
 
-const emptyList = () => Response.json({ items: [], next: null });
+const emptyList = () => Response.json({ items: [], next: null, total: 0 });
 
 describe('the shared access', () => {
   it('is loaded once for all pages', async () => {

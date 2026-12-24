@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { accessOf, answers, customerFile, fileId, renderApp } from '../testSupport.tsx';
+import { accessOf, answers, customerFile, fileId, listPage, renderApp } from '../testSupport.tsx';
 
 const idOf = (number: number) => `01990000-0000-7000-8000-${number.toString().padStart(12, '0')}`;
 const item = (number: number) => ({ ...customerFile, id: idOf(number), givenName: `Zyx${'a'.repeat(number)}` });
@@ -11,10 +11,10 @@ describe('the list', () => {
   it('adds the next page, says how many, and keeps the focus in place', async () => {
     const fetchMock = answers(
       accessOf(),
-      Response.json({ items: [item(1), item(2)], next: idOf(2) }),
-      Response.json({ items: [item(3)], next: idOf(3) }),
+      listPage([item(1), item(2)], idOf(2), 5),
+      listPage([item(3)], idOf(3), null),
       new Response(null, { status: 500 }),
-      Response.json({ items: [item(4), item(5)], next: null }),
+      listPage([item(4), item(5)], null, null),
     );
     renderApp('/customer-files', signedIn);
     const names = () =>
@@ -24,7 +24,8 @@ describe('the list', () => {
     const showMore = await screen.findByRole('button', { name: 'Show more' });
 
     await userEvent.click(showMore);
-    expect(await screen.findByText('1 more file shown.')).toHaveAttribute('role', 'status');
+    expect(await screen.findByText('3 of 5 files shown.')).toHaveAttribute('role', 'status');
+    expect(screen.getByText('1 more file shown.')).not.toHaveAttribute('role');
     expect(names()).toHaveLength(3);
     expect(showMore).toHaveFocus();
 
@@ -34,14 +35,15 @@ describe('the list', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByText('2 more files shown.')).toBeVisible();
+    expect(screen.getByText('5 files shown.')).toHaveAttribute('role', 'status');
     expect(new Set(names()).size).toBe(5);
     expect(screen.queryByRole('button', { name: 'Show more' })).not.toBeInTheDocument();
     expect(screen.getByText('These are all the files.')).toHaveFocus();
-    expect(fetchMock.mock.lastCall?.[0]).toBe(`/api/v1/customer-files?after=${idOf(3)}`);
+    expect(fetchMock.mock.lastCall?.[0]).toBe(`/api/v1/customer-files?order=NewestFirst&after=${idOf(3)}`);
   });
 
   it('shows the status and the times', async () => {
-    answers(accessOf(), Response.json({ items: [customerFile], next: null }));
+    answers(accessOf(), listPage([customerFile]));
     renderApp('/customer-files', signedIn);
 
     const row = await screen.findByRole('listitem');
@@ -57,24 +59,20 @@ describe('the list', () => {
 });
 
 describe('the filters', () => {
-  const page = (...numbers: number[]) => Response.json({ items: numbers.map(item), next: null });
+  const page = (...numbers: number[]) => listPage(numbers.map(item));
   const paths = (fetchMock: ReturnType<typeof answers>) => fetchMock.mock.calls.slice(1).map(([path]) => path);
 
   it('come from the address, follow "Show more", and say how many files are shown', async () => {
-    const fetchMock = answers(
-      accessOf(),
-      Response.json({ items: [item(1), item(2)], next: idOf(2) }),
-      Response.json({ items: [item(3)], next: null }),
-    );
+    const fetchMock = answers(accessOf(), listPage([item(1), item(2)], idOf(2), 5), listPage([item(3)], null, null));
     renderApp('/customer-files?tier=Enhanced&status=Submitted', signedIn);
 
-    expect(await screen.findByText('First 2 files shown.')).toHaveAttribute('role', 'status');
+    expect(await screen.findByText('2 of 5 files shown.')).toHaveAttribute('role', 'status');
     expect(screen.getByLabelText('Status')).toHaveDisplayValue('Submitted');
     expect(screen.getByLabelText('Tier')).toHaveDisplayValue('Enhanced');
     await userEvent.click(screen.getByRole('button', { name: 'Show more' }));
     await screen.findByText('1 more file shown.');
 
-    const filters = '/api/v1/customer-files?status=Submitted&tier=Enhanced';
+    const filters = '/api/v1/customer-files?status=Submitted&tier=Enhanced&order=NewestFirst';
     expect(paths(fetchMock)).toEqual([filters, `${filters}&after=${idOf(2)}`]);
   });
 
@@ -82,22 +80,24 @@ describe('the filters', () => {
     const fetchMock = answers(accessOf(), page(1, 2), page(), page(1, 2));
     renderApp('/customer-files', signedIn);
     await screen.findByText('2 files shown.');
-    expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Clear' })).not.toBeInTheDocument();
 
     await userEvent.selectOptions(screen.getByLabelText('Tier'), 'Standard');
     expect(fetchMock).toHaveBeenCalledTimes(2);
     await userEvent.click(screen.getByRole('button', { name: 'Apply' }));
-    expect(await screen.findByText(/^No customer files match these filters/)).toHaveAttribute('role', 'status');
+    expect(
+      await screen.findByText('No files match the tier “Standard”. Clear the search to start again.'),
+    ).toHaveAttribute('role', 'status');
     expect(screen.queryByRole('listitem')).not.toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Clear' }));
     await screen.findByText('2 files shown.');
     expect(screen.getByRole('button', { name: 'Apply' })).toHaveFocus();
     expect(screen.getByLabelText('Tier')).toHaveDisplayValue('All');
     expect(paths(fetchMock)).toEqual([
-      '/api/v1/customer-files',
-      '/api/v1/customer-files?tier=Standard',
-      '/api/v1/customer-files',
+      '/api/v1/customer-files?order=NewestFirst',
+      '/api/v1/customer-files?tier=Standard&order=NewestFirst',
+      '/api/v1/customer-files?order=NewestFirst',
     ]);
   });
 
@@ -109,7 +109,7 @@ describe('the filters', () => {
     await userEvent.selectOptions(screen.getByLabelText('Status'), 'Draft');
     await userEvent.click(screen.getByRole('button', { name: 'Apply' }));
 
-    expect(await screen.findByText('Loading customer files…')).toBeVisible();
+    expect(await screen.findByText('Loading the files…')).toBeVisible();
     expect(screen.queryByRole('listitem')).not.toBeInTheDocument();
   });
 
@@ -121,7 +121,10 @@ describe('the filters', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Apply' }));
 
     await screen.findByText('2 files shown.');
-    expect(paths(fetchMock)).toEqual(['/api/v1/customer-files', '/api/v1/customer-files']);
+    expect(paths(fetchMock)).toEqual([
+      '/api/v1/customer-files?order=NewestFirst',
+      '/api/v1/customer-files?order=NewestFirst',
+    ]);
   });
 
   it('ignore a value that is not in the list', async () => {
@@ -129,7 +132,7 @@ describe('the filters', () => {
     renderApp('/customer-files?tier=Synthetic&status=draft', signedIn);
 
     await screen.findByText('1 file shown.');
-    expect(paths(fetchMock)).toEqual(['/api/v1/customer-files']);
+    expect(paths(fetchMock)).toEqual(['/api/v1/customer-files?order=NewestFirst']);
   });
 });
 
@@ -192,14 +195,14 @@ describe('who sees what', () => {
     [['Admin', 'Analyst'], true],
     [[], false],
   ])('%j may write: %s', async (roles, mayWrite) => {
-    answers(accessOf(...roles), Response.json({ items: [customerFile], next: null }), Response.json(customerFile));
+    answers(accessOf(...roles), listPage([customerFile]), Response.json(customerFile));
     renderApp('/customer-files', signedIn);
 
     await userEvent.click(await screen.findByRole('link', { name: 'Zyxwina Testperson' }));
     await screen.findByText('ends in 3456');
     expect(screen.queryAllByRole('link', { name: 'Edit' })).toHaveLength(mayWrite ? 1 : 0);
 
-    answers(Response.json({ items: [], next: null }));
+    answers(listPage([]));
     await userEvent.click(screen.getByRole('link', { name: 'All customer files' }));
     await screen.findByText('There are no customer files yet.');
     expect(screen.queryAllByRole('link', { name: 'New file' })).toHaveLength(mayWrite ? 1 : 0);

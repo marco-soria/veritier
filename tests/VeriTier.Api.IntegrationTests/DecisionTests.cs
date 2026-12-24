@@ -11,6 +11,9 @@ public sealed class DecisionTests(PostgresFixture postgres) : IAsyncLifetime
     private const string Files = "/api/v1/customer-files";
     private const string Cases = "/api/v1/cases";
 
+    /// <summary>The waiting files come without a state.</summary>
+    private const string Waiting = "/api/v1/decisions";
+
     private readonly CancellationToken _cancellationToken = TestContext.Current.CancellationToken;
     private readonly List<string> _users = [];
     private string _database = null!;
@@ -260,7 +263,7 @@ public sealed class DecisionTests(PostgresFixture postgres) : IAsyncLifetime
         Assert.Equal(new[] { first, second, escalated }, await IdsAsync(""));
         Assert.Equal(new[] { escalated }, await IdsAsync("?tier=Enhanced"));
         Assert.Empty(await IdsAsync("?tier=Standard"));
-        Assert.Equal("tier invalid", Errors(await SendAsync(_guest, HttpMethod.Get, $"{Files}/waiting?tier=enhanced", null, 400)));
+        Assert.Equal("tier invalid", Errors(await SendAsync(_guest, HttpMethod.Get, $"{Waiting}?tier=enhanced", null, 400)));
         Assert.Equal(["", "", "Escalated"], (await ItemsAsync("")).Select(item => (string?)item["caseOutcome"] ?? ""));
 
         // A file that was submitted again goes to the end, and a missing case is not finished.
@@ -276,15 +279,15 @@ public sealed class DecisionTests(PostgresFixture postgres) : IAsyncLifetime
             await SubmitAsync(Body());
         }
 
-        var page = await GetAsync($"{Files}/waiting");
+        var page = await GetAsync(Waiting);
         Assert.Equal(50, page["items"]!.AsArray().Count);
-        var rest = await GetAsync($"{Files}/waiting?after={page["next"]}");
+        var rest = await GetAsync($"{Waiting}?after={page["next"]}");
         Assert.Single(rest["items"]!.AsArray());
         Assert.Null(rest["next"]);
         Assert.Equal(51, page["items"]!.AsArray().Concat(rest["items"]!.AsArray()).Select(item => (Guid)item!["id"]!).Distinct().Count());
 
         async Task<List<JsonObject>> ItemsAsync(string query) =>
-            [.. (await GetAsync($"{Files}/waiting{query}"))["items"]!.AsArray().Select(item => item!.AsObject())];
+            [.. (await GetAsync($"{Waiting}{query}"))["items"]!.AsArray().Select(item => item!.AsObject())];
         async Task<IEnumerable<Guid>> IdsAsync(string query) => (await ItemsAsync(query)).Select(item => (Guid)item["id"]!);
     }
 
@@ -302,7 +305,8 @@ public sealed class DecisionTests(PostgresFixture postgres) : IAsyncLifetime
             ? _factory.CreateClient()
             : Client(9, roles.Split(',', StringSplitOptions.RemoveEmptyEntries));
 
-        await SendAsync(client, HttpMethod.Get, $"{Files}/waiting", null, read);
+        await SendAsync(client, HttpMethod.Get, Waiting, null, read);
+        await SendAsync(client, HttpMethod.Post, $"{Waiting}/search", new { text = "zyx" }, read);
         await SendAsync(client, HttpMethod.Get, $"{Files}/{file}/decision-options", null, read);
         await DecideAsync(client, file, 2, "Approve", null, decide);
         await SendAsync(client, HttpMethod.Get, $"{Files}/{file}/decisions", null, read);
@@ -388,7 +392,7 @@ public sealed class DecisionTests(PostgresFixture postgres) : IAsyncLifetime
     public async Task Check_SeededDatabaseWithEveryDecision_VerifiesAndFindsEachChange()
     {
         Assert.Equal(0, await SeedCommand.RunAsync(_factory.Services, dryRun: false, TextWriter.Null));
-        var clean = (await GetAsync($"{Files}/waiting"))["items"]!.AsArray().Select(item => (Guid)item!["id"]!).ToArray();
+        var clean = (await GetAsync(Waiting))["items"]!.AsArray().Select(item => (Guid)item!["id"]!).ToArray();
         await DecideAsync(_analyst, clean[0], 2, "Approve", null, 200);
         await DecideAsync(_reviewer, clean[1], 2, "Reject", "RiskTooHigh", 200);
         await DecideAsync(_reviewer, clean[2], 2, "RequestInformation", "Residence", 200);

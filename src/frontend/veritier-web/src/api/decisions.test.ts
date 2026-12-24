@@ -8,27 +8,31 @@ import {
   sentBody,
   waitingFile,
 } from '../testSupport.tsx';
-import { decide, getDecisionOptions, listDecisions, listWaitingFiles } from './decisions.ts';
+import { decide, getDecisionOptions, listDecisions, listDecisionFiles } from './decisions.ts';
 
 const token = () => Promise.resolve('synthetic-token');
 
-describe('listWaitingFiles', () => {
+describe('listDecisionFiles', () => {
   it('sends the tier and the cursor', async () => {
-    const page = { items: [waitingFile, { ...waitingFile, caseOutcome: null }], next: fileId };
-    const fetchMock = answers(Response.json(page), Response.json({ items: [], next: null }));
+    const page = {
+      items: [waitingFile, { ...waitingFile, caseOutcome: null, decision: pastDecision }],
+      next: fileId,
+      total: 60,
+    };
+    const fetchMock = answers(Response.json(page), Response.json({ items: [], next: null, total: null }));
 
-    expect(await listWaitingFiles(token)).toEqual({ kind: 'ok', value: page });
-    await listWaitingFiles(token, undefined, fileId, 'Enhanced');
+    expect(await listDecisionFiles(token)).toEqual({ kind: 'ok', value: page });
+    await listDecisionFiles(token, undefined, { filters: { tier: 'Enhanced' } }, fileId);
     expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([
-      '/api/v1/customer-files/waiting',
-      `/api/v1/customer-files/waiting?tier=Enhanced&after=${fileId}`,
+      '/api/v1/decisions',
+      `/api/v1/decisions?tier=Enhanced&after=${fileId}`,
     ]);
   });
 
   it.each(Object.keys(waitingFile))('refuses an item without %s', async (field) => {
-    answers(Response.json({ items: [{ ...waitingFile, [field]: undefined }], next: null }));
+    answers(Response.json({ items: [{ ...waitingFile, [field]: undefined }], next: null, total: 1 }));
 
-    expect(await listWaitingFiles(token)).toEqual({ kind: 'error' });
+    expect(await listDecisionFiles(token)).toEqual({ kind: 'error' });
   });
 });
 

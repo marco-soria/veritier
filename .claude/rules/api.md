@@ -5,7 +5,7 @@ paths:
 
 # Api
 
-The reasons are in ADR-0001, ADR-0005, ADR-0016, ADR-0017 and ADR-0018.
+The reasons are in ADR-0001, ADR-0005, ADR-0016, ADR-0017, ADR-0018 and ADR-0019.
 
 - An endpoint does three things: bind the request, call one use case, map the result to a response.
 - Return failures as ProblemDetails. Its title, detail and extensions never repeat a submitted value.
@@ -14,6 +14,7 @@ The reasons are in ADR-0001, ADR-0005, ADR-0016, ADR-0017 and ADR-0018.
   `malformed_request`.
 - Bind dates and closed-list values as text, so that a bad one gets its field code.
 - Identify resources in routes by opaque id. Send search terms that may be personal in a request body.
+- A list is a GET with filters, an order and a cursor, and a POST to `…/search` with the same and a text. A search changes nothing.
 - Read token claims only in `Security/TokenClaims.cs`, which returns the Domain `Actor`. Ignore unknown role
   values; a user with no role is a guest.
 - Pass Application the object id and the mapped roles, never a claims principal or another token type.

@@ -122,6 +122,12 @@ Audit trail
 - The check does not see a change of the personal or declared data of a file, of its times or its version, or of a published list.
 - Everyone signed in reads the history of a file, without user ids and hashes. Only an Admin reads the whole trail.
 
+Finding files (ADR-0019)
+- The lists of files, cases and decisions take a name, filters from closed lists and an order by time, and the first page has the total.
+- Every word that was typed starts a word of the full name, in any order, without regard to case or accents.
+- The name travels only in the body of a request, and the web app keeps it only in memory.
+- "Decisions" shows the files that wait for one, or those that were approved, rejected or sent back.
+
 Retention (Phase 4)
 - Rejected files: personal fields erased (pseudonymized) after a configurable period; approved files: after the
   relationship ends plus the period. Audit entries remain (they hold no personal values). Proposed demo periods are
@@ -134,7 +140,10 @@ Retention (Phase 4)
   list has a p50 of 1.4 ms and a p95 of 2.0 ms; with a filter, at most 1.4 and 2.2 ms. Not a load test.
   The audit check on a database of 20,000 files that is in use: 246 MiB at most for one check, 418 MiB for checks without a pause
   (ADR-0018).
-- Rate limits on by default; request size limits; ProblemDetails without personal values.
+  With 20,000 files the first page of each list has a p95 of at most 62 ms without criteria and 130 ms with a name (ADR-0019).
+- Customer data is not cached anywhere.
+- Rate limits on by default: 300 requests a minute for each signed-in user, from a measured session (ADR-0019), and 20 for each
+  anonymous address; request size limits; ProblemDetails without personal values.
 - Accessibility: keyboard navigation and labelled form controls in the SPA (checked by an axe test in E2E).
 - Seed tool: deterministic (fixed random seed), produces 200 customers, 40 of them with a known hit (ADR-0015).
   70 of them open a case.
@@ -159,7 +168,7 @@ Retention (Phase 4)
 | 2 | Onboarding + screening + risk scoring | A seeded file goes Draft → Submitted → assessed with tier and hits, all audited. Met on 2026-12-23: `PhaseGateTests` and `e2e/seeded/phaseGate.spec.ts` |
 | 3 | Cases, four-eyes decisions, audit timeline and hash-chain check | Reviewer approves an EDD file; self-approval refused (API + E2E). Met on 2026-12-23: `PhaseGateTests` and `e2e/seeded/phaseGate.spec.ts` |
 | 4 | Periodic review queue, re-screening on a new list version, retention and erasure | Erasure test proves personal fields are gone and the audit chain still verifies |
-| 5 | Polish: README, videos, release `v1.0.0`, interview notes | Release tagged; videos linked |
+| 5 | Polish: README, videos, OpenAPI with Scalar in Development, what the user sees during a short loss of the database, release `v1.0.0`, interview notes | Release tagged; videos linked |
 
 ## 8. Phase 0 answers
 | # | Question | Answer | Rejected |

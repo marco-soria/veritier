@@ -1,6 +1,9 @@
 {
   "status": ["Draft", "Submitted", "InformationRequested", "Approved", "Rejected"],
   "reviewCaseStatus": ["Open", "InProgress", "Dismissed", "Escalated"],
+  "caseHits": ["Strong", "OnlyWeak", "None"],
+  "caseEnding": ["NoCase", "Dismissed", "Escalated"],
+  "decisionState": ["Waiting", "Approved", "Rejected", "InformationRequested"],
   "hitFinding": ["FalsePositive", "ConfirmedMatch", "Unclear"],
   "falsePositiveReason": ["DifferentName", "DifferentDateOfBirth", "DifferentNationality"],
   "decisionKind": ["Approve", "Reject", "RequestInformation"],

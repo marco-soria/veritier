@@ -2,7 +2,7 @@ namespace VeriTier.Application.Decisions;
 
 // Classes, not records: a record's ToString() prints every member, and these hold personal values.
 
-public sealed class WaitingFileItem
+public sealed class DecisionFileItem
 {
     public required Guid Id { get; init; }
 
@@ -19,17 +19,13 @@ public sealed class WaitingFileItem
     /// <summary>How the case ended, or null when the file needed none.</summary>
     public required string? CaseOutcome { get; init; }
 
-    /// <summary>The newest assessment. Also the cursor: these ids sort by submission, and those of files do not.</summary>
-    public required Guid AssessmentId { get; init; }
-}
+    /// <summary>The newest one. Null while the file waits.</summary>
+    public required DecisionItem? Decision { get; init; }
 
-/// <param name="items">The oldest submission first.</param>
-/// <param name="next">Pass it as <c>after</c> for the next page; null on the last one.</param>
-public sealed class WaitingFilePage(IReadOnlyList<WaitingFileItem> items, Guid? next)
-{
-    public IReadOnlyList<WaitingFileItem> Items { get; } = items;
-
-    public Guid? Next { get; } = next;
+    /// <summary>
+    /// The newest assessment while the file waits, and then the newest decision: their ids sort by time, and those of files do not.
+    /// </summary>
+    public required Guid Cursor { get; init; }
 }
 
 public sealed class DecisionItem

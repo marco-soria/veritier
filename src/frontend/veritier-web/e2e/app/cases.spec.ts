@@ -52,7 +52,7 @@ test('a weak hit goes from the queue to dismissed', async ({ page, request }) =>
 
   // The queue of open cases does not have it any more.
   await page.getByRole('link', { name: 'All cases' }).click();
-  await expect(page.getByText(/shown, the oldest first|There are no cases/)).toBeVisible();
+  await expect(page.getByText(/cases? shown\.$|There are no open cases/)).toBeVisible();
   await expect(page.locator(`a[href="/cases/${caseId}"]`)).toHaveCount(0);
   await page.getByLabel('Status').selectOption('Dismissed');
   await page.getByRole('button', { name: 'Apply' }).click();

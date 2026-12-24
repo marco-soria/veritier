@@ -290,3 +290,20 @@ This file is append-only, and CI checks it: the version on the base branch must 
 | VT-R-029 | The check cannot see a change of the personal or declared data of a file, of its times or its version, or of a published list | The page and ADR-0018 say so |
 | VT-R-030 | Whoever controls the database and the kept heads can rebuild the trail unseen | Keep the head where the database owner cannot change it; `docs/runbooks/audit-check.md` |
 | VT-R-031 | The memory of the check grows with the database. Checks without a pause, measured with up to 32,387 files, reached 418 MiB of 512 | One check at a time, and production has 202 files. Measure again before the database is that large |
+
+## 2026-12-23, Brief #13
+
+| ID | Decision | Notes |
+| --- | --- | --- |
+| VT-D-136 | Names are searched by the start of their words, with a text that travels only in a body and is kept only in memory | ADR-0019 |
+| VT-D-137 | The three lists share one way to search, filter, order and count | ADR-0019 |
+| VT-D-138 | "Decisions" shows files by their state, the waiting ones by default | ADR-0019; extends ADR-0017. `/api/v1/decisions` replaces `/api/v1/customer-files/waiting` |
+| VT-D-139 | The rate limit comes from a measured session: 300 requests a minute for each signed-in user | ADR-0019; the owner's decision. Supersedes the 120 of VT-D-027. The 20 for an anonymous address stay |
+| VT-D-140 | Customer data is not cached anywhere | ADR-0019. Confirms the present `no-store`; the queries take milliseconds |
+| VT-D-141 | OpenAPI with Scalar in Development, and what the user sees during a short loss of the database, belong to Phase 5 | Agreed with the owner; changes baseline section 7 |
+| VT-D-142 | On a small screen the filters and the order are closed and say how many are active; the name says how it is matched | The owner's decision after the review. At 375 px the first result went from 749, 865 and 889 px to 573, 601 and 625 px from the top, on files, cases and decisions |
+
+| ID | Risk | Mitigation |
+| --- | --- | --- |
+| VT-R-032 | Whoever can sign in can search the names of all customers | All data is synthetic, and guests already read every file. The limit slows down whoever opens every file, not whoever copies the lists |
+| VT-R-033 | A search reads every name, so its time grows with the files | Measured with 20,000 files: p95 of 130 ms at most. An index or a stored column only when a measurement asks for it |

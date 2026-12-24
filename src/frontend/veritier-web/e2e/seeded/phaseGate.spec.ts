@@ -38,7 +38,7 @@ test('an analyst finds a planted file by its tier and submits a seeded draft; a 
   const planted = await findPlanted(request);
   await signInAs(page, 'Analyst', '/customer-files');
   await filterBy(page, 'Tier', 'Enhanced');
-  await expect(page.getByText('First 50 files shown.')).toBeVisible();
+  await expect(page.getByText(/^50 of \d+ files shown\.$/)).toBeVisible();
   await expect(entries(page)).toHaveCount(50);
   await expect(entries(page).filter({ hasText: 'Enhanced tier' })).toHaveCount(50);
   await check(page);
@@ -55,7 +55,7 @@ test('an analyst finds a planted file by its tier and submits a seeded draft; a 
   await expect(page.getByText(/ more files? shown\.$/)).toBeVisible();
   await expect(entries(page).filter({ hasNotText: 'Enhanced tier' })).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await page.getByRole('button', { name: 'Clear' }).click();
   await expect(page).toHaveURL('/customer-files');
   await expect(page.getByLabel('Tier')).toHaveValue('');
   await filterBy(page, 'Status', 'Draft');
@@ -79,6 +79,29 @@ test('an analyst finds a planted file by its tier and submits a seeded draft; a 
   await page.locator(`a[href="/customer-files/${planted.id}"]`).click();
   await expect(hit).toContainText('Strong hit');
 });
+
+/** What the owner looks for in the demo data. */
+for (const { path, chosen, text } of [
+  { path: '/customer-files', chosen: { Status: 'Submitted', Tier: 'Enhanced' }, text: 'Enhanced tier' },
+  { path: '/customer-files', chosen: { Status: 'Draft' }, text: 'Draft' },
+  { path: '/cases', chosen: { Tier: 'Standard', Hits: 'Only weak hits' }, text: 'weak hit' },
+  { path: '/cases', chosen: { Tier: 'Enhanced', Hits: 'Strong hit' }, text: 'strong hit' },
+  { path: '/cases', chosen: { Tier: 'Enhanced', Hits: 'No hits' }, text: 'Enhanced tier' },
+  { path: '/decisions', chosen: { Tier: 'Simplified', Case: 'No case' }, text: 'No case' },
+]) {
+  test(`${path} with ${JSON.stringify(chosen)} has only what was asked for`, async ({ page }) => {
+    await signInAs(page, 'Guest', path);
+    for (const [label, option] of Object.entries(chosen)) {
+      await page.getByLabel(label).selectOption(option);
+    }
+    await page.getByRole('button', { name: 'Apply' }).click();
+
+    await expect(page.getByRole('button', { name: 'Clear' })).toBeVisible();
+    await expect(page.getByText(/^\d+ (of \d+ )?(files?|cases?) shown\.$/)).toBeVisible();
+    await expect(entries(page).first()).toContainText(text);
+    await expect(entries(page).filter({ hasNotText: text })).toHaveCount(0);
+  });
+}
 
 /** The exit gate of Phase 3. */
 test('an analyst finishes the case of an Enhanced file and is refused; a reviewer approves it; the check is clean', async ({

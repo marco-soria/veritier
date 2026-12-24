@@ -251,8 +251,8 @@ public sealed class PrivacyTests(PostgresFixture postgres)
         // The decisions: read, refused with a name where it does not belong, and one of each kind that sends back and approves.
         using var reviewer = factory.CreateClient().WithToken(TestTokens.Create(
             "00000000-0000-4000-8000-0000000000ab", roles: ["Reviewer"], extraClaims: PersonalClaims()));
-        await SendAsync(admin, HttpMethod.Get, $"{files}/waiting", null, 200);
-        await SendAsync(admin, HttpMethod.Get, $"{files}/waiting?tier=Velumeplo", null, 400);
+        await SendAsync(admin, HttpMethod.Get, "/api/v1/decisions", null, 200);
+        await SendAsync(admin, HttpMethod.Get, "/api/v1/decisions?tier=Velumeplo", null, 400);
         await SendAsync(analyst, HttpMethod.Post, $"{files}/{strong}/decisions", "{ \"version\": 2, \"kind\": \"Approve\" }", 403);
         await SendAsync(reviewer, HttpMethod.Post, $"{files}/{strong}/decisions",
             "{ \"version\": 2, \"kind\": \"Velumeplo\", \"reason\": \"Oskustra\" }", 400);
@@ -314,6 +314,88 @@ public sealed class PrivacyTests(PostgresFixture postgres)
             Assert.Equal(expected, (int)response.StatusCode);
             var text = response.IsSuccessStatusCode ? string.Empty : await response.Content.ReadAsStringAsync(_cancellationToken);
             output.Entries.Enqueue($"response:{response.Headers}{response.Content.Headers}{text}");
+        }
+    }
+
+    /// <summary>The text of a search is a name. Here it is one that no file has, so nothing at all may hold it.</summary>
+    [Fact]
+    public async Task Searches_EveryOutcome_LeaveTheTextNowhere()
+    {
+        string[] lists = ["/api/v1/customer-files/search", "/api/v1/cases/search", "/api/v1/decisions/search"];
+        var database = await postgres.CreateDatabaseAsync();
+        using var output = new CapturedOutput();
+        await using var factory = Factory(output, database);
+        factory.UseKestrel(0);
+        using var client = factory.CreateClient().WithToken(TestTokens.Create(extraClaims: PersonalClaims()));
+
+        foreach (var list in lists)
+        {
+            await SearchAsync(list, "{ \"text\": \"Quiladran\" }", 200);
+            await SearchAsync(list, "{ \"text\": \"Quiladran\\u0000\" }", 400);
+            await SearchAsync(list, "{ \"text\": \"Quiladran\\ud800\" }", 400);
+            await SearchAsync(list, $"{{ \"text\": \"{string.Concat(Enumerable.Repeat("Quiladran", 12))}\" }}", 400);
+            await SearchAsync(list, "{ \"text\": [\"Quiladran\"] }", 400);
+            await SearchAsync(list, "{ \"text\": \"Quiladran\", \"order\": \"Quiladran\", \"tier\": \"Quiladran\" }", 400);
+            await SearchAsync(list, "{ \"text\": \"Quiladran\", \"after\": \"Quiladran\" }", 400);
+            await SearchAsync(list, "{ \"text\": \"Quiladran\"", 400);
+        }
+
+        // Cancelled by the browser while the statement waits.
+        await using (var holder = await Database.OpenAsync(database))
+        {
+            await using var transaction = await holder.BeginTransactionAsync(_cancellationToken);
+            await using var hold = new Npgsql.NpgsqlCommand("LOCK TABLE customer_files IN ACCESS EXCLUSIVE MODE", holder, transaction);
+            await hold.ExecuteNonQueryAsync(_cancellationToken);
+            foreach (var list in lists)
+            {
+                using var leaving = CancellationTokenSource.CreateLinkedTokenSource(_cancellationToken);
+                var running = client.PostAsync(new Uri(list, UriKind.Relative), Json("{ \"text\": \"Quiladran\" }"), leaving.Token);
+                await WaitingAsync(1);
+                await leaving.CancelAsync();
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => running);
+                await WaitingAsync(0);
+            }
+        }
+
+        // Refused by the database, and then without one.
+        await Database.ExecuteAsync(database, "ALTER TABLE customer_files RENAME COLUMN given_name TO other_name");
+        foreach (var list in lists)
+        {
+            await SearchAsync(list, "{ \"text\": \"Quiladran\" }", 500);
+        }
+
+        await Database.ExecuteAsync(
+            postgres.ConnectionString, $"DROP DATABASE {new Npgsql.NpgsqlConnectionStringBuilder(database).Database} WITH (FORCE)");
+        foreach (var list in lists)
+        {
+            await SearchAsync(list, "{ \"text\": \"Quiladran\" }", 500);
+        }
+
+        await factory.DisposeAsync();
+
+        Assert.Contains(output.Entries, entry =>
+            entry.StartsWith("log:", StringComparison.Ordinal) && entry.Contains("regexp_split_to_table", StringComparison.Ordinal));
+        Assert.Contains(output.Entries, entry =>
+            entry.StartsWith("trace:", StringComparison.Ordinal) && entry.Contains("/search", StringComparison.Ordinal));
+        Assert.Empty(output.Leaks(["Quiladran"]));
+
+        static StringContent Json(string body) => new(body, Encoding.UTF8, "application/json");
+
+        async Task SearchAsync(string path, string body, int expected)
+        {
+            using var response = await client.PostAsync(new Uri(path, UriKind.Relative), Json(body), _cancellationToken);
+            Assert.Equal(expected, (int)response.StatusCode);
+            output.Entries.Enqueue(
+                $"response:{response.Headers}{response.Content.Headers}{await response.Content.ReadAsStringAsync(_cancellationToken)}");
+        }
+
+        async Task WaitingAsync(long count)
+        {
+            while (await Database.ScalarAsync<long>(
+                database, "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'") != count)
+            {
+                await Task.Delay(20, _cancellationToken);
+            }
         }
     }
 

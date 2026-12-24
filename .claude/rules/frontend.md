@@ -5,7 +5,7 @@ paths:
 
 # Frontend
 
-The reasons are in ADR-0007 and ADR-0011.
+The reasons are in ADR-0007, ADR-0011 and ADR-0019.
 
 - Import MSAL only in `src/auth/msalSession.tsx` and `src/redirect.ts`; ESLint checks it. Everything else uses
   `useAuthSession()`.
@@ -32,8 +32,11 @@ The reasons are in ADR-0007 and ADR-0011.
   and, for findings, in `src/cases/findingMessages.ts`.
 - Closed lists, countries and field codes are in `src/customerFiles/closedLists.json`; a .NET test compares it with Domain.
 - An action that cannot be undone uses `src/components/TwoSteps.tsx`. A tier is always text, never colour alone.
-- Filters are closed lists and live in the address. They offer only
-  values that this release writes. Never put a search term there.
+- The lists of files, cases and decisions use `src/lists/FindList.tsx`. Filters are closed lists and live in the address, with the
+  order. They offer only values that this release writes.
+- The text of a search lives only in memory, in `src/lists/searchTexts.ts`. Never put it in the address, the history, the storage or a
+  title.
+- A page asks for the same thing once. A test counts the requests of a customer file.
 - What a user can decide, the reasons, the statement and the next review date come from `decision-options`. The page repeats no
   rule; it owns the wording, in `src/customerFiles/decisionWords.ts`.
 - The wording of audit actions, groups and failures is in `src/customerFiles/labels.ts`. Something unknown is "changed, or written by a

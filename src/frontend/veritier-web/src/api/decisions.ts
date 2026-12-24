@@ -14,11 +14,12 @@ import {
   type NotFound,
 } from './client.ts';
 import { parseCustomerFile, type CustomerFile } from './customerFiles.ts';
+import { listOf } from './lists.ts';
 
 const path = '/api/v1/customer-files';
 
-/** A submitted file that can get a decision now. */
-export interface WaitingFile {
+/** A file that waits for a decision or has one. */
+export interface DecisionFile {
   id: string;
   givenName: string;
   familyName: string;
@@ -27,12 +28,8 @@ export interface WaitingFile {
   submittedAt: string;
   /** Null when the file needed no case. */
   caseOutcome: string | null;
-}
-
-export interface WaitingFilePage {
-  items: WaitingFile[];
-  /** The cursor of the next page; null on the last one. */
-  next: string | null;
+  /** The newest one. Null while the file waits. */
+  decision: PastDecision | null;
 }
 
 /** What the signed-in user can do with a file, or the code of why not. The api has the only copy of the rule. */
@@ -55,25 +52,6 @@ export interface PastDecision {
   nextReviewOn: string | null;
 }
 
-const isWaitingFile = (body: unknown): body is WaitingFile =>
-  isRecord(body) &&
-  isId(body.id) &&
-  isText(body.givenName) &&
-  isText(body.familyName) &&
-  isText(body.tier) &&
-  isWhole(body.points) &&
-  isTime(body.submittedAt) &&
-  isOptional(body.caseOutcome, isText);
-
-function parsePage(body: unknown): WaitingFilePage | null {
-  if (!isRecord(body)) {
-    return null;
-  }
-
-  const { items, next } = body;
-  return Array.isArray(items) && items.every(isWaitingFile) && (next === null || isId(next)) ? { items, next } : null;
-}
-
 const isOption = (body: unknown): body is DecisionOption =>
   isRecord(body) &&
   isText(body.kind) &&
@@ -91,17 +69,18 @@ const isPastDecision = (body: unknown): body is PastDecision =>
   isBoolean(body.byYou) &&
   isOptional(body.nextReviewOn, isDate);
 
-/** The oldest submission first. Without a tier every file comes. */
-export const listWaitingFiles = (
-  getAccessToken: GetAccessToken,
-  signal?: AbortSignal,
-  after?: string,
-  tier?: string,
-): Promise<ApiResult<WaitingFilePage>> => {
-  const search = new URLSearchParams({ ...(tier && { tier }), ...(after && { after }) }).toString();
-  const waiting = `${path}/waiting`;
-  return send({ path: search ? `${waiting}?${search}` : waiting, getAccessToken, signal, parse: parsePage });
-};
+const isDecisionFile = (body: unknown): body is DecisionFile =>
+  isRecord(body) &&
+  isId(body.id) &&
+  isText(body.givenName) &&
+  isText(body.familyName) &&
+  isText(body.tier) &&
+  isWhole(body.points) &&
+  isTime(body.submittedAt) &&
+  isOptional(body.caseOutcome, isText) &&
+  isOptional(body.decision, isPastDecision);
+
+export const listDecisionFiles = listOf('/api/v1/decisions', isDecisionFile);
 
 const ofFile = <T>(
   id: string,

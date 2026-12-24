@@ -229,6 +229,7 @@ public sealed class ReviewCaseTests(PostgresFixture postgres) : IAsyncLifetime
 
         await SendAsync(client, HttpMethod.Post, $"{Cases}/{id}/findings", findings, work);
         await SendAsync(client, HttpMethod.Get, Cases, null, read);
+        await SendAsync(client, HttpMethod.Post, $"{Cases}/search", new { text = "zyx" }, read);
         await SendAsync(client, HttpMethod.Get, $"{Cases}/{id}", null, read);
         await SendAsync(client, HttpMethod.Get, $"{Files}/{file}/case", null, read);
     }

@@ -1,12 +1,13 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Npgsql;
 
 namespace VeriTier.Api.IntegrationTests;
 
 /// <summary>
-/// Times on a seeded database, for baseline section 5 and VT-R-014. Not a check, so a normal run leaves it out:
+/// Times on a seeded database, for baseline section 5, VT-R-014 and ADR-0019. Not a check, so a normal run leaves it out:
 /// <c>dotnet test --project tests/VeriTier.Api.IntegrationTests -c Release --explicit only --output Detailed</c>.
 /// </summary>
 public sealed class SeededMeasurement(PostgresFixture postgres, ITestOutputHelper output)
@@ -48,6 +49,137 @@ public sealed class SeededMeasurement(PostgresFixture postgres, ITestOutputHelpe
         }
 
         NpgsqlConnection.ClearAllPools();
+    }
+
+    /// <summary>The numbers of ADR-0019: each list with 20,000 files, with a name, filters and the total, and without.</summary>
+    [Fact(Explicit = true)]
+    public async Task HundredTimesTheSeededFiles_Lists_Percentiles()
+    {
+        await MeasureListsAsync(decide: false,
+        [
+            ("/api/v1/customer-files", "", new() { ["status"] = "Submitted", ["tier"] = "Standard" }),
+            ("/api/v1/cases", "", new() { ["status"] = "Open", ["tier"] = "Standard", ["hits"] = "OnlyWeak" }),
+            ("/api/v1/decisions", "", new() { ["tier"] = "Simplified", ["ending"] = "NoCase" }),
+        ]);
+    }
+
+    /// <summary>The same for files with a decision. The seed command writes none, so the files without a case get one first.</summary>
+    [Fact(Explicit = true)]
+    public async Task HundredTimesTheSeededFiles_DecidedFiles_Percentiles()
+    {
+        await MeasureListsAsync(decide: true,
+        [
+            ("/api/v1/decisions", "Approved", new() { ["tier"] = "Simplified" }),
+            ("/api/v1/decisions", "Rejected", new() { ["tier"] = "Simplified" }),
+            ("/api/v1/decisions", "InformationRequested", new() { ["tier"] = "Simplified" }),
+        ]);
+    }
+
+    private async Task MeasureListsAsync(bool decide, (string Path, string State, Dictionary<string, string> Filters)[] lists)
+    {
+        var connection = await postgres.CreateDatabaseAsync();
+        await using var factory = new ApiFactory(connection, settings: new() { ["RateLimiting:SignedInPerMinute"] = "1000000" });
+        factory.UseKestrel(0);
+        using var client = factory.CreateClient().WithToken(TestTokens.Create(roles: ["Analyst", "Admin"]));
+        using (var published = await client.PostAsJsonAsync("/api/v1/screening-lists", new { edition = "2026-12" }, _cancellationToken))
+        {
+            Assert.Equal(HttpStatusCode.Created, published.StatusCode);
+        }
+
+        Assert.Equal(0, await SeedCommand.RunAsync(factory.Services, dryRun: false, TextWriter.Null));
+        if (decide)
+        {
+            using var reviewer = factory.CreateClient().WithToken(TestTokens.Create(roles: ["Reviewer"]));
+            await DecideAsync(reviewer);
+        }
+
+        await CopySeededFilesAsync(connection);
+
+        foreach (var (path, state, filters) in lists)
+        {
+            var start = state.Length == 0 ? path : $"{path}?state={state}";
+            using var response = await client.GetAsync(new Uri(start, UriKind.Relative), _cancellationToken);
+            var page = await response.Content.ReadFromJsonAsync<JsonElement>(_cancellationToken);
+            var after = page.GetProperty("next").GetString();
+            // The start of a name of the first page, so that something matches.
+            var word = page.GetProperty("items")[0].GetProperty("familyName").GetString()![..3];
+            var text = new Dictionary<string, string> { ["text"] = word };
+            if (state.Length > 0)
+            {
+                filters["state"] = text["state"] = state;
+            }
+
+            var query = string.Join('&', filters.Select(filter => $"{filter.Key}={filter.Value}"));
+            output.WriteLine($"{start}: total {page.GetProperty("total")}, text of {word.Length} letters");
+            await MeasureAsync("warm-up", 30, 1, _ => Search(text), HttpStatusCode.OK);
+            await MeasureAsync($"{start}, first page and total", 200, 1, _ => Get(start), HttpStatusCode.OK);
+            await MeasureAsync($"{start}, second page", 200, 1, _ => Get($"{start}{(state.Length == 0 ? '?' : '&')}after={after}"), HttpStatusCode.OK);
+            await MeasureAsync($"{start}, filters and total", 200, 1, _ => Get($"{path}?{query}"), HttpStatusCode.OK);
+            await MeasureAsync($"{start}, text and total", 200, 1, _ => Search(text), HttpStatusCode.OK);
+            var all = new Dictionary<string, string>(filters) { ["text"] = word };
+            await MeasureAsync($"{start}, text, filters and total", 200, 1, _ => Search(all), HttpStatusCode.OK);
+
+            Task<HttpResponseMessage> Get(string address) => client.GetAsync(new Uri(address, UriKind.Relative), _cancellationToken);
+            Task<HttpResponseMessage> Search(Dictionary<string, string> body) => client.PostAsJsonAsync($"{path}/search", body, _cancellationToken);
+        }
+
+        NpgsqlConnection.ClearAllPools();
+    }
+
+    /// <summary>A half of the waiting files is approved, a quarter rejected and a quarter sent back.</summary>
+    private async Task DecideAsync(HttpClient reviewer)
+    {
+        var ids = new List<string>();
+        for (string? after = "", next; after is not null; after = next)
+        {
+            var page = await reviewer.GetFromJsonAsync<JsonElement>(
+                new Uri($"/api/v1/decisions?ending=NoCase{(after.Length == 0 ? "" : $"&after={after}")}", UriKind.Relative), _cancellationToken);
+            ids.AddRange(page.GetProperty("items").EnumerateArray().Select(item => item.GetProperty("id").GetString()!));
+            next = page.GetProperty("next").GetString();
+        }
+
+        foreach (var (index, id) in ids.Index())
+        {
+            object decision = (index % 4) switch
+            {
+                0 or 1 => new { version = 2, kind = "Approve" },
+                2 => new { version = 2, kind = "Reject", reason = "RiskTooHigh" },
+                _ => new { version = 2, kind = "RequestInformation", reason = "Identity" },
+            };
+            using var response = await reviewer.PostAsJsonAsync($"{Files}/{id}/decisions", decision, _cancellationToken);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        }
+    }
+
+    /// <summary>99 copies of everything that the seed command wrote for a file. The first digits of an id say which copy it is.</summary>
+    private async Task CopySeededFilesAsync(string connection)
+    {
+        await using var source = NpgsqlDataSource.Create(connection);
+        await using (var copy = source.CreateCommand(
+            """
+            create function pg_temp.copy_of(id uuid, i int) returns uuid language sql immutable
+              as $$ select (lpad(to_hex(i), 4, '0') || substr(id::text, 5))::uuid $$;
+            do $$ declare t text; c text; s text; begin
+              foreach t in array array['customer_files', 'screening_runs', 'screening_run_hits', 'risk_assessments', 'review_cases', 'customer_file_decisions'] loop
+                select string_agg(quote_ident(column_name), ',' order by ordinal_position), string_agg(case
+                  when column_name in ('id', 'customer_file_id', 'screening_run_id', 'risk_assessment_id') then format('pg_temp.copy_of(x.%I, i)', column_name)
+                  when column_name = 'document_fingerprint' then 'sha256(x.document_fingerprint || int4send(i))'
+                  else format('x.%I', column_name) end, ',' order by ordinal_position)
+                into c, s from information_schema.columns where table_schema = 'public' and table_name = t and is_generated = 'NEVER';
+                execute format('create temp table seeded on commit drop as select * from %I', t);
+                execute format('insert into %I(%s) select %s from seeded x, generate_series(4096, 4194) i', t, c, s);
+                drop table seeded;
+              end loop;
+            end $$;
+            """))
+        {
+            await copy.ExecuteNonQueryAsync(_cancellationToken);
+        }
+
+        await using var analyze = source.CreateCommand("vacuum analyze");
+        await analyze.ExecuteNonQueryAsync(_cancellationToken);
+        await using var count = source.CreateCommand("select count(*) from customer_files");
+        output.WriteLine($"files: {await count.ExecuteScalarAsync(_cancellationToken)}");
     }
 
     private async Task MeasureAsync(
