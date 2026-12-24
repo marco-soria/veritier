@@ -21,7 +21,10 @@ export function Layout() {
           </span>
         </Link>
         {state === 'signedIn' && (
-          <nav aria-label="Main" className="order-last flex w-full flex-wrap gap-x-6 sm:order-none sm:w-auto">
+          <nav
+            aria-label="Main"
+            className="order-last flex w-full flex-wrap gap-x-6 sm:order-none sm:w-auto sm:gap-x-4"
+          >
             <NavLink to="/customer-files" className={navLinkClass}>
               Customer files
             </NavLink>
@@ -30,6 +33,9 @@ export function Layout() {
             </NavLink>
             <NavLink to="/decisions" className={navLinkClass}>
               Decisions
+            </NavLink>
+            <NavLink to="/reviews" className={navLinkClass}>
+              Reviews
             </NavLink>
             <NavLink to="/screening-lists" className={navLinkClass}>
               Screening lists

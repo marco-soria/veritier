@@ -13,10 +13,12 @@ import { Message } from '../components/ui/Message.tsx';
 import { Time } from '../components/Time.tsx';
 import { Decision, InformationRequested } from '../customerFiles/Decision.tsx';
 import { Explanation } from '../customerFiles/Explanation.tsx';
+import { InReview, NextReview } from '../customerFiles/Review.tsx';
 import { SubmitFile } from '../customerFiles/SubmitFile.tsx';
 import { formatDate } from '../customerFiles/dates.ts';
 import { countryName, labelFor } from '../customerFiles/labels.ts';
 import { useDecisionFacts } from '../customerFiles/useDecisionFacts.ts';
+import { useReviewOptions } from '../customerFiles/useReviewOptions.ts';
 import { PageHeading } from '../layout/PageHeading.tsx';
 
 export function CustomerFilePage() {
@@ -24,10 +26,12 @@ export function CustomerFilePage() {
   return <Detail key={id} id={id} />;
 }
 
+type Step = 'submission' | 'decision' | 'review';
+
 interface Change {
   file: CustomerFile;
-  isDecision: boolean;
-  /** The version whose case and explanation the page shows. A decision changes neither of them. */
+  step: Step;
+  /** The version whose case and explanation the page shows. Only a submission changes them. */
   shownVersion: number;
 }
 
@@ -65,12 +69,12 @@ function Detail({ id }: { id: string }) {
         <Loaded
           key={changed?.shownVersion ?? file.version}
           file={file}
-          notice={changed && <ChangedNotice file={changed.file} isDecision={changed.isDecision} />}
-          onChanged={(next, isDecision) => {
+          notice={changed && <ChangedNotice file={changed.file} step={changed.step} />}
+          onChanged={(next, step) => {
             setChanged({
               file: next,
-              isDecision,
-              shownVersion: isDecision ? (changed?.shownVersion ?? file.version) : next.version,
+              step,
+              shownVersion: step === 'submission' ? next.version : (changed?.shownVersion ?? file.version),
             });
           }}
           onLoadCurrent={loadCurrent}
@@ -86,7 +90,7 @@ function Detail({ id }: { id: string }) {
 interface LoadedProps {
   file: CustomerFile;
   notice: ReactNode;
-  onChanged: (file: CustomerFile, isDecision: boolean) => void;
+  onChanged: (file: CustomerFile, step: Step) => void;
   onLoadCurrent: () => void;
 }
 
@@ -95,11 +99,24 @@ function Loaded({ file, notice, onChanged, onLoadCurrent }: LoadedProps) {
   const reviewCase = useCaseOfFile(file);
   const [caseFacts, reloadCase] = reviewCase;
   const [facts, reloadFacts] = useDecisionFacts(file, reviewCase);
+  const [reviewOptions, reloadReviewOptions] = useReviewOptions(file);
 
   return (
     <>
       {notice}
       {file.status === 'InformationRequested' && <InformationRequested facts={facts} />}
+      {file.status === 'InReview' && <InReview options={reviewOptions} onRetry={reloadReviewOptions} />}
+      {file.status === 'Approved' && (
+        <NextReview
+          file={file}
+          options={reviewOptions}
+          onRetry={reloadReviewOptions}
+          onStarted={(next) => {
+            onChanged(next, 'review');
+          }}
+          onLoadCurrent={onLoadCurrent}
+        />
+      )}
       {canPrepare && isEditable(file) && (
         <div className="space-y-4">
           <p>
@@ -110,7 +127,7 @@ function Loaded({ file, notice, onChanged, onLoadCurrent }: LoadedProps) {
           <SubmitFile
             file={file}
             onSubmitted={(next) => {
-              onChanged(next, false);
+              onChanged(next, 'submission');
             }}
             onLoadCurrent={onLoadCurrent}
           />
@@ -126,6 +143,9 @@ function Loaded({ file, notice, onChanged, onLoadCurrent }: LoadedProps) {
           {file.status === 'InformationRequested' && (
             <p>This is the tier of the earlier submission. Submitting the file again calculates it again.</p>
           )}
+          {file.status === 'InReview' && (
+            <p>This is the tier of the earlier approval. Submitting the file again calculates it again.</p>
+          )}
           <Explanation fileId={file.id} />
         </section>
       )}
@@ -135,7 +155,7 @@ function Loaded({ file, notice, onChanged, onLoadCurrent }: LoadedProps) {
           facts={facts}
           onRetry={reloadFacts}
           onDecided={(next) => {
-            onChanged(next, true);
+            onChanged(next, 'decision');
           }}
           onLoadCurrent={onLoadCurrent}
         />
@@ -153,7 +173,7 @@ const decided = new Map([
 ]);
 
 /** The buttons that had the focus are gone. */
-function ChangedNotice({ file, isDecision }: Pick<Change, 'file' | 'isDecision'>) {
+function ChangedNotice({ file, step }: Pick<Change, 'file' | 'step'>) {
   const message = useRef<HTMLDivElement>(null);
   useEffect(() => {
     message.current?.focus();
@@ -161,7 +181,9 @@ function ChangedNotice({ file, isDecision }: Pick<Change, 'file' | 'isDecision'>
 
   return (
     <Message ref={message} tabIndex={-1}>
-      {isDecision ? (decided.get(file.status) ?? 'The decision was saved.') : 'The file was submitted.'}
+      {step === 'decision' && (decided.get(file.status) ?? 'The decision was saved.')}
+      {step === 'submission' && 'The file was submitted.'}
+      {step === 'review' && 'You started the review. Check the file, and submit it again.'}
     </Message>
   );
 }
@@ -221,7 +243,7 @@ function Fields({ file }: { file: CustomerFile }) {
       <Group title="File">
         <Field name="Status">{labelFor('status', file.status)}</Field>
         {file.nextReviewOn !== null && (
-          <Field name="Next review">
+          <Field name={file.status === 'Approved' ? 'Next review' : 'Next review, from the earlier approval'}>
             <time dateTime={file.nextReviewOn}>{formatDate(file.nextReviewOn)}</time>
           </Field>
         )}

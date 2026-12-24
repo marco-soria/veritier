@@ -31,9 +31,28 @@ export function renderApp(path: string, overrides: Partial<AuthSession> = {}) {
   };
 }
 
+/** What the next requests for the options of a review get. After them it is `reviewOptions`. */
+let currentOptions: object[] = [];
+
+export function answerReviewOptions(...options: object[]) {
+  currentOptions = options;
+}
+
 type Answer = Response | Promise<Response> | (() => Promise<Response>);
 
-/** Answers the requests in this order. The history of a file is apart: every page of a file asks for it. */
+/** For an analyst, long before the date. */
+export const reviewOptions = {
+  refusal: null as string | null,
+  reasons: ['CircumstancesChanged', 'RequestedEarly'],
+  daysUntilDue: 365 as number | null,
+  leavesItToAnotherReviewer: false,
+  current: null as object | null,
+};
+
+/**
+ * Answers the requests in this order. The history of a file is apart: every page of a file asks for it. So are the options of
+ * its review, which the page of an approved file asks for.
+ */
 export function answers(...responses: Answer[]) {
   return answersWithHistory([], ...responses);
 }
@@ -42,7 +61,13 @@ export function answersWithHistory(history: Answer[], ...responses: Answer[]) {
   const timeline = inOrder(history.length > 0 ? history : [Response.json({ items: [], next: null })]);
   const fetchMock = inOrder(responses);
   vi.stubGlobal('fetch', (...[path, init]: Parameters<typeof fetch>) =>
-    typeof path === 'string' && path.includes('/timeline') ? timeline(path, init) : fetchMock(path, init),
+    typeof path !== 'string'
+      ? fetchMock(path, init)
+      : path.includes('/timeline')
+        ? timeline(path, init)
+        : path.endsWith('/review-options')
+          ? Promise.resolve(Response.json(currentOptions.shift() ?? reviewOptions))
+          : fetchMock(path, init),
   );
   return fetchMock;
 }
@@ -333,6 +358,7 @@ export const auditGroups = [
   'Assessments',
   'Cases',
   'Decisions',
+  'Reviews',
   'FileStates',
   'Preparers',
   'FourEyes',
@@ -340,7 +366,7 @@ export const auditGroups = [
 
 export const auditReport = {
   ranAt: '2026-12-23T12:00:00+00:00',
-  counts: { entries: 15, files: 2, assessments: 3, cases: 2, decisions: 1 },
+  counts: { entries: 15, files: 2, assessments: 3, cases: 2, decisions: 1, reviews: 1 },
   groups: auditGroups,
   failureCount: 0,
   failures: [] as object[],

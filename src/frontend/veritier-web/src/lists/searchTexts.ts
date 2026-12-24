@@ -1,7 +1,7 @@
 import { createContext, use } from 'react';
 
 /** The lists that can be searched by name. */
-export type SearchableList = 'customerFiles' | 'cases' | 'decisions';
+export type SearchableList = 'customerFiles' | 'cases' | 'decisions' | 'reviews';
 
 export interface SearchTexts {
   texts: Partial<Record<SearchableList, string>>;
