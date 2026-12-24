@@ -160,7 +160,9 @@ function NoCustomer({ reviewCase }: { reviewCase: ReviewCase }) {
           ? 'This case belongs to an earlier submission of the file.'
           : reviewCase.fileStatus === 'InReview'
             ? 'The file is in review, so its values can change.'
-            : 'More information was requested, so the file can be edited.'}
+            : reviewCase.fileStatus === 'Closed'
+              ? 'The file is closed.'
+              : 'More information was requested, so the file can be edited.'}
       </p>
       <p>
         The values of the customer are not shown here, because they may not be the ones that were compared. The results,

@@ -212,7 +212,10 @@ namespace VeriTier.Adapters.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_customer_files");
 
-                    b.ToTable("customer_files", (string)null);
+                    b.ToTable("customer_files", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_customer_files_whole_or_erased", "CASE WHEN status = 'Erased' THEN num_nonnulls(given_name, family_name, date_of_birth, nationality, country_of_residence, document_type, document_issuing_country, document_fingerprint, document_last4, occupation, expected_monthly_volume_usd, source_of_funds, is_politically_exposed, tier, points, next_review_on) = 0 ELSE num_nulls(given_name, family_name, date_of_birth, nationality, country_of_residence, document_type, document_issuing_country, document_fingerprint, document_last4, occupation, expected_monthly_volume_usd, source_of_funds, is_politically_exposed) = 0 END");
+                        });
                 });
 
             modelBuilder.Entity("VeriTier.Domain.Decisions.CustomerFileDecision", b =>
@@ -698,16 +701,13 @@ namespace VeriTier.Adapters.Persistence.Migrations
                                 .HasConstraintName("fk_customer_file_preparers_customer_files_customer_file_id");
                         });
 
-                    b.Navigation("Document")
-                        .IsRequired();
+                    b.Navigation("Document");
 
-                    b.Navigation("Person")
-                        .IsRequired();
+                    b.Navigation("Person");
 
                     b.Navigation("Preparers");
 
-                    b.Navigation("Risk")
-                        .IsRequired();
+                    b.Navigation("Risk");
                 });
 
             modelBuilder.Entity("VeriTier.Domain.Decisions.CustomerFileDecision", b =>

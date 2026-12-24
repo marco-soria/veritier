@@ -1,7 +1,14 @@
 import { useCallback, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import type { GetAccessToken } from '../api/client.ts';
-import { editCustomerFile, getCustomerFile, isEditable, type CustomerFile } from '../api/customerFiles.ts';
+import {
+  editCustomerFile,
+  getCustomerFile,
+  isEditable,
+  isErased,
+  type CustomerFile,
+  type ErasedFile,
+} from '../api/customerFiles.ts';
 import { useLoad } from '../api/useLoad.ts';
 import { useAuthSession } from '../auth/AuthSession.ts';
 import { LoadStatus } from '../components/LoadStatus.tsx';
@@ -42,15 +49,19 @@ function Edit({ id }: { id: string }) {
 
 const takeFocus = (element: HTMLElement | null) => element?.focus();
 
-function EditForm({ loaded }: { loaded: CustomerFile }) {
+function EditForm({ loaded }: { loaded: CustomerFile | ErasedFile }) {
   const { getAccessToken } = useAuthSession();
   const [{ file, reloads }, setCurrent] = useState({ file: loaded, reloads: 0 });
 
-  if (!isEditable(file)) {
+  if (isErased(file) || !isEditable(file)) {
     // After a reload in the form the focus was on a button that is gone.
     return (
       <Message tabIndex={-1} ref={reloads > 0 ? takeFocus : undefined}>
-        <p>This file was submitted or decided, so nobody can edit it now.</p>
+        <p>
+          {isErased(file)
+            ? 'This file was erased, so nobody can edit it.'
+            : 'This file was submitted or decided, so nobody can edit it now.'}
+        </p>
         <p>
           <Link to={`/customer-files/${file.id}`}>Open the file</Link>
         </p>

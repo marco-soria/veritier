@@ -1,5 +1,5 @@
 {
-  "status": ["Draft", "Submitted", "InformationRequested", "Approved", "Rejected", "InReview"],
+  "status": ["Draft", "Submitted", "InformationRequested", "Approved", "Rejected", "InReview", "Closed", "Erased"],
   "reviewCaseStatus": ["Open", "InProgress", "Dismissed", "Escalated"],
   "caseHits": ["Strong", "OnlyWeak", "None"],
   "caseEnding": ["NoCase", "Dismissed", "Escalated"],

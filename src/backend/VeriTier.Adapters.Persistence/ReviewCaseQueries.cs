@@ -103,7 +103,7 @@ internal sealed class ReviewCaseQueries(VeriTierDbContext database) : IReviewCas
             Tier = found.Tier.ToString(),
             Points = found.Points,
             Customer = found.IsEarlierSubmission
-                || found.FileStatus is CustomerFileStatus.InformationRequested or CustomerFileStatus.InReview
+                || found.FileStatus is CustomerFileStatus.InformationRequested or CustomerFileStatus.InReview or CustomerFileStatus.Closed
                 ? null
                 : found.Customer,
             Hits =

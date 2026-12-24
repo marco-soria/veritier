@@ -122,6 +122,16 @@ export const customerFile = {
   updatedAt: '2026-12-21T11:30:00+00:00',
 };
 
+/** As the api sends it: without a value of the customer. */
+export const erasedFile = {
+  ...Object.fromEntries(Object.keys(customerFile).map((field) => [field, null])),
+  id: fileId,
+  status: 'Erased',
+  version: 7,
+  createdAt: customerFile.createdAt,
+  updatedAt: customerFile.updatedAt,
+};
+
 export const submittedFile = { ...customerFile, status: 'Submitted', version: 4, tier: 'Enhanced', points: 80 };
 
 /** The answer for a file that no case was opened for. */

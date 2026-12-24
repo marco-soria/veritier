@@ -10,6 +10,9 @@ namespace VeriTier.Domain.CustomerFiles;
 public sealed class CustomerFile
 {
     private readonly List<Preparer> _preparers = [];
+    private PersonalDetails? _person;
+    private IdentityDocument? _document;
+    private DeclaredRiskData? _risk;
 
     private CustomerFile()
     {
@@ -22,11 +25,12 @@ public sealed class CustomerFile
     /// <summary>Goes up by one with every edit, submission, decision and start of a review. Each names the version its author saw.</summary>
     public int Version { get; private set; }
 
-    public PersonalDetails Person { get; private set; } = null!;
+    /// <exception cref="InvalidOperationException">The file was erased. The same goes for the other two parts.</exception>
+    public PersonalDetails Person { get => _person ?? throw Erased(); private set => _person = value; }
 
-    public IdentityDocument Document { get; private set; } = null!;
+    public IdentityDocument Document { get => _document ?? throw Erased(); private set => _document = value; }
 
-    public DeclaredRiskData Risk { get; private set; } = null!;
+    public DeclaredRiskData Risk { get => _risk ?? throw Erased(); private set => _risk = value; }
 
     public DateTimeOffset CreatedAt { get; private init; }
 
@@ -144,6 +148,8 @@ public sealed class CustomerFile
         UpdatedAt = review.StartedAt;
         RecordPreparer(actor);
     }
+
+    private static InvalidOperationException Erased() => new("The customer file has no data: it was erased.");
 
     private void RecordPreparer(Actor actor)
     {

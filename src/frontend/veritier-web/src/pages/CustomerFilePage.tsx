@@ -2,7 +2,14 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { canPrepareFiles, useMyAccess } from '../access/MyAccess.tsx';
 import { isRecord, type GetAccessToken } from '../api/client.ts';
-import { getCustomerFile, isEditable, type CustomerFile } from '../api/customerFiles.ts';
+import {
+  erasedName,
+  getCustomerFile,
+  isEditable,
+  isErased,
+  type CustomerFile,
+  type ErasedFile,
+} from '../api/customerFiles.ts';
 import { useLoad } from '../api/useLoad.ts';
 import { History } from '../audit/History.tsx';
 import { CaseOfFile } from '../cases/CaseOfFile.tsx';
@@ -56,7 +63,7 @@ function Detail({ id }: { id: string }) {
   };
   return (
     <>
-      <PageHeading title="Customer file">{file ? `${file.givenName} ${file.familyName}` : 'Customer file'}</PageHeading>
+      <PageHeading title="Customer file">{file ? nameOf(file) : 'Customer file'}</PageHeading>
       <LoadStatus
         result={result}
         loading="Loading the customer file…"
@@ -64,7 +71,8 @@ function Detail({ id }: { id: string }) {
         onRetry={reload}
       />
       <div role="status">{file && isSaved && !changed && <Message>The file was saved.</Message>}</div>
-      {file && (
+      {file && isErased(file) && <Erased file={file} />}
+      {file && !isErased(file) && (
         // Another submission has another case and explanation.
         <Loaded
           key={changed?.shownVersion ?? file.version}
@@ -83,6 +91,21 @@ function Detail({ id }: { id: string }) {
       <p>
         <Link to="/customer-files">All customer files</Link>
       </p>
+    </>
+  );
+}
+
+const nameOf = (file: CustomerFile | ErasedFile) =>
+  isErased(file) ? erasedName(file) : `${file.givenName} ${file.familyName}`;
+
+function Erased({ file }: { file: ErasedFile }) {
+  return (
+    <>
+      <Message>
+        <p className="font-semibold">This file was erased.</p>
+        <p>The data of the customer is gone. Only the history is left.</p>
+      </Message>
+      <History fileId={file.id} />
     </>
   );
 }
@@ -242,7 +265,7 @@ function Fields({ file }: { file: CustomerFile }) {
       </Group>
       <Group title="File">
         <Field name="Status">{labelFor('status', file.status)}</Field>
-        {file.nextReviewOn !== null && (
+        {file.nextReviewOn !== null && file.status !== 'Closed' && (
           <Field name={file.status === 'Approved' ? 'Next review' : 'Next review, from the earlier approval'}>
             <time dateTime={file.nextReviewOn}>{formatDate(file.nextReviewOn)}</time>
           </Field>
