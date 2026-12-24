@@ -6,6 +6,7 @@ import {
   answers,
   assessment,
   customerFile,
+  decisionAnswers,
   fileId,
   noCase,
   renderApp,
@@ -30,7 +31,10 @@ describe('submitting', () => {
   it('takes two steps, says that nobody can undo it, and shows the tier', async () => {
     const { fetchMock, question } = await openDraft(Response.json(submittedFile), noCase(), Response.json(assessment));
     expect(question).toHaveFocus();
-    expect(question).toHaveTextContent('Afterwards nobody can edit it or withdraw it.');
+    expect(question).toHaveTextContent(
+      'nobody can edit it or withdraw it, unless the decision is to request information.',
+    );
+    expect(question).toHaveTextContent('Whoever submits a file cannot decide on it later.');
     expect(fetchMock).toHaveBeenCalledTimes(2);
 
     await confirm();
@@ -151,6 +155,7 @@ describe('the explanation', () => {
       Response.json(submittedFile),
       noCase(),
       new Response(null, { status: 500 }),
+      ...decisionAnswers(),
       Response.json(assessment),
     );
     renderApp(`/customer-files/${fileId}`, signedIn);

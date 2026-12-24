@@ -1,6 +1,7 @@
 import {
   isDate,
   isId,
+  isOptional,
   isRecord,
   isText,
   isTime,
@@ -38,10 +39,13 @@ export interface CustomerFile extends CustomerFileListItem {
   expectedMonthlyVolumeUsd: string;
   sourceOfFunds: string;
   isPoliticallyExposed: boolean;
+  /** Only while the file is approved: yyyy-MM-dd. */
+  nextReviewOn: string | null;
 }
 
-/** Only a draft can be edited. The api checks it too. */
-export const isDraft = (file: CustomerFile): boolean => file.status === 'Draft';
+/** A draft, or a file that was sent back. The api checks it too. */
+export const isEditable = ({ status }: CustomerFile): boolean =>
+  status === 'Draft' || status === 'InformationRequested';
 
 export interface CustomerFilePage {
   items: CustomerFileListItem[];
@@ -73,9 +77,10 @@ const isCustomerFile = (body: unknown): body is CustomerFile =>
   isText(body.occupation) &&
   isText(body.expectedMonthlyVolumeUsd) &&
   isText(body.sourceOfFunds) &&
-  typeof body.isPoliticallyExposed === 'boolean';
+  typeof body.isPoliticallyExposed === 'boolean' &&
+  isOptional(body.nextReviewOn, isDate);
 
-const parseCustomerFile = (body: unknown) => (isCustomerFile(body) ? body : null);
+export const parseCustomerFile = (body: unknown) => (isCustomerFile(body) ? body : null);
 
 function parsePage(body: unknown): CustomerFilePage | null {
   if (!isRecord(body)) {

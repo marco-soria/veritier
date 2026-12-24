@@ -43,7 +43,7 @@ export function SubmitFile({ file, onSubmitted, onLoadCurrent }: SubmitFileProps
   return (
     <>
       <TwoSteps
-        start="Submit"
+        start={file.status === 'Draft' ? 'Submit' : 'Submit again'}
         question="Submit this file?"
         confirm="Yes, submit it"
         busy="Submitting…"
@@ -57,8 +57,9 @@ export function SubmitFile({ file, onSubmitted, onLoadCurrent }: SubmitFileProps
       >
         <p>
           Submit this file? It is compared with the active screening list and gets a due-diligence tier. Afterwards
-          nobody can edit it or withdraw it.
+          nobody can edit it or withdraw it, unless the decision is to request information.
         </p>
+        <p>Whoever submits a file cannot decide on it later.</p>
       </TwoSteps>
       {failure && <SubmitProblem failure={failure} onLoadCurrent={onLoadCurrent} onRetry={() => void submit()} />}
     </>
@@ -102,7 +103,7 @@ function Explanation({ failure, onLoadCurrent, onRetry }: SubmitProblemProps) {
     case 'notADraft':
       return (
         <>
-          <p>Nothing was changed. The file is not a draft any more.</p>
+          <p>Nothing was changed. The file was already submitted or decided.</p>
           {loadCurrent}
         </>
       );

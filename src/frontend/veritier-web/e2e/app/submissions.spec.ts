@@ -41,7 +41,7 @@ test('a file on the list becomes Enhanced, explains why, and cannot be edited', 
   await check(page);
 
   await signInAs(page, 'Analyst', `/customer-files/${id}/edit`);
-  await expect(page.getByText(/not a draft any more/)).toBeVisible();
+  await expect(page.getByText(/submitted or decided/)).toBeVisible();
   await expect(page.getByRole('textbox')).toHaveCount(0);
 });
 

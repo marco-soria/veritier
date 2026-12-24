@@ -272,7 +272,9 @@ function Summary({ outcome, errors, hasUnknown, cancelTo, onLoadCurrent }: Summa
     case 'notADraft':
       return (
         <>
-          <p className="font-semibold">The file was not saved. It is not a draft any more, so nobody can edit it.</p>
+          <p className="font-semibold">
+            The file was not saved. It was submitted or decided, so nobody can edit it now.
+          </p>
           <p>
             <Link to={cancelTo}>Open the file</Link>
           </p>

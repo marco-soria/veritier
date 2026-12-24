@@ -50,13 +50,14 @@ function Detail({ id }: { id: string }) {
   return (
     <>
       <PageHeading title="Case">
-        {reviewCase ? `Case of ${reviewCase.customer.givenName} ${reviewCase.customer.familyName}` : 'Case'}
+        {reviewCase?.customer ? `Case of ${reviewCase.customer.givenName} ${reviewCase.customer.familyName}` : 'Case'}
       </PageHeading>
       {reached && <ReachedNotice key={reached} status={reached} />}
       <LoadStatus result={result} loading="Loading the case…" error="The case could not be loaded." onRetry={reload} />
       {reviewCase && (
         <>
           <Summary reviewCase={reviewCase} />
+          {!reviewCase.customer && <NoCustomer reviewCase={reviewCase} />}
           {canWork && reviewCase.status === 'Open' && (
             <StartCase
               reviewCase={reviewCase}
@@ -94,7 +95,8 @@ function Detail({ id }: { id: string }) {
             <p className="text-xl font-bold">
               {labelFor('dueDiligenceTier', reviewCase.tier)}, {reviewCase.points} points
             </p>
-            <Explanation fileId={reviewCase.customerFileId} hasHits={false} />
+            {/* The api explains the newest submission only. */}
+            {!reviewCase.isEarlierSubmission && <Explanation fileId={reviewCase.customerFileId} hasHits={false} />}
           </section>
         </>
       )}
@@ -106,7 +108,18 @@ function Detail({ id }: { id: string }) {
 }
 
 function Summary({ reviewCase }: { reviewCase: ReviewCase }) {
-  const { status, hits, tier, openedAt, startedAt, startedByYou, finishedAt, finishedByYou } = reviewCase;
+  const {
+    status,
+    fileStatus,
+    isEarlierSubmission,
+    hits,
+    tier,
+    openedAt,
+    startedAt,
+    startedByYou,
+    finishedAt,
+    finishedByYou,
+  } = reviewCase;
   const strong = hits.filter((hit) => hit.strength === 'Strong').length;
   return (
     <section className="space-y-2">
@@ -132,9 +145,29 @@ function Summary({ reviewCase }: { reviewCase: ReviewCase }) {
         )}
       </ul>
       <p>
-        <Link to={`/customer-files/${reviewCase.customerFileId}`}>Customer file</Link>
+        <Link to={`/customer-files/${reviewCase.customerFileId}`}>Customer file</Link>:{' '}
+        {labelFor('status', fileStatus).toLowerCase()}
+        {finishedAt !== null && !isEarlierSubmission && fileStatus === 'Submitted' && '. The decision is on its page'}.
       </p>
     </section>
+  );
+}
+
+/** The results are of the values that were screened, so other values beside them would contradict them. */
+function NoCustomer({ reviewCase }: { reviewCase: ReviewCase }) {
+  return (
+    <Message>
+      <p className="font-semibold">
+        {reviewCase.isEarlierSubmission
+          ? 'This case belongs to an earlier submission of the file.'
+          : 'More information was requested, so the file can be edited.'}
+      </p>
+      <p>
+        The values of the customer are not shown here, because they may not be the ones that were compared. The results,
+        the list entries and the findings are those of this case.{' '}
+        <Link to={`/customer-files/${reviewCase.customerFileId}`}>Open the file with its current values</Link>
+      </p>
+    </Message>
   );
 }
 

@@ -112,7 +112,10 @@ function CaseRow({ item }: { item: ReviewCaseListItem }) {
       <Link to={`/cases/${item.id}`} className="min-w-0 wrap-break-word">
         {item.givenName} {item.familyName}
       </Link>
-      <span>{labelFor('reviewCaseStatus', item.status)}</span>
+      <span>
+        {labelFor('reviewCaseStatus', item.status)}
+        <span className="block text-ink-muted">File: {labelFor('status', item.fileStatus).toLowerCase()}</span>
+      </span>
       <span>
         {hitsInWords(item.strongHits, item.weakHits)}
         <strong className="block">{labelFor('dueDiligenceTier', item.tier)} tier</strong>

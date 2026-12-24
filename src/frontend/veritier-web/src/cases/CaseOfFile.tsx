@@ -6,7 +6,7 @@ import { useLoad } from '../api/useLoad.ts';
 import { LoadStatus } from '../components/LoadStatus.tsx';
 import { labelFor } from '../customerFiles/labels.ts';
 
-/** The state of the review of a submitted file. The file itself stays "Submitted". */
+/** The state of the review of a submitted file. The file has its own state. */
 export function CaseOfFile({ fileId }: { fileId: string }) {
   const load = useCallback(
     (getAccessToken: GetAccessToken, signal: AbortSignal) => getCaseOfFile(fileId, getAccessToken, signal),

@@ -131,7 +131,7 @@ describe('the form', () => {
     [() => problem(404, { code: 'customer_file_not_found' }), /does not exist any more/],
     [() => problem(409, { code: 'duplicate_document', existingId: fileId }), /already has a customer file/],
     [() => problem(409, { code: 'stale_version' }), /Somebody changed it/],
-    [() => problem(409, { code: 'not_a_draft' }), /not a draft any more/],
+    [() => problem(409, { code: 'not_a_draft' }), /submitted or decided/],
   ])('keeps what was typed after failure %#', async (answer, message) => {
     await openNew(answer());
     await type();
@@ -241,7 +241,7 @@ describe('an edit', () => {
   });
 });
 
-describe('an edit of a file that is not a draft', () => {
+describe('an edit of a file that cannot be edited', () => {
   const submitted = { ...customerFile, status: 'Submitted' };
   const openFile = () => screen.getByRole('link', { name: 'Open the file' });
 
@@ -249,7 +249,7 @@ describe('an edit of a file that is not a draft', () => {
     answers(accessOf('Analyst'), Response.json(submitted));
     renderApp(`/customer-files/${fileId}/edit`, signedIn);
 
-    expect(await screen.findByText(/not a draft any more/)).toBeVisible();
+    expect(await screen.findByText(/submitted or decided/)).toBeVisible();
     expect(openFile()).toHaveAttribute('href', `/customer-files/${fileId}`);
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
@@ -260,7 +260,7 @@ describe('an edit of a file that is not a draft', () => {
     await save();
     await userEvent.click(await screen.findByRole('button', { name: 'Load the current version' }));
 
-    const message = await screen.findByText(/not a draft any more/);
+    const message = await screen.findByText(/submitted or decided/);
     expect(message.parentElement).toHaveFocus();
     expect(openFile()).toBeVisible();
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
@@ -270,7 +270,7 @@ describe('an edit of a file that is not a draft', () => {
     await openEdit(problem(409, { code: 'not_a_draft' }));
     await save();
 
-    await screen.findByText(/not a draft any more/);
+    await screen.findByText(/submitted or decided/);
     expect(openFile()).toHaveAttribute('href', `/customer-files/${fileId}`);
   });
 });
