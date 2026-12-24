@@ -39,6 +39,19 @@ export async function tabTo(target: Locator) {
   throw new Error('Tab never reached the control.');
 }
 
+/** The link of a file in the list. Other tests create files at the same time, so it can be on any page. */
+export async function findInList(page: Page, id: string): Promise<Locator> {
+  const link = page.locator(`a[href="/customer-files/${id}"]`);
+  const showMore = page.getByRole('button', { name: 'Show more' });
+  await expect(async () => {
+    if (!(await link.isVisible())) {
+      await showMore.click({ timeout: 1_000 });
+    }
+    await expect(link).toBeVisible({ timeout: 1_000 });
+  }).toPass();
+  return link;
+}
+
 let numbers = 0;
 
 /** Unique in the run's database, and obviously synthetic. */

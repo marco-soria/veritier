@@ -61,7 +61,9 @@ test('an analyst finds a planted file by its tier and submits a seeded draft; a 
   await filterBy(page, 'Status', 'Draft');
   // The newest files are the seeded ones.
   await expect(page).toHaveURL('/customer-files?status=Draft');
-  await expect(page.getByText('First 50 files shown.')).toBeVisible();
+  // The seed command leaves 20 drafts. How many others there are depends on the tests before these.
+  await expect(page.getByText(/files shown\.$/)).toBeVisible();
+  expect(await entries(page).count()).toBeGreaterThanOrEqual(20);
   await expect(entries(page).filter({ hasNotText: 'Draft' })).toHaveCount(0);
   await entries(page).getByRole('link').first().click();
   await page.getByRole('button', { name: 'Submit' }).click();
