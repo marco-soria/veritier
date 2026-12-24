@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.Json;
 using VeriTier.Domain;
+using VeriTier.Domain.Audit;
 using VeriTier.Domain.Cases;
 using VeriTier.Domain.CustomerFiles;
 using VeriTier.Domain.Decisions;
@@ -35,8 +36,10 @@ public sealed class WebClosedListsTests
             ["screeningOutcome"] = Enum.GetNames<ScreeningOutcome>(),
             ["yesOrNo"] = Enum.GetNames<YesOrNo>(),
             ["tierRule"] = Enum.GetNames<TierRule>(),
-            ["fieldCodes"] = typeof(FieldCodes).GetFields(BindingFlags.Public | BindingFlags.Static)
-                .Select(field => (string)field.GetRawConstantValue()!),
+            ["auditAction"] = Enum.GetNames<AuditAction>(),
+            ["auditCheckGroup"] = Enum.GetNames<AuditCheckGroup>(),
+            ["auditFailure"] = ConstantsOf(typeof(AuditFailureCodes)),
+            ["fieldCodes"] = ConstantsOf(typeof(FieldCodes)),
             ["countries"] = Country.Codes,
         };
 
@@ -48,6 +51,9 @@ public sealed class WebClosedListsTests
             Assert.Equal(codes.Order(StringComparer.Ordinal), actual[list].Order(StringComparer.Ordinal));
         }
     }
+
+    private static IEnumerable<string> ConstantsOf(Type codes) =>
+        codes.GetFields(BindingFlags.Public | BindingFlags.Static).Select(field => (string)field.GetRawConstantValue()!);
 
     private static string ClosedListsPath()
     {

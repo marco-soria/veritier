@@ -34,6 +34,12 @@ export function useAccessState(): AccessState {
   return state;
 }
 
+/** For the navigation, which is there before the access and also without it. Null until it is known. */
+export function useKnownAccess(): MyAccess | null {
+  const result = use(AccessContext)?.result;
+  return result?.kind === 'ok' ? result.value : null;
+}
+
 /** For pages inside SignedInRoutes, which waits for the access. */
 export function useMyAccess(): MyAccess {
   const { result } = useAccessState();
@@ -50,3 +56,5 @@ export const canPrepareFiles = ({ roles }: MyAccess) => roles.includes('Analyst'
 export const canWorkCases = ({ roles }: MyAccess) => roles.includes('Analyst') || roles.includes('Reviewer');
 
 export const canPublishLists = ({ roles }: MyAccess) => roles.includes('Admin');
+
+export const canReadAudit = ({ roles }: MyAccess) => roles.includes('Admin');

@@ -52,6 +52,32 @@ export async function findInList(page: Page, id: string): Promise<Locator> {
   return link;
 }
 
+/** Of an open case page. */
+export const hits = (page: Page) => page.getByRole('radiogroup');
+
+/** Starts the case of the open page. */
+export async function start(page: Page) {
+  await page.getByRole('button', { name: 'Start the case' }).click();
+  const question = page.getByRole('group', { name: 'Start this case?' });
+  await expect(question).toBeFocused();
+  await expect(question).toContainText('Whoever works on a case cannot decide on it later.');
+  await question.getByRole('button', { name: 'Yes, start it' }).click();
+  await expect(page.getByText(/^You started the case/)).toBeFocused();
+}
+
+/** The same answer for every hit. */
+export async function find(page: Page, finding: string, reason?: string) {
+  await expect(hits(page).first()).toBeVisible();
+  for (const hit of await hits(page).all()) {
+    await hit.getByRole('radio', { name: finding }).check();
+  }
+  if (reason) {
+    for (const select of await page.getByRole('combobox').all()) {
+      await select.selectOption(reason);
+    }
+  }
+}
+
 let numbers = 0;
 
 /** Unique in the run's database, and obviously synthetic. */

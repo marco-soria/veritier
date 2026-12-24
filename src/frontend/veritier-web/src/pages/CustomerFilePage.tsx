@@ -4,6 +4,7 @@ import { canPrepareFiles, useMyAccess } from '../access/MyAccess.tsx';
 import { isRecord, type GetAccessToken } from '../api/client.ts';
 import { getCustomerFile, isEditable, type CustomerFile } from '../api/customerFiles.ts';
 import { useLoad } from '../api/useLoad.ts';
+import { History } from '../audit/History.tsx';
 import { CaseOfFile } from '../cases/CaseOfFile.tsx';
 import { buttonClass } from '../components/ui/Button.tsx';
 import { LoadStatus } from '../components/LoadStatus.tsx';
@@ -129,6 +130,7 @@ function Loaded({ file, notice, onChanged, onLoadCurrent }: LoadedProps) {
         />
       )}
       <Fields file={file} />
+      <History fileId={file.id} />
     </>
   );
 }
