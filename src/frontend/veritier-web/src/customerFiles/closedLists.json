@@ -4,6 +4,8 @@
   "caseHits": ["Strong", "OnlyWeak", "None"],
   "caseEnding": ["NoCase", "Dismissed", "Escalated"],
   "decisionState": ["Waiting", "Approved", "Rejected", "InformationRequested"],
+  "reviewStatus": ["Overdue", "Within90Days", "Later", "InReview"],
+  "reviewReason": ["Due", "CircumstancesChanged", "RequestedEarly", "NewScreeningList"],
   "hitFinding": ["FalsePositive", "ConfirmedMatch", "Unclear"],
   "falsePositiveReason": ["DifferentName", "DifferentDateOfBirth", "DifferentNationality"],
   "decisionKind": ["Approve", "Reject", "RequestInformation"],
@@ -66,7 +68,8 @@
     "ReviewCaseFinished",
     "CustomerFileApproved",
     "CustomerFileRejected",
-    "InformationRequested"
+    "InformationRequested",
+    "ReviewStarted"
   ],
   "auditCheckGroup": [
     "StoredValues",
@@ -74,6 +77,7 @@
     "Assessments",
     "Cases",
     "Decisions",
+    "Reviews",
     "FileStates",
     "Preparers",
     "FourEyes",
@@ -104,6 +108,9 @@
     "decision_changed",
     "decision_unmatched",
     "decider_differs",
+    "review_changed",
+    "review_unmatched",
+    "starter_differs",
     "file_missing",
     "file_state_differs",
     "next_review_differs",

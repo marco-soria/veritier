@@ -267,6 +267,50 @@ namespace VeriTier.Adapters.Persistence.Migrations
                     b.ToTable("customer_file_decisions", (string)null);
                 });
 
+            modelBuilder.Entity("VeriTier.Domain.Reviews.FileReview", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CustomerFileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_file_id");
+
+                    b.Property<DateOnly>("DueOn")
+                        .HasColumnType("date")
+                        .HasColumnName("due_on");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid>("RiskAssessmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("risk_assessment_id");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<Guid>("StartedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("started_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_file_reviews");
+
+                    b.HasIndex("CustomerFileId")
+                        .HasDatabaseName("ix_file_reviews_customer_file_id");
+
+                    b.HasIndex("RiskAssessmentId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_file_reviews_risk_assessment_id");
+
+                    b.ToTable("file_reviews", (string)null);
+                });
+
             modelBuilder.Entity("VeriTier.Domain.RiskScoring.RiskAssessment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -622,6 +666,23 @@ namespace VeriTier.Adapters.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_customer_file_decisions_risk_assessments_risk_assessment_id");
+                });
+
+            modelBuilder.Entity("VeriTier.Domain.Reviews.FileReview", b =>
+                {
+                    b.HasOne("VeriTier.Domain.CustomerFiles.CustomerFile", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerFileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_file_reviews_customer_files_customer_file_id");
+
+                    b.HasOne("VeriTier.Domain.RiskScoring.RiskAssessment", null)
+                        .WithMany()
+                        .HasForeignKey("RiskAssessmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_file_reviews_risk_assessments_risk_assessment_id");
                 });
 
             modelBuilder.Entity("VeriTier.Domain.RiskScoring.RiskAssessment", b =>

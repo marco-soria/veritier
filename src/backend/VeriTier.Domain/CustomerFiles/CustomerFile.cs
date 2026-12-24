@@ -1,4 +1,5 @@
 using VeriTier.Domain.Decisions;
+using VeriTier.Domain.Reviews;
 using VeriTier.Domain.RiskScoring;
 
 namespace VeriTier.Domain.CustomerFiles;
@@ -18,7 +19,7 @@ public sealed class CustomerFile
 
     public CustomerFileStatus Status { get; private set; }
 
-    /// <summary>Goes up by one with every edit, submission and decision. Each names the version its author saw.</summary>
+    /// <summary>Goes up by one with every edit, submission, decision and start of a review. Each names the version its author saw.</summary>
     public int Version { get; private set; }
 
     public PersonalDetails Person { get; private set; } = null!;
@@ -33,7 +34,7 @@ public sealed class CustomerFile
 
     /// <summary>
     /// The tier and the points of the newest submission, which the assessment explains. Null in a draft. They stay while the
-    /// file waits for information.
+    /// file waits for information or is in review.
     /// </summary>
     public DueDiligenceTier? Tier { get; private set; }
 
@@ -43,10 +44,13 @@ public sealed class CustomerFile
 
     public DateTimeOffset? SubmittedAt { get; private set; }
 
-    /// <summary>Only in an approved file.</summary>
+    /// <summary>
+    /// What the newest decision gave: only an approval gives one. It stays during a review and after the next submission, until
+    /// the next decision (ADR-0020).
+    /// </summary>
     public DateOnly? NextReviewOn { get; private set; }
 
-    /// <summary>Everyone who created, edited or submitted the file. None of them may decide on it (ADR-0004).</summary>
+    /// <summary>Everyone who created, edited or submitted the file or started a review of it. None of them may decide on it (ADR-0004).</summary>
     public IReadOnlyCollection<Preparer> Preparers => _preparers;
 
     public static CustomerFile Create(
@@ -76,8 +80,9 @@ public sealed class CustomerFile
             ? Document
             : new InvalidFields(numberField, FieldCodes.Required);
 
-    /// <summary>Only a draft and a file that was sent back can be edited and submitted.</summary>
-    public bool IsEditable => Status is CustomerFileStatus.Draft or CustomerFileStatus.InformationRequested;
+    /// <summary>Only a draft, a file that was sent back and one in review can be edited and submitted.</summary>
+    public bool IsEditable => Status is
+        CustomerFileStatus.Draft or CustomerFileStatus.InformationRequested or CustomerFileStatus.InReview;
 
     /// <summary>Replaces every field and keeps the state.</summary>
     /// <exception cref="InvalidOperationException">The file is not editable: the caller did not check it.</exception>
@@ -129,6 +134,15 @@ public sealed class CustomerFile
         NextReviewOn = decision.NextReviewOn;
         Version++;
         UpdatedAt = decision.DecidedAt;
+    }
+
+    /// <summary>Only <see cref="FileReview.Start"/> calls it, after the rule. Whoever starts a review becomes a preparer.</summary>
+    internal void StartReview(FileReview review, Actor actor)
+    {
+        Status = CustomerFileStatus.InReview;
+        Version++;
+        UpdatedAt = review.StartedAt;
+        RecordPreparer(actor);
     }
 
     private void RecordPreparer(Actor actor)

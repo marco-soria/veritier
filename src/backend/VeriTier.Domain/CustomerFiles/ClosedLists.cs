@@ -11,7 +11,7 @@ public enum CustomerFileStatus
     Approved,
     Rejected,
 
-    /// <summary>An approved file that is being checked again. Known, and not written yet (VT-D-084).</summary>
+    /// <summary>An approved file that somebody checks again. It can be edited and submitted like one that was sent back.</summary>
     InReview,
 }
 

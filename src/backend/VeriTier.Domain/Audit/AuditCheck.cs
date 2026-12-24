@@ -73,6 +73,7 @@ public sealed class AuditCheck
             (AuditCheckGroup.Assessments, check.CheckAssessments),
             (AuditCheckGroup.Cases, check.CheckCases),
             (AuditCheckGroup.Decisions, check.CheckDecisions),
+            (AuditCheckGroup.Reviews, check.CheckReviews),
             (AuditCheckGroup.FileStates, check.CheckFileStates),
             (AuditCheckGroup.Preparers, check.CheckPreparers),
             (AuditCheckGroup.FourEyes, check.CheckFourEyes),
@@ -115,7 +116,8 @@ public sealed class AuditCheck
             .Where(item => item.Value > rows.GetValueOrDefault(item.Key)).Select(item => item.Key).ToHashSet();
         _filesWithoutAssessment.UnionWith(missing);
         var named = _data.Cases.Select(item => (item.RiskAssessmentId, item.CustomerFileId))
-            .Concat(_data.Decisions.Select(item => (item.RiskAssessmentId, item.CustomerFileId)));
+            .Concat(_data.Decisions.Select(item => (item.RiskAssessmentId, item.CustomerFileId)))
+            .Concat(_data.Reviews.Select(item => (item.RiskAssessmentId, item.CustomerFileId)));
         foreach (var (assessment, file) in named.Where(item => !_assessments.ContainsKey(item.RiskAssessmentId)))
         {
             if (_unusable.Add((AuditedRow.RiskAssessment, assessment)) && missing.Add(file))
@@ -170,7 +172,7 @@ public sealed class AuditCheck
             }
 
             if (entry is { Evidence: not null, Action: { } action }
-                && action is not (AuditAction.CustomerFileSubmitted or AuditAction.ReviewCaseFinished)
+                && action is not (AuditAction.CustomerFileSubmitted or AuditAction.ReviewCaseFinished or AuditAction.ReviewStarted)
                 && !_decisionKinds.ContainsKey(action))
             {
                 Fail(group, Codes.UnexpectedEvidence, entry);
@@ -347,16 +349,49 @@ public sealed class AuditCheck
         NotChecked(group, _data.Decisions.Count(item => !_assessments.ContainsKey(item.RiskAssessmentId)));
     }
 
+    private void CheckReviews()
+    {
+        const AuditCheckGroup group = AuditCheckGroup.Reviews;
+        NotChecked(group, _leftOut[AuditedRow.Review].Count());
+        var byEvidence = new Dictionary<(Guid, Digest), AuditedReview>();
+        var matched = new HashSet<(Guid, Digest)>();
+        foreach (var review in _data.Reviews)
+        {
+            byEvidence[(review.CustomerFileId, review.Evidence)] = review;
+            Match(group, Codes.ReviewChanged, AuditAction.ReviewStarted, review.CustomerFileId, review.Evidence, matched, AuditSubject.CustomerFile);
+        }
+
+        FindUnmatched(group, _ => Codes.ReviewUnmatched, AuditAction.ReviewStarted, matched, file => HasUnusable(AuditedRow.Review, file));
+
+        // The evidence names who and when, and so does the entry.
+        foreach (var entry in EntriesWith(AuditAction.ReviewStarted).Where(entry => entry.Evidence is not null))
+        {
+            if (byEvidence.TryGetValue((entry.EntityId, entry.Evidence!.Value), out var review)
+                && (review.StartedBy, review.StartedAt) != (entry.ActorId, entry.Time))
+            {
+                Fail(group, Codes.StarterDiffers, entry);
+            }
+        }
+
+        // What they reviewed.
+        NotChecked(group, _data.Reviews.Count(item => !_assessments.ContainsKey(item.RiskAssessmentId)));
+    }
+
     private void CheckFileStates()
     {
         const AuditCheckGroup group = AuditCheckGroup.FileStates;
         NotChecked(group, _leftOut[AuditedRow.CustomerFile].Count());
         var decisions = _data.Decisions.ToLookup(item => item.RiskAssessmentId);
+        // Ids of assessments sort by creation, and each has one decision at most.
+        var lastDecisions = _data.Decisions.GroupBy(item => item.CustomerFileId)
+            .ToDictionary(group => group.Key, group => group.MaxBy(item => item.RiskAssessmentId)!);
+        var reviewed = _data.Reviews.Select(item => item.RiskAssessmentId).ToHashSet();
         foreach (var file in _data.Files)
         {
             if (_withUnreadableEntry.Contains(file.Id)
                 || HasUnusable(AuditedRow.RiskAssessment, file.Id)
-                || HasUnusable(AuditedRow.Decision, file.Id))
+                || HasUnusable(AuditedRow.Decision, file.Id)
+                || HasUnusable(AuditedRow.Review, file.Id))
             {
                 NotChecked(group);
                 continue;
@@ -366,11 +401,13 @@ public sealed class AuditCheck
             var decision = newest is null ? null : decisions[newest.Id].FirstOrDefault();
             var expected = newest is null ? CustomerFileStatus.Draft
                 : decision is null ? CustomerFileStatus.Submitted
+                : decision.Kind == DecisionKind.Approve && reviewed.Contains(newest.Id) ? CustomerFileStatus.InReview
                 : CustomerFileDecision.StatusAfter(decision.Kind);
             Expect(
                 file.Status == expected && _entriesOf[file.Id].LastOrDefault()?.StateAfter == file.Status.ToString(),
                 group, Codes.FileStateDiffers, AuditSubject.CustomerFile, file.Id);
-            Expect(file.NextReviewOn == decision?.NextReviewOn, group, Codes.NextReviewDiffers, AuditSubject.CustomerFile, file.Id);
+            // A file that is submitted again after a review keeps the date of its approval until the next decision.
+            Expect(file.NextReviewOn == lastDecisions.GetValueOrDefault(file.Id)?.NextReviewOn, group, Codes.NextReviewDiffers, AuditSubject.CustomerFile, file.Id);
         }
 
         var files = _data.Files.Select(file => file.Id).ToHashSet();
@@ -542,7 +579,8 @@ public sealed class AuditCheck
     }
 
     private static bool IsPreparation(AuditAction? action) =>
-        action is AuditAction.CustomerFileCreated or AuditAction.CustomerFileEdited or AuditAction.CustomerFileSubmitted;
+        action is AuditAction.CustomerFileCreated or AuditAction.CustomerFileEdited or AuditAction.CustomerFileSubmitted
+            or AuditAction.ReviewStarted;
 
     private IEnumerable<AuditedEntry> EntriesWith(AuditAction action) =>
         _data.Entries.Where(entry => entry.Action == action);
