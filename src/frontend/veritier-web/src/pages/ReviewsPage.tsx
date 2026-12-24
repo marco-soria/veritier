@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import { Link } from 'react-router';
 import { listReviewFiles, type ReviewFile } from '../api/reviews.ts';
 import { Time } from '../components/Time.tsx';
+import { CompareWithList } from '../customerFiles/CompareWithList.tsx';
 import { formatDate } from '../customerFiles/dates.ts';
 import { labelFor, optionsFor } from '../customerFiles/labels.ts';
 import { dueInWords } from '../customerFiles/reviewWords.ts';
@@ -18,6 +20,8 @@ const orders = [
 ];
 
 export function ReviewsPage() {
+  // The list below was loaded before the comparison, so it is loaded again after it.
+  const [comparisons, setComparisons] = useState(0);
   return (
     <>
       <PageHeading>Reviews</PageHeading>
@@ -26,7 +30,13 @@ export function ReviewsPage() {
         was submitted again is in <Link to="/decisions">Decisions</Link>, and one that was sent back for information is
         in <Link to="/customer-files?status=InformationRequested">Customer files</Link>.
       </p>
+      <CompareWithList
+        onCompared={() => {
+          setComparisons((count) => count + 1);
+        }}
+      />
       <FindList
+        key={comparisons}
         list="reviews"
         load={listReviewFiles}
         filtersFor={() => filters}
@@ -47,7 +57,7 @@ export function ReviewsPage() {
 }
 
 function ReviewRow({
-  file: { id, givenName, familyName, tier, dueOn, daysUntilDue, startedAt },
+  file: { id, givenName, familyName, tier, dueOn, daysUntilDue, startedAt, newHitsOnList },
 }: {
   file: ReviewFile;
 }) {
@@ -60,6 +70,9 @@ function ReviewRow({
       {startedAt === null ? (
         <span className={daysUntilDue <= 0 ? 'font-semibold' : 'text-ink-muted'}>
           {dueInWords(dueOn, daysUntilDue)}
+          {newHitsOnList !== null && (
+            <strong className="block text-ink">New hits on list version {newHitsOnList}</strong>
+          )}
         </span>
       ) : (
         <span>

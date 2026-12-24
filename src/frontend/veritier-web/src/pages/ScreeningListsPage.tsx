@@ -172,7 +172,16 @@ function PublishOutcome({ outcome, onRetry }: { outcome: Outcome; onRetry: () =>
     case 'published':
       return (
         <Message ref={message} tabIndex={-1}>
-          Edition {outcome.list.edition} was published as version {outcome.list.number}.
+          <p>
+            Edition {outcome.list.edition} was published as version {outcome.list.number}.
+          </p>
+          {/* Nobody can be approved before the first version. */}
+          {outcome.list.number > 1 && (
+            <p>
+              The approved files were not compared with it yet. An analyst or a reviewer does that in{' '}
+              <Link to="/reviews">Reviews</Link>.
+            </p>
+          )}
         </Message>
       );
     case 'alreadyPublished':

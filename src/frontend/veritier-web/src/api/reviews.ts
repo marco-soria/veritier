@@ -1,3 +1,4 @@
+import { isHit, type Hit } from './assessments.ts';
 import {
   isBoolean,
   isDate,
@@ -30,6 +31,8 @@ export interface ReviewFile {
   daysUntilDue: number;
   /** Null unless the file is in review. */
   startedAt: string | null;
+  /** The list version that new hits were found on. Null without any. */
+  newHitsOnList: number | null;
 }
 
 export interface CurrentReview {
@@ -50,6 +53,36 @@ export interface ReviewOptions {
   leavesItToAnotherReviewer: boolean;
   /** Only of a file in review. */
   current: CurrentReview | null;
+  /** Only of an approved file: what is known from the lists that are newer than its approval. */
+  comparison: ListComparison | null;
+}
+
+export interface NewHit extends Hit {
+  /** What is new since the approval. */
+  novelty: string;
+}
+
+export interface ListComparison {
+  /** The active list version, when the file was not compared with it yet. */
+  notComparedWith: number | null;
+  /** Null when the file was never compared since its approval. */
+  newest: { listId: string; listNumber: number; comparedAt: string; newHits: NewHit[] } | null;
+}
+
+/** Two numbers about the approved files. They are not parts of one total: a file can be in both. */
+export interface ComparisonStatus {
+  /** The active list version. Null before the first one. */
+  listNumber: number | null;
+  notCompared: number;
+  withNewHits: number;
+}
+
+/** What one request did, and how many files are left. */
+export interface ComparisonProgress {
+  listNumber: number;
+  compared: number;
+  withNewHits: number;
+  left: number;
 }
 
 const isReviewFile = (body: unknown): body is ReviewFile =>
@@ -60,10 +93,27 @@ const isReviewFile = (body: unknown): body is ReviewFile =>
   isText(body.tier) &&
   isDate(body.dueOn) &&
   isWhole(body.daysUntilDue) &&
-  isOptional(body.startedAt, isTime);
+  isOptional(body.startedAt, isTime) &&
+  isOptional(body.newHitsOnList, isWhole);
 
 const isCurrent = (body: unknown): body is CurrentReview =>
   isRecord(body) && isText(body.reason) && isDate(body.dueOn) && isTime(body.startedAt) && isBoolean(body.byYou);
+
+const isNewHit = (hit: unknown) => isRecord(hit) && isHit(hit) && isText(hit.novelty);
+
+const isComparison = (body: unknown): body is ListComparison =>
+  isRecord(body) &&
+  isOptional(body.notComparedWith, isWhole) &&
+  isOptional(
+    body.newest,
+    (newest) =>
+      isRecord(newest) &&
+      isId(newest.listId) &&
+      isWhole(newest.listNumber) &&
+      isTime(newest.comparedAt) &&
+      Array.isArray(newest.newHits) &&
+      newest.newHits.every(isNewHit),
+  );
 
 const isOptions = (body: unknown): body is ReviewOptions & Record<string, unknown> =>
   isRecord(body) &&
@@ -71,7 +121,8 @@ const isOptions = (body: unknown): body is ReviewOptions & Record<string, unknow
   isTexts(body.reasons) &&
   isOptional(body.daysUntilDue, isWhole) &&
   isBoolean(body.leavesItToAnotherReviewer) &&
-  isOptional(body.current, isCurrent);
+  isOptional(body.current, isCurrent) &&
+  isOptional(body.comparison, isComparison);
 
 /** A date and the id of a file, because many files can have the same date. */
 const isCursor = (value: unknown): value is string =>
@@ -88,11 +139,52 @@ export const getReviewOptions = (id: string, getAccessToken: GetAccessToken, sig
     readFailure: (response) => Promise.resolve(response.status === 404 ? { kind: 'notFound' } : null),
   });
 
+const isStatus = (body: unknown): body is ComparisonStatus & Record<string, unknown> =>
+  isRecord(body) && isOptional(body.listNumber, isWhole) && isWhole(body.notCompared) && isWhole(body.withNewHits);
+
+const isProgress = (body: unknown): body is ComparisonProgress & Record<string, unknown> =>
+  isRecord(body) &&
+  isWhole(body.listNumber) &&
+  isWhole(body.compared) &&
+  isWhole(body.withNewHits) &&
+  isWhole(body.left);
+
+export const getComparisonStatus = (
+  getAccessToken: GetAccessToken,
+  signal?: AbortSignal,
+): Promise<ApiResult<ComparisonStatus>> =>
+  send({
+    path: '/api/v1/reviews/screening',
+    getAccessToken,
+    signal,
+    parse: (body) => (isStatus(body) ? body : null),
+  });
+
+export interface ListChanged {
+  kind: 'listChanged';
+}
+
+/** Compares the next files with the active list. The version is the one that the user saw. */
+export const compareApprovedFiles = (
+  listNumber: number,
+  getAccessToken: GetAccessToken,
+): Promise<ApiResult<ComparisonProgress, ListChanged>> =>
+  send<ComparisonProgress, ListChanged>({
+    path: '/api/v1/reviews/screening',
+    write: { method: 'POST', body: { listNumber } },
+    getAccessToken,
+    parse: (body) => (isProgress(body) ? body : null),
+    readFailure: async (response) => {
+      const body: unknown = response.status === 409 ? await response.json() : null;
+      return isRecord(body) && body.code === 'list_changed' ? { kind: 'listChanged' } : null;
+    },
+  });
+
 export type StartReviewFailure =
   | NotFound
   | { kind: 'staleVersion' }
   | { kind: 'notApproved' }
-  /** The date came after the page was opened, so the reasons are others. */
+  /** The date came or the file was compared after the page was opened, so the reasons are others. */
   | { kind: 'invalidFields' };
 
 const failures = new Map<unknown, StartReviewFailure>([

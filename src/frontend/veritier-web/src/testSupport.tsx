@@ -47,11 +47,15 @@ export const reviewOptions = {
   daysUntilDue: 365 as number | null,
   leavesItToAnotherReviewer: false,
   current: null as object | null,
+  comparison: { notComparedWith: null, newest: null } as object | null,
 };
+
+/** The top of "Reviews" asks for it. */
+export const comparisonStatus = { listNumber: 1 as number | null, notCompared: 0, withNewHits: 0 };
 
 /**
  * Answers the requests in this order. The history of a file is apart: every page of a file asks for it. So are the options of
- * its review, which the page of an approved file asks for.
+ * its review, which the page of an approved file asks for, and the comparison with a new list, which has tests of its own.
  */
 export function answers(...responses: Answer[]) {
   return answersWithHistory([], ...responses);
@@ -67,7 +71,9 @@ export function answersWithHistory(history: Answer[], ...responses: Answer[]) {
         ? timeline(path, init)
         : path.endsWith('/review-options')
           ? Promise.resolve(Response.json(currentOptions.shift() ?? reviewOptions))
-          : fetchMock(path, init),
+          : path.endsWith('/reviews/screening')
+            ? Promise.resolve(Response.json(comparisonStatus))
+            : fetchMock(path, init),
   );
   return fetchMock;
 }

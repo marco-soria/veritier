@@ -86,6 +86,13 @@ export const labels = {
     PropertySale: 'Sale of property',
   },
   hitStrength: { Weak: 'Weak hit', Strong: 'Strong hit' },
+  // Since the approval of the file.
+  hitNovelty: {
+    Known: 'Known since the approval',
+    NewEntry: 'New entry: it was not on the list of the approval',
+    ChangedEntry: 'Changed entry: it is not as it was on the list of the approval',
+    UnchangedEntry: 'The same entry, which was no hit at the approval',
+  },
   dueDiligenceTier: { Simplified: 'Simplified', Standard: 'Standard', Enhanced: 'Enhanced' },
   riskFactor: {
     Occupation: 'Occupation',

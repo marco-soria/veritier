@@ -18,10 +18,11 @@ test('an admin publishes the available edition in two steps and sees it', async 
   await check(page);
 
   await question.getByRole('button', { name: 'Yes, publish it' }).click();
-  await expect(page.getByText('Edition 2026-12 was published as version 1.')).toBeFocused();
+  await expect(page.getByText('Edition 2026-12 was published as version 1.').locator('..')).toBeFocused();
   await expect(entries(page)).toHaveText([/Version 1 Active.*Edition 2026-12.*240 entries, threshold 0\.88/]);
-  await expect(page.getByText(/It is published already/)).toBeVisible();
-  await expect(page.getByRole('button', { name: /Publish/ })).toHaveCount(0);
+  // The next edition is offered at once. These tests leave it: e2e/screening publishes it.
+  await expect(page.getByText(/^Edition 2026-12-24, 24 December 2026, 246 entries\.$/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Publish edition 2026-12-24' })).toBeVisible();
   await check(page);
 });
 

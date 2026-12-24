@@ -42,6 +42,7 @@
   ],
   "screeningEntryKind": ["Sanctions", "Pep"],
   "hitStrength": ["Weak", "Strong"],
+  "hitNovelty": ["Known", "NewEntry", "ChangedEntry", "UnchangedEntry"],
   "dueDiligenceTier": ["Simplified", "Standard", "Enhanced"],
   "riskFactor": [
     "Occupation",

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Link } from 'react-router';
 import { useMyAccess } from '../access/MyAccess.tsx';
 import type { ApiFailure } from '../api/client.ts';
 import type { CustomerFile } from '../api/customerFiles.ts';
-import { startReview, type ReviewOptions, type StartReviewFailure } from '../api/reviews.ts';
+import { startReview, type ListComparison, type ReviewOptions, type StartReviewFailure } from '../api/reviews.ts';
 import { useAuthSession } from '../auth/AuthSession.ts';
 import { LoadStatus } from '../components/LoadStatus.tsx';
 import { Time } from '../components/Time.tsx';
@@ -11,6 +12,7 @@ import { Button } from '../components/ui/Button.tsx';
 import { Message } from '../components/ui/Message.tsx';
 import { Select } from '../components/ui/Select.tsx';
 import { formatDate } from './dates.ts';
+import { HitRow } from './Explanation.tsx';
 import { labelFor } from './labels.ts';
 import { dueInWords } from './reviewWords.ts';
 
@@ -77,6 +79,7 @@ export function NextReview({ file, options, onRetry, onStarted, onLoadCurrent }:
               <strong>{dueInWords(file.nextReviewOn, options.value.daysUntilDue)}.</strong>
             </p>
           )}
+          {options.value.comparison && <Compared comparison={options.value.comparison} />}
           {options.value.refusal === null ? (
             <StartReview file={file} options={options.value} onStarted={onStarted} onLoadCurrent={onLoadCurrent} />
           ) : (
@@ -87,6 +90,39 @@ export function NextReview({ file, options, onRetry, onStarted, onLoadCurrent }:
         </>
       )}
     </section>
+  );
+}
+
+/** What the lists that are newer than the approval say about the file. */
+function Compared({ comparison: { notComparedWith, newest } }: { comparison: ListComparison }) {
+  return (
+    <>
+      {newest && (
+        <p>
+          Compared <Time value={newest.comparedAt} /> with{' '}
+          <Link to={`/screening-lists/${newest.listId}`}>screening list version {newest.listNumber}</Link>:{' '}
+          {newest.newHits.length > 0
+            ? 'there are new hits since the approval, so the file needs a review.'
+            : 'no new hits since the approval.'}
+        </p>
+      )}
+      {notComparedWith !== null && (
+        <p>
+          This file was not compared yet with the active screening list, version {notComparedWith}. That is done for all
+          approved files in <Link to="/reviews">Reviews</Link>.
+        </p>
+      )}
+      {newest && newest.newHits.length > 0 && (
+        <section className="space-y-2">
+          <h3 className="font-semibold">New hits on list version {newest.listNumber}</h3>
+          <ul className="divide-y divide-line border-y border-line">
+            {newest.newHits.map((hit) => (
+              <HitRow key={hit.reference} hit={hit} novelty={hit.novelty} />
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
   );
 }
 
@@ -200,7 +236,10 @@ function StartProblem(props: StartProblemProps) {
 const nothingStarted = new Map<Failure['kind'], ReactNode>([
   ['staleVersion', 'The review was not started now. The file is not as it was when you opened it.'],
   ['notApproved', 'The review was not started now, because the file is not approved any more.'],
-  ['invalidFields', 'The review was not started. The reason does not fit the date of today any more.'],
+  [
+    'invalidFields',
+    'The review was not started, because its reason is not possible any more. Its date came, or the file was compared with a new list.',
+  ],
 ]);
 
 function Explanation({ failure, onLoadCurrent, onRetry }: StartProblemProps) {

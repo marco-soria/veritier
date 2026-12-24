@@ -30,6 +30,7 @@ const reviewFile = {
   dueOn: '2026-12-24',
   daysUntilDue: 0,
   startedAt: null as string | null,
+  newHitsOnList: null as number | null,
 };
 
 describe('the queue', () => {
@@ -58,6 +59,22 @@ describe('the queue', () => {
     expect(screen.queryByText(/The next one is due/)).not.toBeInTheDocument();
     expect(screen.getByLabelText('Order')).toHaveDisplayValue('Earliest first');
     expect(fetchMock.mock.lastCall?.[0]).toBe('/api/v1/reviews?order=OldestFirst');
+  });
+
+  it('says in words which file has new hits, beside its date', async () => {
+    answers(
+      accessOf(),
+      page([
+        { ...reviewFile, daysUntilDue: -3, newHitsOnList: 2 },
+        { ...reviewFile, id: caseId },
+      ]),
+    );
+    renderApp('/reviews?status=NewHits', signedIn);
+
+    const rows = await screen.findAllByRole('listitem');
+    expect(rows[0]).toHaveTextContent(/Overdue since 24 December 2026.*New hits on list version 2/);
+    expect(rows[1]).not.toHaveTextContent('New hits');
+    expect(screen.getByLabelText('Status')).toHaveDisplayValue('New hits');
   });
 
   it('says where a file goes after a review', async () => {
@@ -225,7 +242,11 @@ describe('starting a review', () => {
   });
 
   it.each([
-    [problem(400, 'invalid_fields'), /The reason does not fit the date of today any more/, true],
+    [
+      problem(400, 'invalid_fields'),
+      /its reason is not possible any more\. Its date came, or the file was compared/,
+      true,
+    ],
     [problem(409, 'not_approved'), /the file is not approved any more/, true],
     [problem(404, 'customer_file_not_found'), /the file does not exist any more/, false],
     [new Response(null, { status: 403 }), /Your account is not allowed to start one/, false],
@@ -246,6 +267,51 @@ describe('starting a review', () => {
     expect(await screen.findByText('Due on 23 December 2027.')).toBeVisible();
     expect(screen.getByText('Your account can only read. An analyst or a reviewer starts the review.')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Start the review' })).not.toBeInTheDocument();
+  });
+});
+
+describe('an approved file and the lists after its approval', () => {
+  const hit = (assessment.run.hits as object[])[0];
+  const newest = { listId: assessment.run.listId, listNumber: 2, comparedAt: '2026-12-24T10:00:00+00:00' };
+
+  it('shows each new hit with what is new, and the only reason', async () => {
+    const newHits = [
+      { ...hit, reference: 'PEP-0081', novelty: 'NewEntry' },
+      { ...hit, reference: 'SAN-0019', novelty: 'ChangedEntry' },
+    ];
+    await openFile([
+      {
+        ...reviewOptions,
+        reasons: ['NewScreeningList'],
+        comparison: { notComparedWith: null, newest: { ...newest, newHits } },
+      },
+    ]);
+
+    const section = (await screen.findByRole('heading', { name: 'New hits on list version 2' })).closest('section');
+    const rows = within(section ?? document.body).getAllByRole('listitem');
+    expect(rows[0]).toHaveTextContent(/PEP-0081.*score.*New entry: it was not on the list of the approval\./);
+    expect(rows[1]).toHaveTextContent(/SAN-0019.*Changed entry: it is not as it was on the list of the approval\./);
+    expect(screen.getByText(/there are new hits since the approval, so the file needs a review\./)).toBeVisible();
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    await start();
+    expect(confirmation()).toHaveTextContent('Reason: there is a new screening list.');
+  });
+
+  it('says when it was compared without news, and that a newer list waits', async () => {
+    await openFile([{ ...reviewOptions, comparison: { notComparedWith: 3, newest: { ...newest, newHits: [] } } }]);
+
+    expect(await screen.findByText(/no new hits since the approval\./)).toHaveTextContent(
+      /^Compared 24 Dec 2026.* with screening list version 2: no new hits/,
+    );
+    expect(screen.getByText(/not compared yet with the active screening list, version 3\./)).toBeVisible();
+    expect(screen.queryByRole('heading', { name: /New hits/ })).not.toBeInTheDocument();
+  });
+
+  it('says nothing when no list is newer than the approval', async () => {
+    await openFile([reviewOptions]);
+
+    await screen.findByRole('button', { name: 'Start the review' });
+    expect(screen.queryByText(/^Compared .* since the approval|not compared yet/)).not.toBeInTheDocument();
   });
 });
 
