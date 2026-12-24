@@ -5,7 +5,7 @@ paths:
 
 # Frontend
 
-The reasons are in ADR-0007, ADR-0011 and ADR-0019.
+The reasons are in ADR-0007, ADR-0011, ADR-0019 and ADR-0020.
 
 - Import MSAL only in `src/auth/msalSession.tsx` and `src/redirect.ts`; ESLint checks it. Everything else uses
   `useAuthSession()`.
@@ -32,15 +32,19 @@ The reasons are in ADR-0007, ADR-0011 and ADR-0019.
   and, for findings, in `src/cases/findingMessages.ts`.
 - Closed lists, countries and field codes are in `src/customerFiles/closedLists.json`; a .NET test compares it with Domain.
 - An action that cannot be undone uses `src/components/TwoSteps.tsx`. A tier is always text, never colour alone.
-- The lists of files, cases and decisions use `src/lists/FindList.tsx`. Filters are closed lists and live in the address, with the
+- The lists of files, cases, decisions and reviews use `src/lists/FindList.tsx`. Filters are closed lists and live in the address, with the
   order. They offer only values that this release writes.
 - The text of a search lives only in memory, in `src/lists/searchTexts.ts`. Never put it in the address, the history, the storage or a
   title.
 - A page asks for the same thing once. A test counts the requests of a customer file.
 - What a user can decide, the reasons, the statement and the next review date come from `decision-options`. The page repeats no
   rule; it owns the wording, in `src/customerFiles/decisionWords.ts`.
+- Whether a review can start, its reasons and the days until it is due come from `review-options`. The wording is in
+  `src/customerFiles/reviewWords.ts`.
 - The wording of audit actions, groups and failures is in `src/customerFiles/labels.ts`. Something unknown is "changed, or written by a
   newer release". "Everything matches." needs no failure **and** nothing left unchecked (ADR-0018).
+- "Sign out" and the theme button stay on the first line of the header at every width, and at 1280 px so do all links of an Admin.
+  `e2e/app/header.spec.ts` checks it.
 - The header must work without the access: read it there with `useKnownAccess()`.
 - Lists with pages use `src/components/PagedList.tsx`.
 - A title never has personal data: give `PageHeading` a `title` when its heading does.

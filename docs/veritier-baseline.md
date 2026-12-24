@@ -16,16 +16,16 @@ operated system. It complements the other two apps:
 ## 2. Actors and roles
 | Role | Can | Cannot |
 | --- | --- | --- |
-| Analyst | Create and edit customer files, run screening, work cases (say what each hit is; Domain dismisses or escalates), decide on Simplified and Standard files whose case was not escalated: approve, reject or request information | Decide on an Enhanced file or an escalated case; decide on a file they prepared or whose case they worked |
-| Reviewer | Everything an analyst can, plus decide on escalated cases and Enhanced files | Decide on a file they prepared or whose case they worked (four-eyes) |
+| Analyst | Create and edit customer files, run screening, work cases (say what each hit is; Domain dismisses or escalates), start a review of an approved file, decide on Simplified and Standard files whose case was not escalated: approve, reject or request information | Decide on an Enhanced file or an escalated case; decide on a file they prepared, whose review they started or whose case they worked |
+| Reviewer | Everything an analyst can, plus decide on escalated cases and Enhanced files | Decide on a file they prepared, whose review they started or whose case they worked (four-eyes) |
 | Admin | Publish screening-list versions (the risk policy is code, ADR-0013), run retention, read the whole audit trail and check it (ADR-0018) | Change or delete audit entries (nobody can) |
 | Guest (signed in, no app role) | Read the seeded synthetic data and the history of each file | Change anything |
 
 ## 3. Domain glossary
 - **Customer file**: an individual's onboarding record. States: `Draft → Submitted → Approved | Rejected |
   InformationRequested` (`InformationRequested → Submitted` when somebody corrects and submits it again).
-  `Approved` and `Rejected` are final. During the review the file stays
-  `Submitted` and its case has the state (ADR-0016).
+  `Rejected` is final. A periodic review adds `Approved → InReview → Submitted` (ADR-0020). While its case is worked on, the file
+  stays `Submitted` and the case has the state (ADR-0016).
 - **Screening run**: matching the file against a **screening list version** (sanctions and PEP, synthetic). Produces
   zero or more **hits**, each with a match score and the fields that corroborate it.
 - **Risk assessment**: the score and tier produced by a **risk policy version** from the file and its screening
@@ -37,6 +37,8 @@ operated system. It complements the other two apps:
 - **Finding**: what a person says about one hit: false positive with a reason, confirmed match or unclear.
 - **Decision**: what a second person decides on a submitted file: approve, reject or request information. It never changes and
   is based on one assessment (ADR-0017).
+- **Periodic review**: the start of checking an approved file again, with a reason. It never changes (ADR-0020). Not a case, which
+  is the work on the hits of a submission.
 - **Audit entry**: who (user id + role), what (action, entity id, before/after state names, policy or list version),
   when (UTC). No personal values.
 
@@ -100,7 +102,7 @@ Cases (ADR-0016)
 
 Decisions and four-eyes (ADR-0004, ADR-0017)
 - A submitted file whose case is finished, or that needs none, can be approved, rejected or sent back for information.
-- A **preparer** is anyone who created, edited or submitted the file. Nobody decides on a file that they prepared or on which
+- A **preparer** is anyone who created, edited or submitted the file or started a review of it. Nobody decides on a file that they prepared or on which
   they worked any case, whatever their role and the tier.
 - SDD and CDD files whose case was not escalated: an analyst or a reviewer may decide. EDD files and escalated cases: only a
   reviewer.
@@ -111,12 +113,21 @@ Decisions and four-eyes (ADR-0004, ADR-0017)
 - A request for information sends the file back to be edited and submitted again, with a new assessment.
 - Every state change writes one audit entry in the same transaction.
 
+Periodic reviews (ADR-0020)
+- A file is due when its next review date is today or earlier, in UTC. Nothing runs in the background: the queue compares dates.
+- An analyst or a reviewer starts the review. The reason is `Due` from the due date on, and `CircumstancesChanged` or
+  `RequestedEarly` before it. `NewScreeningList` is known and refused.
+- The file can then be edited, and is submitted again, also without a change, with a new run, assessment and decision.
+- The tier stays until the new submission and the date until the new decision. A review cannot be cancelled.
+- Whoever starts a review never decides on that file again. When a reviewer is needed and none is left, the way out is another
+  account with the role Reviewer.
+
 Audit trail
 - Append-only table; triggers reject UPDATE, DELETE and TRUNCATE. Each entry stores the previous entry's SHA-256 and its
   own, both over the canonical form (hash chain, ADR-0010).
 - The entry of a submission has the list version, the policy version and a hash of the run and the assessment (ADR-0014).
-  The entry of a finished case has a hash of the case and its findings (ADR-0016), and the entry of a decision one of the
-  decision (ADR-0017).
+  The entry of a finished case has a hash of the case and its findings (ADR-0016), the entry of a decision one of the
+  decision (ADR-0017) and the entry of a started review one of the review (ADR-0020).
 - An Admin checks the trail against the rest of the database, in one snapshot (ADR-0018). The result has the head, the last sequence
   and its hash. Kept outside the system, it proves later that no entry up to it was removed.
 - The check does not see a change of the personal or declared data of a file, of its times or its version, or of a published list.
@@ -141,6 +152,7 @@ Retention (Phase 4)
   The audit check on a database of 20,000 files that is in use: 246 MiB at most for one check, 418 MiB for checks without a pause
   (ADR-0018).
   With 20,000 files the first page of each list has a p95 of at most 62 ms without criteria and 130 ms with a name (ADR-0019).
+  The queue of reviews: 12 and 129 ms (ADR-0020).
 - Customer data is not cached anywhere.
 - Rate limits on by default: 300 requests a minute for each signed-in user, from a measured session (ADR-0019), and 20 for each
   anonymous address; request size limits; ProblemDetails without personal values.
@@ -167,7 +179,7 @@ Retention (Phase 4)
 | 1 | Deployable walking skeleton: Briefs #01–#04, then first deploy (`add-app.md` Part B) | `verify-release` passes on `veritier.marcosoria.dev`; backup, freshness, restore drill and monitor done |
 | 2 | Onboarding + screening + risk scoring | A seeded file goes Draft → Submitted → assessed with tier and hits, all audited. Met on 2026-12-23: `PhaseGateTests` and `e2e/seeded/phaseGate.spec.ts` |
 | 3 | Cases, four-eyes decisions, audit timeline and hash-chain check | Reviewer approves an EDD file; self-approval refused (API + E2E). Met on 2026-12-23: `PhaseGateTests` and `e2e/seeded/phaseGate.spec.ts` |
-| 4 | Periodic review queue, re-screening on a new list version, retention and erasure | Erasure test proves personal fields are gone and the audit chain still verifies |
+| 4 | Periodic review queue (done in Brief #14), re-screening on a new list version, retention and erasure | Erasure test proves personal fields are gone and the audit chain still verifies |
 | 5 | Polish: README, videos, OpenAPI with Scalar in Development, what the user sees during a short loss of the database, release `v1.0.0`, interview notes | Release tagged; videos linked |
 
 ## 8. Phase 0 answers

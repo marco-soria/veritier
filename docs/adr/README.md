@@ -18,12 +18,13 @@ ADRs are binding. To change one, write a new ADR that supersedes it and set the 
 | [0011](0011-styling-and-themes.md) | Styling and themes | Accepted |
 | [0012](0012-name-matching-and-screening-lists.md) | Name matching and screening lists | Accepted |
 | [0013](0013-risk-policy-and-submission.md) | Risk policy and submission | Accepted |
-| [0014](0014-audit-format-2-and-evidence.md) | Audit format 2 and evidence | Accepted; evidence of cases in 0016, of decisions in 0017, the check in 0018 |
+| [0014](0014-audit-format-2-and-evidence.md) | Audit format 2 and evidence | Accepted; evidence of cases in 0016, of decisions in 0017, of reviews in 0020, the check in 0018 |
 | [0015](0015-demo-data.md) | Demo data | Accepted |
 | [0016](0016-review-cases.md) | Review cases | Accepted; decisions in 0017, the check in 0018 |
-| [0017](0017-decisions-and-four-eyes.md) | Decisions and four-eyes | Accepted; the check in 0018, the list of decisions in 0019 |
-| [0018](0018-checking-the-audit-trail.md) | Checking the audit trail | Accepted |
-| [0019](0019-finding-files.md) | Finding files | Accepted |
+| [0017](0017-decisions-and-four-eyes.md) | Decisions and four-eyes | Accepted; the check in 0018, the list of decisions in 0019, preparers by a review in 0020 |
+| [0018](0018-checking-the-audit-trail.md) | Checking the audit trail | Accepted; steps for reviews from 0020 |
+| [0019](0019-finding-files.md) | Finding files | Accepted; the queue of reviews and its cursor in 0020 |
+| [0020](0020-periodic-reviews.md) | Periodic reviews | Accepted |
 
 ## Template
 Name the file `nnnn-short-title.md`, keep it to one page and add it to the index.

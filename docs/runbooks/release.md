@@ -59,14 +59,31 @@ A release before review cases opens none (ADR-0016). Release `bfecb01` was run o
 that had 70 cases: it starts, lists the files and submits one with a strong hit, without a case. After going back to a release
 with cases, run `open-cases` as in [open-cases.md](open-cases.md). In that measurement it opened exactly the missing one.
 
-A decision sets the current limit. Once one is written, roll back only to `969e4bd0147b1796b6a84fa0abe9aa66f0343a99` or a later
+A decision sets another limit. Once one is written, roll back only to `969e4bd0147b1796b6a84fa0abe9aa66f0343a99` or a later
 release (ADR-0017). That release was run on 2026-12-23 on a database of the next one with an approved, a rejected and a
 sent-back file. It starts, lists and shows them, answers 409 to an edit and to a submission of each, and creates and submits
 other files. It cannot decide, and nobody can correct a file that was sent back until the newer release returns. The newer
 release then decided on a file that the older one had submitted.
 
+A started review sets the current limit. Once one was started, roll back only to `9cda9038245b7d9e3c9a97785a80ae93e7fc9d6b`
+or a later release (ADR-0020). That release was run on 2026-12-24 on a database of the next one with files in review, submitted again,
+sent back during a review and approved again:
+- It starts, and its lists and the pages of those files work.
+- **Reviews wait there until the newer release returns.** An edit, a submission and a decision of a file in review are a 409.
+- A file that was submitted again can be decided. Whoever started its review is still refused, with a 403.
+- A file that was sent back can be submitted, and other files are created, submitted and approved.
+- Its audit check reports one `unreadable_value` for each started review and counts what depends on it as not checked. That is
+  expected there, and not a sign of tampering.
+
+Back on the newer release, the check found no problem, and a review that had waited was submitted and approved.
+
 The audit check adds no stored value and only an index, so it does not move that limit. After a rollback and the return, run the
 check as in [audit-check.md](audit-check.md).
+
+## A file that nobody may decide on
+Whoever prepared a file, started a review of it or worked on its case never decides on it. When the file also needs a reviewer, every
+reviewer account can be ruled out. A review cannot be cancelled, so the way out is another account with the role Reviewer in Entra
+([entra-setup.md](entra-setup.md)). Production has two.
 
 ## Variables of the Compose file
 They are set in Dokploy; `deploy/compose/.env.example` lists them all. A release that adds a required variable needs it

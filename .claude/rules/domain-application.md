@@ -33,4 +33,6 @@ The dependency rules are in `AGENTS.md`; the reasons are in ADR-0001 and ADR-000
 - Whether two names are equal is `ScreeningRunHit.SameName`, never a score of 1 (ADR-0016).
 - `DecisionRule` is the only place that says who can decide what, with four-eyes in it (ADR-0004, ADR-0017). A policy or the
   page may check less, never something else.
+- `ReviewRule` is the only place that says who can start a periodic review, when and with which reason (ADR-0020). Days are counted in
+  UTC, with its `DaysUntil`.
 - `CustomerFile.IsEditable` says whether a file can be edited and submitted, never `Status == Draft`.

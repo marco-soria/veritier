@@ -39,12 +39,12 @@ The history does not depend on the check. The file of a case comes from the case
 history of its file, and the check reports it.
 
 ## The steps
-This list replaces those of ADR-0014, ADR-0016 and ADR-0017.
+This list replaces those of ADR-0014, ADR-0016 and ADR-0017. ADR-0020 added the reviews on 2026-12-24.
 
 1. **Stored values.** Every value of a closed list, every country and every time can be read: `unreadable_value`.
 2. **Chain.** Sequences have no gap and each entry has the hash of the one before (`chain_broken`). Each hash is the one of the stored
-   fields, in the format of the entry (`entry_changed`). Only submissions, finished cases and decisions have evidence
-   (`unexpected_evidence`).
+   fields, in the format of the entry (`entry_changed`). Only submissions, finished cases, decisions and started
+   reviews have evidence (`unexpected_evidence`).
 3. **Assessments.** Each one has its run, its list and an entry with its evidence, and each submission has one:
    `run_missing`, `list_missing`, `assessment_changed`, `submission_unmatched`, `assessment_missing`. The tier and the points on the
    file are those of its newest assessment: `tier_copy_differs`.
@@ -55,15 +55,17 @@ This list replaces those of ADR-0014, ADR-0016 and ADR-0017.
    `case_outcome_differs`.
 5. **Decisions.** Each one has an entry with its evidence, and the other way round: `decision_changed`, `decision_unmatched`. The person
    and the time are those of the entry: `decider_differs`.
-6. **State of the files.** It follows from the newest assessment and the decision on it, and equals the last entry:
-   `file_state_differs`. The next review is the one of that decision: `next_review_differs`. A file with entries is stored:
+6. **Reviews.** Each one has an entry with its evidence, and the other way round: `review_changed`, `review_unmatched`. The person and
+   the time are those of the entry: `starter_differs`.
+7. **State of the files.** It follows from the newest assessment, the decision on it and the review of it, and equals the last entry:
+   `file_state_differs`. The next review is the one of the last decision on the file: `next_review_differs`. A file with entries is stored:
    `file_missing`.
-7. **Preparers.** Who prepared a file, who submitted it and when are those of its entries: `preparers_differ`,
+8. **Preparers.** Who prepared a file or started a review of it, who submitted it and when are those of its entries: `preparers_differ`,
    `submission_differs`. A deleted preparer would let a person decide on their own work.
-8. **Four eyes.** Nobody who prepared a file or worked on one of its cases decided on it later: `four_eyes_broken`. An entry of a case does
+9. **Four eyes.** Nobody who prepared a file or worked on one of its cases decided on it later: `four_eyes_broken`. An entry of a case does
    not name the file. The link counts only when the evidence of the submission and of the finished case covers it; otherwise
    it is `four_eyes_unproven`.
-9. **Kept head,** when one is given. The entry is there with the same hash: `head_missing`, `head_changed`.
+10. **Kept head,** when one is given. The entry is there with the same hash: `head_missing`, `head_changed`.
 
 A stored row accounts for one entry, so a copied entry is found too.
 
