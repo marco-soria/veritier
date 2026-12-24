@@ -65,6 +65,9 @@ sent-back file. It starts, lists and shows them, answers 409 to an edit and to a
 other files. It cannot decide, and nobody can correct a file that was sent back until the newer release returns. The newer
 release then decided on a file that the older one had submitted.
 
+The audit check adds no stored value and only an index, so it does not move that limit. After a rollback and the return, run the
+check as in [audit-check.md](audit-check.md).
+
 ## Variables of the Compose file
 They are set in Dokploy; `deploy/compose/.env.example` lists them all. A release that adds a required variable needs it
 there **before** the merge, because every green merge deploys and the api does not start without it.

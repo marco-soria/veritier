@@ -1,6 +1,7 @@
 # ADR-0014: Audit format 2 and evidence
 
-- Status: Accepted; finished cases have evidence of their own in [ADR-0016](0016-review-cases.md)
+- Status: Accepted; finished cases have evidence of their own in [ADR-0016](0016-review-cases.md),
+  and the steps of the check are in [ADR-0018](0018-checking-the-audit-trail.md)
 - Date: 2026-12-23
 
 ## Context
@@ -25,23 +26,13 @@ ADR-0010 for the text. It covers, in this order:
 
 The ids tie the evidence to one file, so a good assessment cannot be moved to another. A new field needs a new version.
 
-**How to check it.**
-1. Verify the chain as in ADR-0010, with the format of each entry.
-2. For each assessment, load it with its run and compute the evidence again with `AssessmentEvidence.ComputeHash`.
-3. Find an audit entry whose entity is the file of the assessment and whose evidence hash is the same. Without one, the
-   run or the assessment was changed.
-4. For each entry with the action `CustomerFileSubmitted`, find its assessment in the same way. Without one, it was changed
-   or deleted. Select by the action: since ADR-0016 the entry of a finished case has an evidence hash too.
-5. For each submitted file, compare its tier and points with its newest assessment.
-
-ADR-0016 adds steps 6 to 8 for cases. `AuditCheck` in the integration tests does all of them. The check that an admin can
-run comes in Phase 3.
+**How to check it:** ADR-0018 has the steps, which replace the ones that were here.
 
 ## Consequences
 - A score, a hit, a point, a rule or a tier that changes in the run or the assessment no longer matches the trail.
 - `customer_files` keeps a copy of the tier and the points, which the evidence hash does not cover. Changing only that
-  copy leaves the chain and the evidence intact, and the list and the detail would show the wrong tier. The check in
-  Phase 3 must therefore also compare the copy with the newest assessment (step 5).
+  copy leaves the chain and the evidence intact, and the list and the detail would show the wrong tier. The check
+  therefore compares the copy with the newest assessment (ADR-0018).
 - The evidence has references to the list and not its entries, so it does not show a change in a published list.
 - Whoever can rebuild the whole chain can also replace the evidence, as ADR-0010 says.
 - The entry holds no name, date of birth, country or document. The evidence is made of few possible values, so its hash

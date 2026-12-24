@@ -61,8 +61,8 @@ only. Scope and domain rules: `docs/veritier-baseline.md`. Current state: the la
 - Adapters reference Application and Domain; no adapter references another adapter; composition only in
   `VeriTier.Api` (Program.cs and its extension methods).
 - No EF Core types outside Adapters.Persistence; no ASP.NET types outside Api.
-- Commands change state only through aggregates and repository ports; queries never load aggregates. The only exception is
-  `decision-options`, which loads them without tracking and returns a read model (ADR-0017).
+- Commands change state only through aggregates and repository ports; queries never load aggregates. The only two
+  exceptions load them without tracking: `decision-options` (ADR-0017) and `CheckAuditTrail` (ADR-0018).
 - Dapper only in Adapters.Persistence and only for queries listed in an ADR.
 - No mediator, message broker, event sourcing or microservices.
 

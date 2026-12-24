@@ -1,7 +1,7 @@
 # ADR-0010: Appending to the audit chain
 
 - Status: Accepted; new entries use format 2 of [ADR-0014](0014-audit-format-2-and-evidence.md), and one commit can
-  append several entries ([ADR-0016](0016-review-cases.md))
+  append several entries ([ADR-0016](0016-review-cases.md)); [ADR-0018](0018-checking-the-audit-trail.md) checks the chain
 - Date: 2026-12-22
 
 ## Context
@@ -26,7 +26,8 @@ leaves open how entries are appended when several requests save at the same time
   slightly earlier time; the sequence is the order.
 - A commit reads only the sequence and the hash of the last entry, so a release tolerates entries written by a newer one.
 - A database owner can drop the triggers or rebuild the whole chain. The chain does not prevent that.
-- Deleting entries from the end is not visible in the chain alone.
+- Deleting entries from the end is not visible in the chain alone. A head that was kept outside the system shows it
+  (ADR-0018).
 
 ## Rejected options
 - **A trigger that computes the hash:** the logic would be outside Domain and its unit tests.

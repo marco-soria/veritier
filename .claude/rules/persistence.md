@@ -22,8 +22,10 @@ The reasons are in ADR-0002 and ADR-0004.
 - Conventions do not reach the elements of a list: give each `PrimitiveCollection` its element converter.
 - A case is written only by its own transitions; its outcome and findings never change after the end (ADR-0016).
 - A decision never changes and is never deleted (ADR-0017). The decision, the file and the entry are saved together.
-- A query port never loads an aggregate. `decision-options` is the only query that does, untracked, through
-  `IDecisionRepository.ReadBasisAsync` (ADR-0017).
+- A query port never loads an aggregate. Only two queries do, untracked: `decision-options`, through
+  `IDecisionRepository.ReadBasisAsync` (ADR-0017), and the audit check, through `IAuditSnapshotSource` (ADR-0018).
+- `AuditSnapshotSource` finds unreadable values in SQL before it loads a row, because EF Core writes the value that it cannot
+  convert to the log. It reads in pages inside one snapshot.
 - A published screening list never changes: no update or delete path.
 - Do not use database extensions (`pg_trgm`, `fuzzystrmatch` or any other).
 - Store a document number only as its HMAC-SHA256 plus the last 4 characters (baseline section 6).
