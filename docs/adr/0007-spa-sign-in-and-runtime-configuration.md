@@ -1,6 +1,6 @@
 # ADR-0007: SPA sign-in and runtime configuration
 
-- Status: Accepted
+- Status: Accepted; the choice of `sessionStorage` was reviewed on 2026-12-23 and stays
 - Date: 2026-12-22
 
 ## Context
@@ -25,7 +25,8 @@ need to work without an Entra tenant.
 
 ## Consequences
 - One image serves every environment, and a missing or malformed setting stops the container.
-- Closing the tab signs the user out of the app.
+- Closing the tab signs the user out of the app, and a new tab asks for the sign-in. Reviewed with Brief #12 after a remark of
+  the owner: with `localStorage` tokens would outlive the tab, and two accounts could not be open side by side in the demo.
 - Each origin needs two registered URIs: `/redirect.html` and `/`.
 - The api and the SPA switch between Entra and development sign-in together, because the AppHost sets both.
 - A problem in production has to be found without addresses or paths in the web log.

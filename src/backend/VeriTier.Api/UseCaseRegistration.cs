@@ -1,4 +1,5 @@
 using VeriTier.Application;
+using VeriTier.Application.Audit;
 using VeriTier.Application.Cases;
 using VeriTier.Application.CustomerFiles;
 using VeriTier.Application.Decisions;
@@ -31,6 +32,10 @@ internal static class UseCaseRegistration
             .AddScoped<GetDecisionOptions>()
             .AddScoped<ListDecisions>()
             .AddScoped<DecideOnCustomerFile>()
+            .AddScoped<GetFileTimeline>()
+            .AddScoped<ListAuditEntries>()
+            .AddSingleton<AuditCheckGate>()
+            .AddScoped<CheckAuditTrail>()
             .AddScoped<GetAvailableEdition>()
             .AddScoped<PublishScreeningList>()
             .AddScoped<ListScreeningLists>()

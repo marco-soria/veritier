@@ -267,3 +267,26 @@ This file is append-only, and CI checks it: the version on the base branch must 
 | --- | --- | --- |
 | VT-R-026 | A decision made by mistake cannot be undone | Two steps that say what happens; a rejected customer needs an owner's decision in Phase 4 |
 | VT-R-027 | With one reviewer account, a file that this account prepared and that needs a reviewer cannot be decided | The page says why; the owner does not prepare files with it |
+
+## 2026-12-23, Brief #12
+
+| ID | Decision | Notes |
+| --- | --- | --- |
+| VT-D-125 | The check of the audit trail is part of the product, reads one snapshot and is run by an Admin, one at a time | ADR-0018, whose list of steps replaces those of ADR-0014, ADR-0016 and ADR-0017. It compares the copy of the tier and the points, which closes VT-R-019 |
+| VT-D-126 | The head of the trail can be kept outside the system and proves later that no entry was removed. The page offers it only when everything matches | ADR-0018; reduces the gap named in ADR-0010. The second part is the owner's decision after the review |
+| VT-D-127 | The preparers and the submission data of a file are checked against its entries, and a file that has entries but is not stored is a failure | ADR-0018. Neither was noticed before |
+| VT-D-128 | Everyone signed in reads the history of a file; only an Admin reads the whole trail | ADR-0018; changes baseline section 2 |
+| VT-D-129 | The history has no hash; only the whole trail has it | ADR-0018. Deviation from Brief #12, approved by the owner: the hash covers the user id and would confirm a guess of who "somebody else" is |
+| VT-D-130 | A row that cannot be read is always a failure, and the groups that needed it count it as not checked. The same goes for a missing run, assessment or list | ADR-0018. A group of its own, "Stored values", so that an unknown action of a newer release does not break the chain |
+| VT-D-131 | `CheckAuditTrail` is the second and last query that loads aggregates | An exception to ADR-0002, named in `AGENTS.md`; completes VT-D-111 |
+| VT-D-132 | The check reads 1,000 rows at a time and keeps only what it compares | ADR-0018 has the measurement and its conditions. With 512 MiB and 20,000 files or more under load: 222 to 246 MiB for one check, 347 to 418 MiB for checks without a pause, 501 MiB when it read everything at once |
+| VT-D-133 | `audit_entries` has an index on the entity and the sequence | ADR-0018. The history of a file: 8 to 13 ms without it and 0.12 ms with it, with 77,001 entries |
+| VT-D-134 | Sign-in stays in `sessionStorage` | ADR-0007, reviewed after a remark of the owner |
+| VT-D-135 | The exit gate of Phase 3 is met | `PhaseGateTests` does it by the api for every kind of decision, and `e2e/seeded/phaseGate.spec.ts` in the browser |
+
+| ID | Risk | Mitigation |
+| --- | --- | --- |
+| VT-R-028 | The check evaluates `ReviewCase.IsNeeded` again for old assessments. If that rule changes without a version, old files look wrong | The rule for Domain says that it needs a version first; ADR-0018 |
+| VT-R-029 | The check cannot see a change of the personal or declared data of a file, of its times or its version, or of a published list | The page and ADR-0018 say so |
+| VT-R-030 | Whoever controls the database and the kept heads can rebuild the trail unseen | Keep the head where the database owner cannot change it; `docs/runbooks/audit-check.md` |
+| VT-R-031 | The memory of the check grows with the database. Checks without a pause, measured with up to 32,387 files, reached 418 MiB of 512 | One check at a time, and production has 202 files. Measure again before the database is that large |

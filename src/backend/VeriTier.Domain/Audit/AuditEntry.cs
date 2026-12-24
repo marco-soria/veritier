@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -110,34 +109,24 @@ public sealed class AuditEntry
     }
 
     /// <summary>The fields of format 1, and after them the ones that format 2 added.</summary>
-    public string ToCanonicalForm()
+    public string ToCanonicalForm() => new StoredAuditEntry
     {
-        List<string?> fields =
-        [
-            Sequence.ToString(CultureInfo.InvariantCulture),
-            CanonicalForm.Time(Time),
-            ActorId.ToString("D"),
-            ActorRoles,
-            Action.ToString(),
-            EntityType,
-            EntityId.ToString("D"),
-            StateBefore,
-            StateAfter,
-            Convert.ToHexStringLower(PreviousHash),
-        ];
-        // An entry of format 1 has none of the new fields. One that was given to it later must not pass unseen.
-        if (Format != 1 || ListVersion is not null || PolicyVersion is not null || EvidenceHash is not null)
-        {
-            fields.AddRange(
-            [
-                ListVersion?.ToString(CultureInfo.InvariantCulture),
-                PolicyVersion?.ToString(CultureInfo.InvariantCulture),
-                EvidenceHash is null ? null : Convert.ToHexStringLower(EvidenceHash),
-            ]);
-        }
-
-        return CanonicalForm.Write(string.Create(CultureInfo.InvariantCulture, $"veritier-audit-v{Format}"), [.. fields]);
-    }
+        Sequence = Sequence,
+        Format = Format,
+        Time = Time,
+        ActorId = ActorId,
+        ActorRoles = ActorRoles,
+        Action = Action.ToString(),
+        EntityType = EntityType,
+        EntityId = EntityId,
+        StateBefore = StateBefore,
+        StateAfter = StateAfter,
+        ListVersion = ListVersion,
+        PolicyVersion = PolicyVersion,
+        EvidenceHash = EvidenceHash,
+        PreviousHash = PreviousHash,
+        Hash = Hash,
+    }.ToCanonicalForm();
 
     /// <summary>From the fields, not from <see cref="Hash"/>: a stored entry is intact when both agree.</summary>
     public byte[] ComputeHash() => SHA256.HashData(Encoding.UTF8.GetBytes(ToCanonicalForm()));

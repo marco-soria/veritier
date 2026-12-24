@@ -3,6 +3,7 @@ import { PrepareRoutes } from './access/PrepareRoutes.tsx';
 import { SignedInRoutes } from './access/SignedInRoutes.tsx';
 import { Layout } from './layout/Layout.tsx';
 import { AccessPage } from './pages/AccessPage.tsx';
+import { AuditPage } from './pages/AuditPage.tsx';
 import { CasePage } from './pages/CasePage.tsx';
 import { CasesPage } from './pages/CasesPage.tsx';
 import { CustomerFilePage } from './pages/CustomerFilePage.tsx';
@@ -35,6 +36,7 @@ export function App() {
           <Route path="screening-lists" element={<ScreeningListsPage />} />
           <Route path="screening-lists/:id" element={<ScreeningListPage />} />
           <Route path="risk-policy" element={<RiskPolicyPage />} />
+          <Route path="audit" element={<AuditPage />} />
           <Route path="access" element={<AccessPage />} />
         </Route>
         <Route path="privacy" element={<PrivacyPage />} />

@@ -1,6 +1,7 @@
 # ADR-0002: CQRS at the port level with EF Core, and no messaging
 
-- Status: Accepted
+- Status: Accepted; two queries load aggregates, `decision-options`
+  ([ADR-0017](0017-decisions-and-four-eyes.md)) and the audit check ([ADR-0018](0018-checking-the-audit-trail.md)), and no others
 - Date: 2026-12-22
 
 ## Context

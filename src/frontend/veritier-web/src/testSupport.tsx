@@ -33,13 +33,25 @@ export function renderApp(path: string, overrides: Partial<AuthSession> = {}) {
 
 type Answer = Response | Promise<Response> | (() => Promise<Response>);
 
-/** Answers the requests in this order. */
+/** Answers the requests in this order. The history of a file is apart: every page of a file asks for it. */
 export function answers(...responses: Answer[]) {
+  return answersWithHistory([], ...responses);
+}
+
+export function answersWithHistory(history: Answer[], ...responses: Answer[]) {
+  const timeline = inOrder(history.length > 0 ? history : [Response.json({ items: [], next: null })]);
+  const fetchMock = inOrder(responses);
+  vi.stubGlobal('fetch', (...[path, init]: Parameters<typeof fetch>) =>
+    typeof path === 'string' && path.includes('/timeline') ? timeline(path, init) : fetchMock(path, init),
+  );
+  return fetchMock;
+}
+
+function inOrder(responses: Answer[]) {
   const fetchMock = vi.fn<typeof fetch>();
   for (const response of responses) {
     fetchMock.mockImplementationOnce(typeof response === 'function' ? response : () => Promise.resolve(response));
   }
-  vi.stubGlobal('fetch', fetchMock);
   return fetchMock;
 }
 
@@ -292,4 +304,39 @@ export const screeningEntry = {
   otherNames: ['Zorvan Bestrane'],
   dateOfBirth: '1960-05-06',
   nationalities: ['PE', 'CL'],
+};
+
+export const auditEntry = {
+  sequence: 3,
+  time: '2026-12-23T10:00:00+00:00',
+  by: 'SomebodyElse',
+  roles: ['Analyst'],
+  action: 'CustomerFileSubmitted' as string | null,
+  stateBefore: 'Draft' as string | null,
+  stateAfter: 'Submitted' as string | null,
+  listVersion: 1 as number | null,
+  policyVersion: 1 as number | null,
+  hash: 'b'.repeat(64),
+  subject: 'CustomerFile' as string | null,
+  subjectId: fileId,
+};
+
+export const auditGroups = [
+  'StoredValues',
+  'Chain',
+  'Assessments',
+  'Cases',
+  'Decisions',
+  'FileStates',
+  'Preparers',
+  'FourEyes',
+].map((group) => ({ group, failures: 0, notChecked: 0 }));
+
+export const auditReport = {
+  ranAt: '2026-12-23T12:00:00+00:00',
+  counts: { entries: 15, files: 2, assessments: 3, cases: 2, decisions: 1 },
+  groups: auditGroups,
+  failureCount: 0,
+  failures: [] as object[],
+  head: { sequence: 15, hash: 'a'.repeat(64) },
 };

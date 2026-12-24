@@ -36,6 +36,9 @@ The reasons are in ADR-0007 and ADR-0011.
   values that this release writes. Never put a search term there.
 - What a user can decide, the reasons, the statement and the next review date come from `decision-options`. The page repeats no
   rule; it owns the wording, in `src/customerFiles/decisionWords.ts`.
+- The wording of audit actions, groups and failures is in `src/customerFiles/labels.ts`. Something unknown is "changed, or written by a
+  newer release". "Everything matches." needs no failure **and** nothing left unchecked (ADR-0018).
+- The header must work without the access: read it there with `useKnownAccess()`.
 - Lists with pages use `src/components/PagedList.tsx`.
 - A title never has personal data: give `PageHeading` a `title` when its heading does.
 - One `PageHeading` per page: it sets the title and takes the focus. Use landmarks, real buttons and links, a visible

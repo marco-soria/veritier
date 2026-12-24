@@ -1,6 +1,6 @@
 # ADR-0017: Decisions and four-eyes
 
-- Status: Accepted
+- Status: Accepted; the steps of the check are in [ADR-0018](0018-checking-the-audit-trail.md)
 - Date: 2026-12-23
 
 ## Context
@@ -42,28 +42,18 @@ mistake in a file must be correctable, and whoever checks later must be able to 
    entry and the finding, and says why.
 9. **Whoever decides sees the findings.** The section "Decision" lists them, and nobody can decide while they cannot be loaded.
 
-**The only query that loads aggregates.** `decision-options` loads the file, its newest assessment and run, the list version and the
-cases, without tracking, and returns a read model. It is the only exception to the rule of ADR-0002: a second copy of the
-rule in SQL could disagree with the command. The queue does repeat one part in SQL, "the case is finished or none is needed", to
-find the files; the rule still decides on each one.
+**A query that loads aggregates.** `decision-options` loads the file, its newest assessment and run, the list version and
+the cases, without tracking, and returns a read model. It is an exception to the rule of ADR-0002, and the audit check
+(ADR-0018) is the only other one: a second copy of the rule in SQL could disagree with the command. The queue does repeat
+one part in SQL, "the case is finished or none is needed", to find the files; the rule still decides on each one.
 
 **Audit.** `CustomerFileApproved`, `CustomerFileRejected` and `InformationRequested`, written with the file and the decision in one
 transaction. The entry has the SHA-256 of `veritier-decision-evidence-v1`, written with the rules of ADR-0010. It covers, in this
 order: the ids of the decision, the file and the assessment; the kind; the reason; the statement; who; when; the next review
 date. The audit format stays at 2.
 
-**How to check it**, after steps 1 to 8 of [ADR-0016](0016-review-cases.md):
-
-9. For each decision, compute the evidence with `DecisionEvidence.ComputeHash` and find the entry of its action and file with the
-   same hash. Then the other way round. The actor and the time of the entry are those of the decision.
-10. The state of each file follows from its newest assessment and the decision on it, and equals the one in its last entry.
-    Its next review date is the one of that decision, or none.
-11. **Four-eyes:** nobody who created, edited or submitted a file, or started or finished one of its cases, decided on it
-    later. This is proven from the trail **plus the link from a case to its file**, because an entry of a case does not name
-    the file. The link counts only when the evidence of the submission and of the finished case covers it. A case that somebody
-    worked on, without a link that can be verified, is a failure: it may have been moved or deleted.
-
-`AuditCheck` in the integration tests does all eleven. The check that an Admin runs comes in Brief #12.
+**How to check it:** ADR-0018 has the steps, which replace the ones that were here. Four-eyes is proven from the trail **plus the link
+from a case to its file**, because an entry of a case does not name the file.
 
 ## Consequences
 - With two analysts and one reviewer, every file can be decided if the reviewer neither prepares files nor works on cases.

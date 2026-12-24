@@ -1,6 +1,6 @@
 # ADR-0016: Review cases
 
-- Status: Accepted
+- Status: Accepted; the steps of the check are in [ADR-0018](0018-checking-the-audit-trail.md)
 - Date: 2026-12-23
 
 ## Context
@@ -49,15 +49,7 @@ ADR-0010. It covers, in this order: the ids of the case, the file and the assess
 and when; who finished it and when; the number of findings; and each finding in the order of its reference, with the
 reference, the finding and the reason. The state and the version are left out, because they move on.
 
-**How to check it**, after steps 1 to 5 of [ADR-0014](0014-audit-format-2-and-evidence.md):
-
-6. For each finished case, compute the evidence with `ReviewCaseEvidence.ComputeHash` and find the `ReviewCaseFinished`
-   entry of that case with the same hash. Then the other way round.
-7. Every assessment that needs a case has one, and no other has.
-8. For each case, compare the state with its last entry, and the opening, the starter, the finisher and the outcome with
-   the entries of those actions.
-
-ADR-0017 adds steps 9 to 11 for decisions, and `AuditCheck` in the integration tests does all of them. The check that an Admin runs comes in Brief #12.
+**How to check it:** ADR-0018 has the steps, which replace the ones that were here.
 
 ## Consequences
 - Whoever starts or finishes a case cannot decide on it (`HasWorked`). A reviewer who starts one by mistake loses it, so

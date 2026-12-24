@@ -20,6 +20,10 @@ The dependency rules are in `AGENTS.md`; the reasons are in ADR-0001 and ADR-000
 - A change that can change a name score raises `NameMatching.RuleVersion` and updates ADR-0012.
 - A change to a weight, a band or a rule raises `RiskPolicy.Version` and updates ADR-0013.
 - A new field in an audit entry or in the evidence needs a new format version (ADR-0010, ADR-0014).
+- `AuditCheck` is the only copy of the steps of ADR-0018. A failure has a code, an id or a sequence, never a value. A step that cannot
+  check a row counts it, and some step has a failure for the cause.
+- A new table or stored value that explains a decision needs a step in `AuditCheck`. A change to `ReviewCase.IsNeeded` needs a
+  version first (VT-R-028).
 - Names on a screening list are personal data too: a fault of the source is reported by reference, never by name.
 - Take the time from `TimeProvider` or the clock port. Never call `DateTime.UtcNow` or `DateTimeOffset.UtcNow`.
 - Keep domain services deterministic: the same file, list version and policy version always give the same result. No

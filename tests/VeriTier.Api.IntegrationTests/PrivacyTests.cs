@@ -317,6 +317,50 @@ public sealed class PrivacyTests(PostgresFixture postgres)
         }
     }
 
+    /// <summary>Somebody wrote a name where a closed list belongs. EF Core would repeat it in the log when it cannot convert it.</summary>
+    [Fact]
+    public async Task Audit_PersonalValuesInTheWrongColumns_LeaveNoneInLogsOrAnswers()
+    {
+        var database = await postgres.CreateDatabaseAsync();
+        using var output = new CapturedOutput();
+        await using var factory = Factory(output, database);
+        factory.UseKestrel(0);
+        using var admin = factory.CreateClient().WithToken(TestTokens.Create(roles: ["Admin", "Analyst"], extraClaims: PersonalClaims()));
+        await AuditScene.SendAsync(admin, HttpMethod.Post, "/api/v1/screening-lists", new { edition = "2026-12" }, 201);
+        var file = (string?)(await AuditScene.SendAsync(admin, HttpMethod.Post, AuditScene.Files, AuditScene.Body("ZZ000001"), 201))["id"];
+        await AuditScene.SendAsync(admin, HttpMethod.Post, $"{AuditScene.Files}/{file}/submission", new { version = 1 }, 200);
+        await Database.ExecuteAsync(database, """
+            SET session_replication_role = replica;
+            UPDATE customer_files SET status = 'Quiladran', occupation = 'Quiladran', nationality = 'QX';
+            UPDATE risk_assessments SET tier = 'Quiladran', rules = '{Quiladran}';
+            UPDATE risk_contributions SET factor = 'Quiladran', value = 'Quiladran';
+            UPDATE review_cases SET status = 'Quiladran';
+            UPDATE audit_entries SET action = 'Quiladran', state_after = 'Quiladran', state_before = 'Quiladran', entity_type = 'Quiladran',
+                actor_roles = 'Quiladran' WHERE sequence > 1
+            """);
+
+        foreach (var (method, path, body) in new (HttpMethod, string, object?)[]
+        {
+            (HttpMethod.Post, "/api/v1/audit/check", null),
+            (HttpMethod.Post, "/api/v1/audit/check", new { sequence = 1, hash = "Quiladran" }),
+            (HttpMethod.Post, "/api/v1/audit/check", new { sequence = "Quiladran" }),
+            (HttpMethod.Get, "/api/v1/audit/entries", null),
+            (HttpMethod.Get, $"{AuditScene.Files}/{file}/timeline", null),
+        })
+        {
+            using var request = new HttpRequestMessage(method, path) { Content = body is null ? null : JsonContent.Create(body) };
+            using var response = await admin.SendAsync(request, _cancellationToken);
+            Assert.True((int)response.StatusCode is 200 or 400, $"{path}: {response.StatusCode}");
+            output.Entries.Enqueue($"response:{response.Headers}{await response.Content.ReadAsStringAsync(_cancellationToken)}");
+        }
+
+        await factory.DisposeAsync();
+
+        Assert.Contains(output.Entries, entry => entry.Contains("unreadable_value", StringComparison.Ordinal));
+        Assert.Contains(output.Entries, entry => entry.StartsWith("trace:", StringComparison.Ordinal));
+        Assert.Empty(output.Leaks(["Quiladran", "Wexustra", "QX", "1990-02-03", "ZZ000001"]));
+    }
+
     [Fact]
     public async Task Seed_CompleteStoppedAndRefused_LeavesNoCustomerInItsOutputOrLogs()
     {

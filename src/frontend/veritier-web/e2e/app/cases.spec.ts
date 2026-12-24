@@ -1,5 +1,15 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { check, newDocumentNumber, secondAnalyst, signInAs, tabTo, type syntheticFile } from './support.ts';
+import {
+  check,
+  find,
+  hits,
+  newDocumentNumber,
+  secondAnalyst,
+  signInAs,
+  start,
+  tabTo,
+  type syntheticFile,
+} from './support.ts';
 
 /** PEP-0033 of the edition with its own values, and the second name of PEP-0004, which has no nationality. */
 const strong = { givenName: 'Velumeplo', familyName: 'Oskustra', dateOfBirth: '1964-05-28', nationality: 'PE' };
@@ -8,30 +18,6 @@ const weak = { givenName: 'Quiladran', familyName: 'Wexustra-Besomiro' };
 /** Submitted by the second analyst. */
 const submitted = async (request: APIRequestContext, change: Partial<ReturnType<typeof syntheticFile>>) =>
   (await secondAnalyst(request)).submit({ ...change, documentNumber: newDocumentNumber() });
-
-const hits = (page: Page) => page.getByRole('radiogroup');
-
-async function start(page: Page) {
-  await page.getByRole('button', { name: 'Start the case' }).click();
-  const question = page.getByRole('group', { name: 'Start this case?' });
-  await expect(question).toBeFocused();
-  await expect(question).toContainText('Whoever works on a case cannot decide on it later.');
-  await question.getByRole('button', { name: 'Yes, start it' }).click();
-  await expect(page.getByText(/^You started the case/)).toBeFocused();
-}
-
-/** The same answer for every hit. */
-async function find(page: Page, finding: string, reason?: string) {
-  await expect(hits(page).first()).toBeVisible();
-  for (const hit of await hits(page).all()) {
-    await hit.getByRole('radio', { name: finding }).check();
-  }
-  if (reason) {
-    for (const select of await page.getByRole('combobox').all()) {
-      await select.selectOption(reason);
-    }
-  }
-}
 
 async function finish(page: Page, confirm: string) {
   await page.getByRole('button', { name: 'Finish the case' }).click();

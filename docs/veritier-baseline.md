@@ -18,8 +18,8 @@ operated system. It complements the other two apps:
 | --- | --- | --- |
 | Analyst | Create and edit customer files, run screening, work cases (say what each hit is; Domain dismisses or escalates), decide on Simplified and Standard files whose case was not escalated: approve, reject or request information | Decide on an Enhanced file or an escalated case; decide on a file they prepared or whose case they worked |
 | Reviewer | Everything an analyst can, plus decide on escalated cases and Enhanced files | Decide on a file they prepared or whose case they worked (four-eyes) |
-| Admin | Publish screening-list versions (the risk policy is code, ADR-0013), run retention, see the audit trail of everything | Change or delete audit entries (nobody can) |
-| Guest (signed in, no app role) | Read the seeded synthetic data | Change anything |
+| Admin | Publish screening-list versions (the risk policy is code, ADR-0013), run retention, read the whole audit trail and check it (ADR-0018) | Change or delete audit entries (nobody can) |
+| Guest (signed in, no app role) | Read the seeded synthetic data and the history of each file | Change anything |
 
 ## 3. Domain glossary
 - **Customer file**: an individual's onboarding record. States: `Draft → Submitted → Approved | Rejected |
@@ -113,11 +113,14 @@ Decisions and four-eyes (ADR-0004, ADR-0017)
 
 Audit trail
 - Append-only table; triggers reject UPDATE, DELETE and TRUNCATE. Each entry stores the previous entry's SHA-256 and its
-  own, both over the canonical form (hash chain, ADR-0010), checked by an admin endpoint (Phase 3) and a test.
+  own, both over the canonical form (hash chain, ADR-0010).
 - The entry of a submission has the list version, the policy version and a hash of the run and the assessment (ADR-0014).
   The entry of a finished case has a hash of the case and its findings (ADR-0016), and the entry of a decision one of the
   decision (ADR-0017).
-  The check also compares the tier and the points on the file with its newest assessment.
+- An Admin checks the trail against the rest of the database, in one snapshot (ADR-0018). The result has the head, the last sequence
+  and its hash. Kept outside the system, it proves later that no entry up to it was removed.
+- The check does not see a change of the personal or declared data of a file, of its times or its version, or of a published list.
+- Everyone signed in reads the history of a file, without user ids and hashes. Only an Admin reads the whole trail.
 
 Retention (Phase 4)
 - Rejected files: personal fields erased (pseudonymized) after a configurable period; approved files: after the
@@ -129,6 +132,8 @@ Retention (Phase 4)
 - API memory within 512m on the VPS; p95 under 300 ms for queue queries with the seed size (measure, do not guess).
   Measured on 2026-12-23 with the 200 demo files, one request after another, Release build on a development machine: the
   list has a p50 of 1.4 ms and a p95 of 2.0 ms; with a filter, at most 1.4 and 2.2 ms. Not a load test.
+  The audit check on a database of 20,000 files that is in use: 246 MiB at most for one check, 418 MiB for checks without a pause
+  (ADR-0018).
 - Rate limits on by default; request size limits; ProblemDetails without personal values.
 - Accessibility: keyboard navigation and labelled form controls in the SPA (checked by an axe test in E2E).
 - Seed tool: deterministic (fixed random seed), produces 200 customers, 40 of them with a known hit (ADR-0015).
@@ -152,7 +157,7 @@ Retention (Phase 4)
 | 0 | Scope, ADRs 0001–0005, open questions answered, Entra roles and redirect URIs ready | Decisions delta merged with Brief #01 |
 | 1 | Deployable walking skeleton: Briefs #01–#04, then first deploy (`add-app.md` Part B) | `verify-release` passes on `veritier.marcosoria.dev`; backup, freshness, restore drill and monitor done |
 | 2 | Onboarding + screening + risk scoring | A seeded file goes Draft → Submitted → assessed with tier and hits, all audited. Met on 2026-12-23: `PhaseGateTests` and `e2e/seeded/phaseGate.spec.ts` |
-| 3 | Cases, four-eyes decisions, audit timeline and hash-chain check | Reviewer approves an EDD file; self-approval refused (API + E2E) |
+| 3 | Cases, four-eyes decisions, audit timeline and hash-chain check | Reviewer approves an EDD file; self-approval refused (API + E2E). Met on 2026-12-23: `PhaseGateTests` and `e2e/seeded/phaseGate.spec.ts` |
 | 4 | Periodic review queue, re-screening on a new list version, retention and erasure | Erasure test proves personal fields are gone and the audit chain still verifies |
 | 5 | Polish: README, videos, release `v1.0.0`, interview notes | Release tagged; videos linked |
 
