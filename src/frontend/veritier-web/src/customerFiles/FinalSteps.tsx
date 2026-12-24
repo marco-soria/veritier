@@ -6,6 +6,7 @@ import { endRelationship, eraseDraft, type FinalStepFailure } from '../api/reten
 import type { ReviewOptions } from '../api/reviews.ts';
 import { useAuthSession } from '../auth/AuthSession.ts';
 import { LoadStatus } from '../components/LoadStatus.tsx';
+import { MayBeYours } from '../components/MayBeYours.tsx';
 import { TwoSteps } from '../components/TwoSteps.tsx';
 import { Button } from '../components/ui/Button.tsx';
 import { Message } from '../components/ui/Message.tsx';
@@ -245,6 +246,7 @@ function Problem(props: ProblemProps) {
   return (
     <Message ref={message} tabIndex={-1} tone="danger">
       <InWords {...props} />
+      <MayBeYours failure={props.failure} />
     </Message>
   );
 }

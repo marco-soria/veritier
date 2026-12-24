@@ -4,6 +4,7 @@ import type { ApiFailure } from '../api/client.ts';
 import { submitCustomerFile, type CustomerFile, type SubmitFailure } from '../api/customerFiles.ts';
 import { useAuthSession } from '../auth/AuthSession.ts';
 import { LoadStatus } from '../components/LoadStatus.tsx';
+import { MayBeYours } from '../components/MayBeYours.tsx';
 import { TwoSteps } from '../components/TwoSteps.tsx';
 import { Button } from '../components/ui/Button.tsx';
 import { Message } from '../components/ui/Message.tsx';
@@ -81,6 +82,7 @@ function SubmitProblem({ failure, onLoadCurrent, onRetry }: SubmitProblemProps) 
   return (
     <Message ref={message} tabIndex={-1} tone="danger">
       <Explanation failure={failure} onLoadCurrent={onLoadCurrent} onRetry={onRetry} />
+      <MayBeYours failure={failure} />
     </Message>
   );
 }

@@ -93,6 +93,8 @@ function problem(result: Exclude<ApiResult<AuditReport, CheckFailure>, { kind: '
       return 'Another check is running. Wait a moment and try again.';
     case 'invalidHead':
       return 'The check did not run: the kept head is not valid.';
+    case 'unavailable':
+      return 'VeriTier cannot be reached now. The check changes nothing, so you can run it again.';
     default:
       return messageFor(result, 'The check gave no usable answer. Try again.');
   }

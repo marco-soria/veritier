@@ -127,7 +127,7 @@ describe('the form', () => {
     [() => new Response(null, { status: 429, headers: { 'Retry-After': '9' } }), /Try again in 9 s/],
     [() => problem(500, { title: 'Text from the server' }), /no usable answer/],
     [() => Response.json({ id: 'broken' }), /no usable answer/],
-    [() => () => Promise.reject(new TypeError('offline')), /no usable answer/],
+    [() => () => Promise.reject(new TypeError('offline')), /cannot be reached now. It may have been saved/],
     [() => problem(404, { code: 'customer_file_not_found' }), /does not exist any more/],
     [() => problem(409, { code: 'duplicate_document', existingId: fileId }), /already has a customer file/],
     [() => problem(409, { code: 'stale_version' }), /Somebody changed it/],
@@ -140,6 +140,27 @@ describe('the form', () => {
     expect((await screen.findByText(message)).closest('[tabindex="-1"]')).toHaveFocus();
     expect(screen.queryByText(/Text from the server/)).not.toBeInTheDocument();
     expectTyped();
+  });
+
+  it('says that the change in the way may be the one whose answer was lost', async () => {
+    const duplicate = () => problem(409, { code: 'duplicate_document', existingId: fileId });
+    const { fetchMock } = await openNew(problem(503, { code: 'unavailable' }), duplicate(), duplicate());
+    await type();
+    await save();
+    await screen.findByText(/It may have been saved/);
+    expectTyped();
+    await settled();
+    // A write is never sent by itself.
+    const sent = fetchMock.mock.calls.length;
+
+    await save();
+    expect(await screen.findByText(/^It may be your own change/)).toBeVisible();
+    expect(fetchMock).toHaveBeenCalledTimes(sent + 1);
+
+    // The next one has nothing to do with it.
+    await save();
+    await settled();
+    expect(screen.queryByText(/^It may be your own change/)).not.toBeInTheDocument();
   });
 
   it('links to the file that has the document', async () => {

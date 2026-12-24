@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { ApiFailure, ApiResult, GetAccessToken, NotFound } from '../api/client.ts';
+import { useOutage } from '../api/outage.ts';
 import { useAuthSession } from '../auth/AuthSession.ts';
 import { LoadStatus } from './LoadStatus.tsx';
 import { Button } from './ui/Button.tsx';
@@ -32,6 +33,7 @@ export function PagedList<T>({ firstPage, loadPage, one, many, renderItem, onSho
   const [isLoading, setIsLoading] = useState(false);
   const [failure, setFailure] = useState<ApiFailure | null>(null);
   const [added, setAdded] = useState(0);
+  const isOutage = useOutage() !== 'none';
   const request = useRef<AbortController>(null);
   const end = useRef<HTMLParagraphElement>(null);
   const hasEnded = added > 0 && next === null;
@@ -77,7 +79,7 @@ export function PagedList<T>({ firstPage, loadPage, one, many, renderItem, onSho
   return (
     <>
       <ul className="divide-y divide-line border-y border-line">{items.map(renderItem)}</ul>
-      <p role="status">{isLoading && `Loading more ${many}…`}</p>
+      <p role="status">{isLoading && !isOutage && `Loading more ${many}…`}</p>
       {/* Announced here only when nothing else says it. */}
       <p role={onShown ? undefined : 'status'}>
         {added > 0 && `${added.toString()} more ${added === 1 ? one : many} shown.`}

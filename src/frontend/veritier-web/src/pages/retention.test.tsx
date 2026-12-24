@@ -113,12 +113,12 @@ describe('the page "Retention"', () => {
     expect(screen.getByText('7 days after the rejection, 1 due now')).toBeVisible();
   });
 
-  it('stops at a failure and can go on from the start', async () => {
+  it('stops at a failure and goes on where it stopped, when the user says so', async () => {
     const fetchMock = answers(
       accessOf('Admin'),
       Response.json(status(2)),
       Response.json(progress(1, { next: 'cursor', left: 1 })),
-      Response.error(),
+      new Response(null, { status: 503 }),
       Response.json(status(1)),
       Response.json(progress(1)),
       Response.json(status(0)),
@@ -129,10 +129,14 @@ describe('the page "Retention"', () => {
     await click('Yes, erase them');
 
     expect(await screen.findByText('The run stopped. 1 file erased.')).toBeVisible();
-    await click('Try again');
+    expect(screen.getByText(/more files may be erased already/)).toBeVisible();
+    await settled();
+    expect(posts(fetchMock)).toHaveLength(2);
+    await click('Continue');
 
-    expect(await screen.findByText('The run is complete. 1 file erased.')).toBeVisible();
-    expect(posts(fetchMock)).toEqual([{ after: null }, { after: 'cursor' }, { after: null }]);
+    // The answer that was lost had files too.
+    expect(await screen.findByText('The run is complete. At least 2 files erased.')).toBeVisible();
+    expect(posts(fetchMock)).toEqual([{ after: null }, { after: 'cursor' }, { after: 'cursor' }]);
   });
 
   it('runs the cleanup again although nothing is due', async () => {

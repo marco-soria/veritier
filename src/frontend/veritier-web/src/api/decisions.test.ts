@@ -49,7 +49,7 @@ describe('the options and the decisions of a file', () => {
     const fetchMock = answers(
       Response.json({ options: possibleDecisions }),
       Response.json({ items: [pastDecision] }),
-      new Response(null, { status: 404 }),
+      Response.json({ traceId: 'synthetic' }, { status: 404 }),
     );
 
     expect(await getDecisionOptions(fileId, token)).toEqual({ kind: 'ok', value: possibleDecisions });

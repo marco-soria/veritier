@@ -6,6 +6,7 @@ import type { CustomerFile } from '../api/customerFiles.ts';
 import { startReview, type ListComparison, type ReviewOptions, type StartReviewFailure } from '../api/reviews.ts';
 import { useAuthSession } from '../auth/AuthSession.ts';
 import { LoadStatus } from '../components/LoadStatus.tsx';
+import { MayBeYours } from '../components/MayBeYours.tsx';
 import { Time } from '../components/Time.tsx';
 import { TwoSteps } from '../components/TwoSteps.tsx';
 import { Button } from '../components/ui/Button.tsx';
@@ -229,6 +230,7 @@ function StartProblem(props: StartProblemProps) {
   return (
     <Message ref={message} tabIndex={-1} tone="danger">
       <Explanation {...props} />
+      <MayBeYours failure={props.failure} />
     </Message>
   );
 }

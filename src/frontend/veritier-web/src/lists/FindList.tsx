@@ -122,7 +122,7 @@ export function FindList<T>({
     }),
     [criteria, loadPage],
   );
-  const [loaded, reload] = useLoad<{ criteria: string; result: ListResult<T> }>(loadFirstPage);
+  const [loaded, reload, refresh] = useLoad<{ criteria: string; result: ListResult<T> }>(loadFirstPage);
   const result = loaded?.criteria === criteria ? loaded.result : null;
   const page = result?.kind === 'ok' ? result.value : null;
   const invalid = result?.kind === 'invalidFields' ? result : null;
@@ -131,7 +131,7 @@ export function FindList<T>({
     // The control that had the focus can go away. Without a focused field a phone also closes its keyboard over the results.
     apply.current?.focus();
     if (nextText === text && nextQuery === query) {
-      reload();
+      refresh();
       return;
     }
 

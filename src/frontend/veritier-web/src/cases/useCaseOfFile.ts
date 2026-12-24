@@ -46,7 +46,8 @@ export function useCaseOfFile({ id, status: currentStatus }: CustomerFile) {
     },
     [id, status],
   );
-  return useLoad(load);
+  const [result, reload] = useLoad(load);
+  return [result, reload] as const;
 }
 
 async function loadHits(caseId: string, getAccessToken: GetAccessToken, signal: AbortSignal) {

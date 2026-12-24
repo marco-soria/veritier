@@ -6,6 +6,7 @@ import { compareApprovedFiles, getComparisonStatus, type ComparisonStatus, type 
 import { useLoad } from '../api/useLoad.ts';
 import { useAuthSession } from '../auth/AuthSession.ts';
 import { LoadStatus } from '../components/LoadStatus.tsx';
+import { RunStop } from '../components/RunStop.tsx';
 import { Button } from '../components/ui/Button.tsx';
 import { Message } from '../components/ui/Message.tsx';
 
@@ -17,6 +18,8 @@ interface Run {
   left: number;
   /** Null while it runs. */
   end: 'done' | 'noProgress' | ApiFailure | ListChanged | null;
+  /** The files of an answer that was lost are not in the sums. */
+  hasLostAnswer: boolean;
 }
 
 const files = (count: number) => `${count.toString()} approved ${count === 1 ? 'file' : 'files'}`;
@@ -40,17 +43,18 @@ export function CompareWithList({ onCompared }: { onCompared: () => void }) {
     };
   }, []);
 
-  const start = async (listNumber: number, notCompared: number) => {
-    let current: Run = { listNumber, compared: 0, withNewHits: 0, left: notCompared, end: null };
+  /** From the start, or on from where a run stopped. */
+  const go = async (from: Run) => {
+    let current: Run = { ...from, end: null };
     setRun(current);
     while (current.end === null) {
-      const answer = await compareApprovedFiles(listNumber, getAccessToken);
+      const answer = await compareApprovedFiles(current.listNumber, getAccessToken);
       if (isGone.current) {
         return;
       }
 
       if (answer.kind !== 'ok') {
-        current = { ...current, end: answer };
+        current = { ...current, end: answer, hasLostAnswer: current.hasLostAnswer || answer.kind === 'unavailable' };
       } else {
         const { compared, withNewHits, left } = answer.value;
         // Without this, a file that cannot be saved would repeat the request for ever.
@@ -75,9 +79,7 @@ export function CompareWithList({ onCompared }: { onCompared: () => void }) {
   const isRunning = run?.end === null;
   return (
     <section aria-label="Comparison with the active screening list" className="space-y-4">
-      {run && (
-        <RunMessage run={run} onRetry={() => status?.listNumber && void start(status.listNumber, status.notCompared)} />
-      )}
+      {run && <RunMessage run={run} onContinue={() => void go(run)} />}
       {!isRunning && (
         <>
           <LoadStatus
@@ -90,7 +92,16 @@ export function CompareWithList({ onCompared }: { onCompared: () => void }) {
             <Status
               status={status}
               listNumber={status.listNumber}
-              onStart={(listNumber) => void start(listNumber, status.notCompared)}
+              onStart={(listNumber) =>
+                void go({
+                  listNumber,
+                  compared: 0,
+                  withNewHits: 0,
+                  left: status.notCompared,
+                  end: null,
+                  hasLostAnswer: false,
+                })
+              }
             />
           )}
         </>
@@ -146,14 +157,14 @@ function Status({ status: { notCompared, withNewHits }, listNumber, onStart }: S
 }
 
 /** It has the focus when the run starts and when it ends. In between only the text changes, or a screen reader would never stop. */
-function RunMessage({ run, onRetry }: { run: Run; onRetry: () => void }) {
+function RunMessage({ run, onContinue }: { run: Run; onContinue: () => void }) {
   const message = useRef<HTMLDivElement>(null);
   const isRunning = run.end === null;
   useEffect(() => {
     message.current?.focus();
   }, [isRunning]);
 
-  const { listNumber, compared, withNewHits, left, end } = run;
+  const { listNumber, compared, withNewHits, left, end, hasLostAnswer } = run;
   const sum = `${files(compared)} compared with version ${listNumber.toString()}, ${withNewHits.toString()} with new hits.`;
   return (
     <Message ref={message} tabIndex={-1} tone={isRunning || end === 'done' ? 'info' : 'danger'}>
@@ -165,7 +176,12 @@ function RunMessage({ run, onRetry }: { run: Run; onRetry: () => void }) {
           <p>You can leave this page: what was compared is saved, and the rest can be compared later.</p>
         </>
       )}
-      {end === 'done' && <p>The comparison is complete. {sum}</p>}
+      {end === 'done' && (
+        <p>
+          The comparison is complete. {hasLostAnswer && 'At least '}
+          {sum}
+        </p>
+      )}
       {end !== null && end !== 'done' && (
         <>
           <p>The comparison stopped. {sum}</p>
@@ -174,7 +190,7 @@ function RunMessage({ run, onRetry }: { run: Run; onRetry: () => void }) {
           ) : end.kind === 'listChanged' ? (
             <p>Another list version is active now, so the files have to be compared with that one.</p>
           ) : (
-            <LoadStatus result={end} loading="" error="There was no usable answer." onRetry={onRetry} />
+            <RunStop end={end} what="compared" onContinue={onContinue} />
           )}
         </>
       )}

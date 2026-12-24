@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { WorkFailure } from '../api/cases.ts';
 import type { ApiFailure } from '../api/client.ts';
 import { LoadStatus } from '../components/LoadStatus.tsx';
+import { MayBeYours } from '../components/MayBeYours.tsx';
 import { Button } from '../components/ui/Button.tsx';
 import { Message } from '../components/ui/Message.tsx';
 
@@ -26,6 +27,7 @@ export function WorkProblem(props: WorkProblemProps) {
   return (
     <Message ref={message} tabIndex={-1} tone="danger">
       <Reason {...props} />
+      <MayBeYours failure={props.failure} />
     </Message>
   );
 }

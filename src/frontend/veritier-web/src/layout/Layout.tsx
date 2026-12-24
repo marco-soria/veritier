@@ -1,6 +1,7 @@
 import { Link, NavLink, Outlet } from 'react-router';
 import { canReadAudit, canRunRetention, MyAccessProvider, useKnownAccess } from '../access/MyAccess.tsx';
 import { useAuthSession } from '../auth/AuthSession.ts';
+import { OutageMessage } from '../components/OutageMessage.tsx';
 import { Button } from '../components/ui/Button.tsx';
 import { Monogram } from './Monogram.tsx';
 import { ThemeButton } from './ThemeButton.tsx';
@@ -57,6 +58,7 @@ export function Layout() {
         </div>
       </header>
       <main>
+        <OutageMessage />
         <Outlet />
       </main>
       <footer className="mx-auto mt-8 max-w-4xl space-y-2 border-t border-line p-4 text-ink-muted">

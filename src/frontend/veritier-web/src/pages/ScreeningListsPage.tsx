@@ -13,6 +13,7 @@ import {
 import { useLoad } from '../api/useLoad.ts';
 import { useAuthSession } from '../auth/AuthSession.ts';
 import { LoadStatus } from '../components/LoadStatus.tsx';
+import { MayBeYours } from '../components/MayBeYours.tsx';
 import { Time } from '../components/Time.tsx';
 import { TwoSteps } from '../components/TwoSteps.tsx';
 import { Message } from '../components/ui/Message.tsx';
@@ -187,7 +188,8 @@ function PublishOutcome({ outcome, onRetry }: { outcome: Outcome; onRetry: () =>
     case 'alreadyPublished':
       return (
         <Message ref={message} tabIndex={-1}>
-          This edition was already published. Nothing was changed.
+          <p>This edition was already published. Nothing was changed.</p>
+          <MayBeYours failure={outcome} />
         </Message>
       );
     case 'editionChanged':
