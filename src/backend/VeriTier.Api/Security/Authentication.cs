@@ -16,6 +16,11 @@ internal static class Policies
     /// <summary><see cref="SignedIn"/> and the role Analyst or Reviewer. An Admin without either only reads.</summary>
     public const string WorkCases = "WorkCases";
 
+    /// <summary>
+    /// <see cref="SignedIn"/> and the role Analyst or Reviewer. It checks the role only; the rest is <c>DecisionRule</c>.
+    /// </summary>
+    public const string DecideFiles = "DecideFiles";
+
     /// <summary><see cref="SignedIn"/> and the role Admin.</summary>
     public const string PublishScreeningLists = "PublishScreeningLists";
 }
@@ -79,6 +84,9 @@ internal static class Authentication
                 .RequireAssertion(context => TokenClaims.IsApiUser(context.User)
                     && TokenClaims.ToActor(context.User).Roles.Overlaps([Role.Analyst, Role.Reviewer])))
             .AddPolicy(Policies.WorkCases, policy => policy.Combine(signedIn)
+                .RequireAssertion(context => TokenClaims.IsApiUser(context.User)
+                    && TokenClaims.ToActor(context.User).Roles.Overlaps([Role.Analyst, Role.Reviewer])))
+            .AddPolicy(Policies.DecideFiles, policy => policy.Combine(signedIn)
                 .RequireAssertion(context => TokenClaims.IsApiUser(context.User)
                     && TokenClaims.ToActor(context.User).Roles.Overlaps([Role.Analyst, Role.Reviewer])))
             .AddPolicy(Policies.PublishScreeningLists, policy => policy.Combine(signedIn)
