@@ -141,6 +141,31 @@ public sealed class DemoCustomersTests : IAsyncLifetime
         Assert.Equal(3, tiers.Count);
     }
 
+    /// <summary>What the owner sees after the next edition (brief 15): two files have new hits, and every other one is as it was.</summary>
+    [Fact]
+    public async Task Compare_WithTheNextEdition_GivesOnlyTheTwoPlantedCustomersAnotherResult()
+    {
+        var lists = await DemoList.AllPublishedAsync();
+        var changed = new List<string>();
+        foreach (var customer in _customers)
+        {
+            var file = DemoList.FileOf(customer);
+            var (before, after) = (DemoList.Assess(file, lists[0]).Run, DemoList.Assess(file, lists[1]).Run);
+            var old = before.Hits.ToDictionary(hit => hit.Reference, StringComparer.Ordinal);
+            var entries = lists[0].Entries.ToDictionary(entry => entry.Reference, StringComparer.Ordinal);
+            var now = lists[1].Entries.ToDictionary(entry => entry.Reference, StringComparer.Ordinal);
+            var found = after.Hits
+                .Select(hit => (hit.Reference, hit.Strength, Novelty: FileComparison.NoveltyOf(
+                    entries.GetValueOrDefault(hit.Reference), now[hit.Reference], old.ContainsKey(hit.Reference))))
+                .Where(hit => hit.Novelty != HitNovelty.Known)
+                .Select(hit => $"{customer.Position} {hit.Reference} {hit.Strength} {hit.Novelty}");
+            changed.AddRange(found);
+            Assert.Empty(old.Keys.Except(after.Hits.Select(hit => hit.Reference)));
+        }
+
+        Assert.Equal(["2 PEP-0081 Weak NewEntry", "12 SAN-0019 Strong ChangedEntry"], changed);
+    }
+
     [Fact]
     public void Create_PlantedNames_DifferFromTheirEntryAsTheirVariationSays()
     {

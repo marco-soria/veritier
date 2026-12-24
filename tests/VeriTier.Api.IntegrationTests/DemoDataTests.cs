@@ -73,6 +73,34 @@ public sealed class DemoDataTests(PostgresFixture postgres) : IAsyncLifetime
         Assert.Equal("200,180,451", await CountsAsync());
     }
 
+    /// <summary>The plan is of the oldest version, so another publication neither adds nor misses a customer.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Seed_WithTwoEditions_HasTheSameCustomersAndASecondRunAddsNothing(bool seedBetween)
+    {
+        await PublishAsync();
+        if (seedBetween)
+        {
+            await SeedAsync();
+        }
+
+        await PublishAsync("2026-12-24");
+        var (exitCode, output) = await SeedAsync();
+
+        Assert.Equal(0, exitCode);
+        AssertLines(output, $"Created: {(seedBetween ? 0 : 200)}", "Planted hits found: 40 of 40", "Result: complete",
+            "Screening list version 1, edition 2026-12.", "The active list is version 2, edition 2026-12-24. The plan is of the oldest one.");
+        var counts = await CountsAsync();
+        Assert.StartsWith("200,180,", counts, StringComparison.Ordinal);
+        Assert.Equal(200, await Database.ScalarAsync<long>(_database, "SELECT count(DISTINCT document_fingerprint) FROM customer_files"));
+
+        (exitCode, output) = await SeedAsync();
+        Assert.Equal(0, exitCode);
+        AssertLines(output, "Skipped, already there: 200", "Created: 0", "Submitted: 0", "Planted hits found: 40 of 40", "Result: complete");
+        Assert.Equal(counts, await CountsAsync());
+    }
+
     [Fact]
     public async Task Seed_StoppedBetweenCreatingAndSubmitting_IsCompletedByTheNextRun()
     {
@@ -166,9 +194,9 @@ public sealed class DemoDataTests(PostgresFixture postgres) : IAsyncLifetime
         return (exitCode, output.ToString());
     }
 
-    private async Task PublishAsync()
+    private async Task PublishAsync(string edition = "2026-12")
     {
-        using var response = await _client.PostAsJsonAsync("/api/v1/screening-lists", new { edition = "2026-12" }, _cancellationToken);
+        using var response = await _client.PostAsJsonAsync("/api/v1/screening-lists", new { edition }, _cancellationToken);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
     }
 
@@ -176,7 +204,7 @@ public sealed class DemoDataTests(PostgresFixture postgres) : IAsyncLifetime
     {
         await using var scope = _factory.Services.CreateAsyncScope();
         var queries = scope.ServiceProvider.GetRequiredService<IScreeningListQueries>();
-        var list = (await queries.ListAsync(_cancellationToken))[0];
+        var list = (await queries.ListAsync(_cancellationToken))[^1];
         return DemoCustomers.Create(await queries.ListEntriesAsync(list.Id, null, int.MaxValue, _cancellationToken));
     }
 

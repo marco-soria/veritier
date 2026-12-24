@@ -51,6 +51,7 @@ public sealed class DemoDataSeeder(InDemoScope inScope, TimeProvider clock, Text
     private readonly List<string> _leftAlone = [];
     private readonly List<string> _refused = [];
     private readonly List<string> _missedHits = [];
+    private bool _isPlannedFromActive;
     private int _existing;
     private int _created;
     private int _submitted;
@@ -64,34 +65,43 @@ public sealed class DemoDataSeeder(InDemoScope inScope, TimeProvider clock, Text
     {
         var started = clock.GetTimestamp();
         ScreeningListSummary? list = null;
+        ScreeningListSummary? active = null;
         List<ScreeningEntryItem> entries = [];
         await inScope(async useCases =>
         {
-            // Newest first, and the newest is the active one.
-            if (await useCases.Lists.ExecuteAsync(cancellationToken) is not [var active, ..])
+            // Newest first, and the newest is the active one. The plan depends on every entry, so it comes from the oldest version:
+            // a run after another publication must find the same customers (ADR-0015).
+            var lists = await useCases.Lists.ExecuteAsync(cancellationToken);
+            if (lists.Count == 0)
             {
                 return;
             }
 
-            list = active;
+            (active, list) = (lists[0], lists[^1]);
             string? after = null;
             do
             {
-                var page = (await useCases.Entries.ExecuteAsync(active.Id, after, cancellationToken)).Value;
+                var page = (await useCases.Entries.ExecuteAsync(list.Id, after, cancellationToken)).Value;
                 entries.AddRange(page.Items);
                 after = page.Next;
             }
             while (after is not null);
         });
-        if (list is null)
+        if (list is null || active is null)
         {
             await output.WriteLineAsync("Refused: no screening list is published. An Admin publishes one on the page \"Screening lists\".");
             return false;
         }
 
+        _isPlannedFromActive = list.Id == active.Id;
         var customers = DemoCustomers.Create(entries);
         await output.WriteLineAsync(
             $"{(dryRun ? "Dry run: nothing is written. " : string.Empty)}Screening list version {list.Number}, edition {list.Edition}.");
+        if (!_isPlannedFromActive)
+        {
+            await output.WriteLineAsync($"The active list is version {active.Number}, edition {active.Edition}. The plan is of the oldest one.");
+        }
+
         await output.WriteLineAsync($"Planned: {customers.Count} files, {customers.Count(customer => customer.IsSubmitted)} of them submitted");
         foreach (var group in customers.CountBy(customer => customer.Group).OrderBy(group => group.Key))
         {
@@ -173,10 +183,13 @@ public sealed class DemoDataSeeder(InDemoScope inScope, TimeProvider clock, Text
     private void Count(DemoCustomer customer, Guid fileId, AssessmentDetails assessment)
     {
         _tiers[assessment.Tier] = _tiers.GetValueOrDefault(assessment.Tier) + 1;
-        var strength = (customer.Group == DemoGroup.PlantedSamePerson ? HitStrength.Strong : HitStrength.Weak).ToString();
+        // A later edition can know more about an entry, which makes a weak hit a strong one.
+        string[] strengths = customer.Group == DemoGroup.PlantedSamePerson ? [nameof(HitStrength.Strong)]
+            : _isPlannedFromActive ? [nameof(HitStrength.Weak)]
+            : [nameof(HitStrength.Weak), nameof(HitStrength.Strong)];
         if (customer.PlantedReference is { } planted)
         {
-            if (assessment.Run.Hits.Any(hit => hit.Reference == planted && hit.Strength == strength))
+            if (assessment.Run.Hits.Any(hit => hit.Reference == planted && strengths.Contains(hit.Strength)))
             {
                 _plantedHits++;
             }

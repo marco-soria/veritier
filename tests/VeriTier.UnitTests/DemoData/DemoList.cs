@@ -12,14 +12,14 @@ using VeriTier.Domain.Screening;
 
 namespace VeriTier.UnitTests.DemoData;
 
-/// <summary>The embedded edition as the use cases return it, and as Domain screens against it.</summary>
+/// <summary>The first embedded edition as the use cases return it, and as Domain screens against it.</summary>
 internal static class DemoList
 {
     public static readonly DateTimeOffset Now = new(2026, 12, 23, 10, 0, 0, TimeSpan.Zero);
 
     public static async Task<IReadOnlyList<ScreeningEntryItem>> EntriesAsync() =>
     [
-        .. (await new EmbeddedScreeningListSource().GetEditionAsync(TestContext.Current.CancellationToken)).Entries.Select(entry =>
+        .. (await new EmbeddedScreeningListSource().GetEditionsAsync(TestContext.Current.CancellationToken))[0].Entries.Select(entry =>
             new ScreeningEntryItem
             {
                 Reference = entry.Reference,
@@ -33,15 +33,22 @@ internal static class DemoList
             }),
     ];
 
-    public static async Task<ScreeningListVersion> PublishedAsync()
+    /// <summary>Every edition in its order.</summary>
+    public static async Task<IReadOnlyList<ScreeningListVersion>> AllPublishedAsync()
     {
         var store = new Store();
         var admin = new Actor(new Guid("00000000-0000-4000-8000-0000000000a3"), [Role.Admin]);
-        var result = await new PublishScreeningList(new EmbeddedScreeningListSource(), store, store, new FixedClock())
-            .ExecuteAsync(admin, "2026-12", TestContext.Current.CancellationToken);
-        Assert.Null(result.Failure);
-        return store.List!;
+        foreach (var edition in EmbeddedScreeningListSource.Names)
+        {
+            var result = await new PublishScreeningList(new EmbeddedScreeningListSource(), store, store, new FixedClock())
+                .ExecuteAsync(admin, edition, TestContext.Current.CancellationToken);
+            Assert.Null(result.Failure);
+        }
+
+        return store.Lists;
     }
+
+    public static async Task<ScreeningListVersion> PublishedAsync() => (await AllPublishedAsync())[0];
 
     /// <summary>The file that the use case would save.</summary>
     public static CustomerFile FileOf(DemoCustomer customer)
@@ -66,17 +73,19 @@ internal static class DemoList
 
     private sealed class Store : IScreeningListRepository, IUnitOfWork
     {
-        public ScreeningListVersion? List { get; private set; }
+        public List<ScreeningListVersion> Lists { get; } = [];
 
-        public Task<Guid?> FindIdByEditionAsync(string edition, CancellationToken cancellationToken) => Task.FromResult<Guid?>(null);
+        public Task<Guid?> FindIdByEditionAsync(string edition, CancellationToken cancellationToken) =>
+            Task.FromResult(Lists.Find(list => list.Edition == edition)?.Id);
 
-        public Task<int> GetLastNumberAsync(CancellationToken cancellationToken) => Task.FromResult(0);
+        public Task<int> GetLastNumberAsync(CancellationToken cancellationToken) => Task.FromResult(Lists.Count);
 
-        public Task<ScreeningListVersion?> FindActiveAsync(CancellationToken cancellationToken) => Task.FromResult(List);
+        public Task<ScreeningListVersion?> FindActiveAsync(CancellationToken cancellationToken) => Task.FromResult(Lists.LastOrDefault());
 
-        public Task<ScreeningListVersion?> FindAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(List);
+        public Task<ScreeningListVersion?> FindAsync(Guid id, CancellationToken cancellationToken) =>
+            Task.FromResult(Lists.Find(list => list.Id == id));
 
-        public void Add(ScreeningListVersion list) => List = list;
+        public void Add(ScreeningListVersion list) => Lists.Add(list);
 
         public Task<CommitOutcome> CommitIfAsync(
             Func<CancellationToken, Task<bool>> condition, AuditFact fact, CancellationToken cancellationToken) =>

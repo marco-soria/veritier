@@ -148,7 +148,7 @@ public sealed class PrivacyTests(PostgresFixture postgres)
         await using var factory = Factory(output, database);
         factory.UseKestrel(0);
         using var admin = factory.CreateClient().WithToken(TestTokens.Create(roles: ["Admin"]));
-        var edition = await new EmbeddedScreeningListSource().GetEditionAsync(_cancellationToken);
+        var edition = (await new EmbeddedScreeningListSource().GetEditionsAsync(_cancellationToken))[0];
         var names = edition.Entries.SelectMany(entry => entry.OtherNames.Append(entry.Name)).ToArray();
         var body = $"{{ \"edition\": \"{edition.Edition}\" }}";
 

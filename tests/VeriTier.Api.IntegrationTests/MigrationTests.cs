@@ -54,7 +54,7 @@ public sealed class MigrationTests(PostgresFixture postgres)
 
         await services.MigrateDatabaseAsync(_cancellationToken);
 
-        Assert.EndsWith("_FileReviews", await HistoryRowsAsync(connectionString), StringComparison.Ordinal);
+        Assert.EndsWith("_FileComparisons", await HistoryRowsAsync(connectionString), StringComparison.Ordinal);
         Assert.Equal(
             "audit_entries,customer_file_decisions,customer_file_preparers,customer_files,file_reviews,review_case_findings,review_cases,"
             + "risk_assessments,risk_contributions,screening_entries,screening_lists,screening_run_hits,screening_runs",
