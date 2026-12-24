@@ -39,7 +39,8 @@ internal sealed class RetentionWorld : IAsyncDisposable
 
     public string Database { get; }
 
-    public FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2027, 1, 10, 22, 30, 0, TimeSpan.Zero));
+    /// <summary>Starts two months ago at 22:30: PostgreSQL has the real time, and an erasure must not come after its cleanup.</summary>
+    public FakeTimeProvider Clock { get; } = new(new DateTimeOffset(DateTime.UtcNow.Date.AddDays(-60).AddHours(22.5), TimeSpan.Zero));
 
     public ApiFactory Factory { get; }
 
@@ -91,6 +92,12 @@ internal sealed class RetentionWorld : IAsyncDisposable
         Clock.Advance(TimeSpan.FromMilliseconds(1));
         var body = SyntheticFile.Body(number ?? $"ZZ{++_number:000000}", givenName: given);
         body["familyName"] = family;
+        if (family == "Testperson")
+        {
+            // Another day than the person with hits, so that a search for that day finds only them.
+            body["dateOfBirth"] = "1971-05-06";
+        }
+
         return (Guid)(await PostAsync(Preparer, Files, body, 201))["id"]!;
     }
 

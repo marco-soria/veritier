@@ -1,4 +1,5 @@
 using VeriTier.Domain.CustomerFiles;
+using VeriTier.Domain.Retention;
 
 namespace VeriTier.Application.CustomerFiles;
 
@@ -49,8 +50,17 @@ public sealed class CustomerFileDetails
 
     public required DateTimeOffset UpdatedAt { get; init; }
 
+    /// <summary>The first day on which the file can be erased, in UTC. Null in a state without a period.</summary>
+    public DateOnly? ErasableOn => ErasureRule.DueOn(Enum.Parse<CustomerFileStatus>(Status), UpdatedAt);
+
+    /// <summary>Only of a closed file: the erasure removes it.</summary>
+    public required ClosingItem? Closing { get; init; }
+
+    /// <summary>Only of an erased file.</summary>
+    public required ErasureItem? Erasure { get; init; }
+
     /// <summary>The answer to a command, from the aggregate it saved, which is never an erased file.</summary>
-    internal static CustomerFileDetails From(CustomerFile file) => new()
+    internal static CustomerFileDetails From(CustomerFile file, FileClosure? closure = null) => new()
     {
         Id = file.Id,
         Status = file.Status.ToString(),
@@ -72,7 +82,23 @@ public sealed class CustomerFileDetails
         NextReviewOn = file.NextReviewOn,
         CreatedAt = file.CreatedAt,
         UpdatedAt = file.UpdatedAt,
+        Closing = closure is null ? null : new ClosingItem(closure.Reason.ToString(), closure.ClosedAt),
+        Erasure = null,
     };
+}
+
+public sealed class ClosingItem(string reason, DateTimeOffset closedAt)
+{
+    public string Reason { get; } = reason;
+
+    public DateTimeOffset ClosedAt { get; } = closedAt;
+}
+
+public sealed class ErasureItem(string basis, DateTimeOffset erasedAt)
+{
+    public string Basis { get; } = basis;
+
+    public DateTimeOffset ErasedAt { get; } = erasedAt;
 }
 
 /// <summary>An erased file has no name, tier or points.</summary>

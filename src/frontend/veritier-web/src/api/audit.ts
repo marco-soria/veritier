@@ -67,6 +67,7 @@ export interface AuditReport {
     reviews: number;
     comparisons: number;
     closures: number;
+    erasures: number;
   };
   groups: AuditGroup[];
   failureCount: number;
@@ -115,6 +116,7 @@ const isCounts = (body: unknown): body is AuditReport['counts'] =>
     body.reviews,
     body.comparisons,
     body.closures,
+    body.erasures,
   ].every((count) => isWhole(count));
 
 const isGroup = (body: unknown): body is AuditGroup =>

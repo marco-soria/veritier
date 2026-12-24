@@ -28,6 +28,11 @@ internal static class Problems
         NotApproved => Problem(StatusCodes.Status409Conflict, "The customer file is not approved.", "not_approved"),
         NotClosable => Problem(
             StatusCodes.Status409Conflict, "The relationship with the customer cannot end in this state.", "not_closable"),
+        NotErasable => Problem(
+            StatusCodes.Status409Conflict, "The customer file cannot be erased now.", "not_erasable"),
+        TrailMismatch => Problem(
+            StatusCodes.Status409Conflict, "The customer file does not agree with the audit trail, so nothing was erased.", "trail_mismatch"),
+        NotAdmin => Problem(StatusCodes.Status403Forbidden, "Only an admin can do this.", "not_admin"),
         CaseNotFinished => Problem(
             StatusCodes.Status409Conflict, "The case of the customer file is not finished.", "case_not_finished"),
         ReadOnlyUser => Problem(StatusCodes.Status403Forbidden, "Only an analyst or a reviewer can do this.", "read_only"),

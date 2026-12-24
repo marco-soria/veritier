@@ -49,6 +49,9 @@ public static class PersistenceRegistration
         services.AddScoped<IComparisonRepository, ComparisonRepository>();
         services.AddScoped<IComparisonQueries, ComparisonQueries>();
         services.AddScoped<IClosureRepository, ClosureRepository>();
+        services.AddScoped<IErasureRepository, ErasureRepository>();
+        services.AddScoped<IRetentionQueries, RetentionQueries>();
+        services.AddSingleton<IErasedDataCleaner, ErasedDataCleaner>();
         services.AddScoped<IAuditSnapshotSource, AuditSnapshotSource>();
         services.AddScoped<IAuditQueries, AuditQueries>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();

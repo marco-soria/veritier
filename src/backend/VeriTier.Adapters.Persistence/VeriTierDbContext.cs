@@ -51,6 +51,8 @@ public sealed class VeriTierDbContext(DbContextOptions<VeriTierDbContext> option
 
     public DbSet<FileClosure> FileClosures => Set<FileClosure>();
 
+    public DbSet<FileErasure> FileErasures => Set<FileErasure>();
+
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
@@ -245,6 +247,16 @@ public sealed class VeriTierDbContext(DbContextOptions<VeriTierDbContext> option
                 .OnDelete(DeleteBehavior.Restrict);
             // A relationship ends once.
             closure.HasIndex(item => item.CustomerFileId).IsUnique().HasDatabaseName(ClosureFileIndex);
+        });
+
+        modelBuilder.Entity<FileErasure>(erasure =>
+        {
+            erasure.ToTable("file_erasures");
+            // One for each file, and it stays.
+            erasure.HasKey(item => item.CustomerFileId);
+            erasure.HasOne<CustomerFile>().WithMany().HasForeignKey(item => item.CustomerFileId)
+                .OnDelete(DeleteBehavior.Restrict);
+            erasure.PrimitiveCollection(item => item.CaseIds);
         });
 
         modelBuilder.Entity<AuditEntry>(entry =>

@@ -41,6 +41,8 @@ internal static class UseCaseRegistration
             .AddScoped<GetComparisonStatus>()
             .AddScoped<CompareApprovedFiles>()
             .AddScoped<CloseCustomerFile>()
+            .AddScoped<GetRetention>()
+            .AddScoped<EraseCustomerFiles>()
             .AddScoped<GetFileTimeline>()
             .AddScoped<ListAuditEntries>()
             .AddSingleton<AuditCheckGate>()

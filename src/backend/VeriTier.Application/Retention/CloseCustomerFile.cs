@@ -15,12 +15,6 @@ public sealed class CloseInput
     public string? Reason { get; init; }
 }
 
-/// <summary>Adds closings. They are saved by <see cref="IUnitOfWork"/> and never change; only an erasure removes them.</summary>
-public interface IClosureRepository
-{
-    void Add(FileClosure closure);
-}
-
 /// <summary>Ends the relationship with a customer (ADR-0022). Domain says whether the user can.</summary>
 public sealed class CloseCustomerFile(
     ICustomerFileRepository files, IClosureRepository closures, IUnitOfWork unitOfWork, TimeProvider clock)
@@ -65,6 +59,7 @@ public sealed class CloseCustomerFile(
         var fact = new AuditFact(
             now, actor, AuditAction.CustomerFileClosed, nameof(CustomerFile), id, before, file.Status.ToString(),
             EvidenceHash: ClosureEvidence.ComputeHash(closed.Value));
-        return await files.CommitAsync(unitOfWork, file, fact, cancellationToken);
+        var saved = await files.CommitAsync(unitOfWork, file, fact, cancellationToken);
+        return saved.Failure is null ? CustomerFileDetails.From(file, closed.Value) : saved;
     }
 }

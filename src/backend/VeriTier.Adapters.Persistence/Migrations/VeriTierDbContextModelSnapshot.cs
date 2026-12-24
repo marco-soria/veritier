@@ -303,6 +303,60 @@ namespace VeriTier.Adapters.Persistence.Migrations
                     b.ToTable("file_closures", (string)null);
                 });
 
+            modelBuilder.Entity("VeriTier.Domain.Retention.FileErasure", b =>
+                {
+                    b.Property<Guid>("CustomerFileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_file_id");
+
+                    b.Property<int>("Assessments")
+                        .HasColumnType("integer")
+                        .HasColumnName("assessments");
+
+                    b.Property<string>("Basis")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("basis");
+
+                    b.PrimitiveCollection<Guid[]>("CaseIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("case_ids");
+
+                    b.Property<int>("Comparisons")
+                        .HasColumnType("integer")
+                        .HasColumnName("comparisons");
+
+                    b.Property<int>("Decisions")
+                        .HasColumnType("integer")
+                        .HasColumnName("decisions");
+
+                    b.Property<DateTimeOffset>("ErasedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("erased_at");
+
+                    b.Property<Guid>("ErasedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("erased_by");
+
+                    b.Property<int>("PolicyVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("policy_version");
+
+                    b.Property<int>("Reviews")
+                        .HasColumnType("integer")
+                        .HasColumnName("reviews");
+
+                    b.Property<DateOnly>("StartedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("started_on");
+
+                    b.HasKey("CustomerFileId")
+                        .HasName("pk_file_erasures");
+
+                    b.ToTable("file_erasures", (string)null);
+                });
+
             modelBuilder.Entity("VeriTier.Domain.Reviews.FileReview", b =>
                 {
                     b.Property<Guid>("Id")
@@ -768,6 +822,16 @@ namespace VeriTier.Adapters.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_file_closures_customer_files_customer_file_id");
+                });
+
+            modelBuilder.Entity("VeriTier.Domain.Retention.FileErasure", b =>
+                {
+                    b.HasOne("VeriTier.Domain.CustomerFiles.CustomerFile", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerFileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_file_erasures_customer_files_customer_file_id");
                 });
 
             modelBuilder.Entity("VeriTier.Domain.Reviews.FileReview", b =>

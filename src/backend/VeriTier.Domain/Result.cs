@@ -66,6 +66,15 @@ public sealed record NotApproved : Failure;
 /// <summary>Only a file that is approved, in review or waiting for information can be closed.</summary>
 public sealed record NotClosable : Failure;
 
+/// <summary>The file has no period, its period is not over, or it is not a draft that somebody asked to erase.</summary>
+public sealed record NotErasable : Failure;
+
+/// <summary>Not an admin.</summary>
+public sealed record NotAdmin : Failure;
+
+/// <summary>The rows of the customer file and the audit trail do not agree, so nothing of it was erased (ADR-0022).</summary>
+public sealed record TrailMismatch : Failure;
+
 /// <summary>The newest assessment needs a case, and it is open, in progress or missing.</summary>
 public sealed record CaseNotFinished : Failure;
 

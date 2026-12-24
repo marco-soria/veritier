@@ -106,6 +106,7 @@ test('problems of several groups are told in words', async ({ page }) => {
           reviews: 0,
           comparisons: 0,
           closures: 0,
+          erasures: 0,
         },
         groups: [
           { group: 'StoredValues', failures: 1, notChecked: 0 },

@@ -7,6 +7,7 @@
   "reviewStatus": ["Overdue", "Within90Days", "Later", "InReview", "NewHits"],
   "reviewReason": ["Due", "CircumstancesChanged", "RequestedEarly", "NewScreeningList"],
   "closureReason": ["CustomerRequest", "NoAnswer", "EndedByUs"],
+  "erasureBasis": ["RejectedPeriodOver", "ClosedPeriodOver", "DraftPeriodOver", "DraftOnRequest"],
   "hitFinding": ["FalsePositive", "ConfirmedMatch", "Unclear"],
   "falsePositiveReason": ["DifferentName", "DifferentDateOfBirth", "DifferentNationality"],
   "decisionKind": ["Approve", "Reject", "RequestInformation"],
@@ -73,7 +74,8 @@
     "InformationRequested",
     "ReviewStarted",
     "ApprovedFileScreened",
-    "CustomerFileClosed"
+    "CustomerFileClosed",
+    "CustomerFileErased"
   ],
   "auditCheckGroup": [
     "StoredValues",
@@ -84,6 +86,7 @@
     "Reviews",
     "Comparisons",
     "Closures",
+    "Erasures",
     "FileStates",
     "Preparers",
     "FourEyes",
@@ -132,7 +135,14 @@
     "comparer_differs",
     "closure_changed",
     "closure_unmatched",
-    "closer_differs"
+    "closer_differs",
+    "erasure_changed",
+    "erasure_unmatched",
+    "eraser_differs",
+    "erasure_counts_differ",
+    "erased_rows_left",
+    "erased_values_left",
+    "erasure_missing"
   ],
   "fieldCodes": [
     "required",

@@ -31,6 +31,7 @@ public sealed class WebClosedListsTests
             ["reviewStatus"] = Enum.GetNames<ReviewStatus>(),
             ["reviewReason"] = Enum.GetNames<ReviewReason>(),
             ["closureReason"] = Enum.GetNames<ClosureReason>(),
+            ["erasureBasis"] = Enum.GetNames<ErasureBasis>(),
             ["hitFinding"] = Enum.GetNames<HitFinding>(),
             ["falsePositiveReason"] = Enum.GetNames<FalsePositiveReason>(),
             ["decisionKind"] = Enum.GetNames<DecisionKind>(),
