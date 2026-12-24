@@ -5,7 +5,7 @@ paths:
 
 # Persistence
 
-The reasons are in ADR-0002 and ADR-0004.
+The reasons are in ADR-0002, ADR-0004 and ADR-0019.
 
 - Command side: implement repository ports that load and save whole aggregates.
 - Query side: implement query ports with `AsNoTracking` and project straight to the read model.
@@ -26,6 +26,8 @@ The reasons are in ADR-0002 and ADR-0004.
   `IDecisionRepository.ReadBasisAsync` (ADR-0017), and the audit check, through `IAuditSnapshotSource` (ADR-0018).
 - `AuditSnapshotSource` finds unreadable values in SQL before it loads a row, because EF Core writes the value that it cannot
   convert to the log. It reads in pages inside one snapshot.
+- Search names only with `IdsOfMatching` in `NameSearch.cs`. It stays a subquery, so the ids never leave the statement, and the text
+  is always a parameter.
 - A published screening list never changes: no update or delete path.
 - Do not use database extensions (`pg_trgm`, `fuzzystrmatch` or any other).
 - Store a document number only as its HMAC-SHA256 plus the last 4 characters (baseline section 6).

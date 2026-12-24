@@ -17,7 +17,7 @@ trail against the rest of the database, and can keep its last hash outside the s
 was removed. Commands create 200 invented customers and open missing cases through the same use cases.
 
 The web app signs in with Entra External ID: analysts and reviewers list, open, create, edit and submit files, work
-on cases and decide, everyone signed in filters and reads the files, the cases, the decisions, the reasons for each
+on cases and decide, everyone signed in finds files, cases and decisions by name and filters, and reads the reasons for each
 tier, the lists, the risk policy and the history of each file, and it has a light and a dark theme. Both are in a
 generated Compose file, and every green commit on `main` publishes their tested images and deploys them to
 <https://veritier.marcosoria.dev>.
