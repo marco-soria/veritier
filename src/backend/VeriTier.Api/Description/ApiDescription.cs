@@ -28,6 +28,8 @@ internal static class ApiDescription
     private const string ProblemSchema = "Problem";
     private const string Anonymous = "Who may call it: everyone, also without a token.";
 
+    private const string RetryAfter = "Retry-After";
+
     // What the pipeline answers. These problems have no code.
     private static readonly Dictionary<int, string> _withoutCode = new()
     {
@@ -135,6 +137,11 @@ internal static class ApiDescription
         {
             StatusCodes.Status429TooManyRequests, StatusCodes.Status500InternalServerError,
         };
+        if (!metadata.OfType<NeedsNoDatabase>().Any())
+        {
+            statuses.Add(StatusCodes.Status503ServiceUnavailable);
+        }
+
         if (policy is not null)
         {
             statuses.UnionWith([StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden]);
@@ -302,10 +309,17 @@ internal static class ApiDescription
             {
                 Description = item.Value,
                 Headers = item.Key == StatusCodes.Status429TooManyRequests
-                    ? Header("Retry-After", "Seconds.", JsonSchemaType.Integer)
+                    ? Header(RetryAfter, "Seconds.", JsonSchemaType.Integer)
                     : null,
                 Content = ProblemContent(new OpenApiSchemaReference(ProblemSchema, document)),
             });
+        const int unavailable = StatusCodes.Status503ServiceUnavailable;
+        document.Components.Responses[$"{(HttpStatusCode)unavailable}"] = new OpenApiResponse
+        {
+            Description = $"- `{ErrorHandling.Unavailable}`: The database cannot be reached now. Whether a write was saved is not known.",
+            Headers = Header(RetryAfter, "Seconds.", JsonSchemaType.Integer),
+            Content = ProblemContent(Problem(document, unavailable, [ErrorHandling.Unavailable], [])),
+        };
         document.Components.Schemas = new SortedDictionary<string, IOpenApiSchema>(schemas, StringComparer.Ordinal);
 
         // Health checks are not in the description that ASP.NET Core makes of its endpoints.

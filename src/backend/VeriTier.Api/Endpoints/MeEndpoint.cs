@@ -16,6 +16,7 @@ internal static class MeEndpoint
                     access.UserId, [.. access.Roles.Select(role => role.ToString())], access.IsGuest));
             })
             .Answers<MeResponse>("Says who the caller is for the api, and with which roles.")
+            .NeedsNoDatabase()
             .RequireAuthorization(Policies.SignedIn)
             .WithNoStore();
 }

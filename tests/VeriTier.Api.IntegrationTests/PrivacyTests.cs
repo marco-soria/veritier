@@ -99,7 +99,7 @@ public sealed class PrivacyTests(PostgresFixture postgres)
 
         await factory.DisposeAsync();
 
-        // The refused race was logged by EF Core and the requests were traced: the capture was not empty.
+        // The refused race was logged and the requests were traced: the capture was not empty.
         Assert.Contains(output.Entries, entry =>
             entry.StartsWith("log:", StringComparison.Ordinal) && entry.Contains("23505", StringComparison.Ordinal));
         Assert.Contains(output.Entries, entry => entry.StartsWith("trace:", StringComparison.Ordinal));
@@ -402,7 +402,8 @@ public sealed class PrivacyTests(PostgresFixture postgres)
             postgres.ConnectionString, $"DROP DATABASE {new Npgsql.NpgsqlConnectionStringBuilder(database).Database} WITH (FORCE)");
         foreach (var list in lists)
         {
-            await SearchAsync(list, "{ \"text\": \"Quiladran\" }", 500);
+            // The connections that were open were ended, which is an outage. That the database does not exist is a fault.
+            await SearchAsync(list, "{ \"text\": \"Quiladran\" }", 500, 503);
         }
 
         await factory.DisposeAsync();
@@ -415,10 +416,10 @@ public sealed class PrivacyTests(PostgresFixture postgres)
 
         static StringContent Json(string body) => new(body, Encoding.UTF8, "application/json");
 
-        async Task SearchAsync(string path, string body, int expected)
+        async Task SearchAsync(string path, string body, params int[] expected)
         {
             using var response = await client.PostAsync(new Uri(path, UriKind.Relative), Json(body), _cancellationToken);
-            Assert.Equal(expected, (int)response.StatusCode);
+            Assert.Contains((int)response.StatusCode, expected);
             output.Entries.Enqueue(
                 $"response:{response.Headers}{response.Content.Headers}{await response.Content.ReadAsStringAsync(_cancellationToken)}");
         }
@@ -604,6 +605,37 @@ public sealed class PrivacyTests(PostgresFixture postgres)
         }
 
         return false;
+    }
+
+    [Theory]
+    [InlineData(nameof(LineState.Cut))]
+    [InlineData(nameof(LineState.Starting))]
+    [InlineData(nameof(LineState.LosesCommit))]
+    public async Task Outage_EveryRequest_LeavesOneLineWithoutValuesOrConnectionDetails(string state)
+    {
+        const string files = "/api/v1/customer-files";
+        await using var line = new DatabaseLine(await postgres.CreateDatabaseAsync());
+        var connection = new NpgsqlConnectionStringBuilder(line.ConnectionString);
+        using var output = new CapturedOutput();
+        await using var factory = Factory(output, line.ConnectionString);
+        using var client = factory.CreateClient().WithToken(TestTokens.Create(roles: ["Analyst"]));
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(new Uri(files, UriKind.Relative), _cancellationToken)).StatusCode);
+        output.Entries.Clear();
+        line.Set(Enum.Parse<LineState>(state));
+
+        using var response = await client.PostAsJsonAsync(files, SyntheticFile.Body("ZZ-SYNTH-987654"), _cancellationToken);
+        output.Entries.Enqueue($"response:{response.Headers}{await response.Content.ReadAsStringAsync(_cancellationToken)}");
+        // Its trace ends after the answer.
+        await factory.DisposeAsync();
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        var written = Assert.Single(output.Entries, entry => entry.StartsWith("console:{", StringComparison.Ordinal)
+            && !entry.Contains("Microsoft.Hosting.Lifetime", StringComparison.Ordinal));
+        Assert.Contains("The database is not available", written, StringComparison.Ordinal);
+        Assert.Empty(output.Leaks(["Zyxwina", "Testperson", "ZZ-SYNTH-987654", connection.Database!]));
+        Assert.DoesNotContain(output.Entries, entry =>
+            entry.Contains($"127.0.0.1:{connection.Port}", StringComparison.Ordinal)
+            || entry.Contains("tcp://", StringComparison.Ordinal) || entry.Contains("INSERT", StringComparison.Ordinal));
     }
 
     private ApiFactory Factory(CapturedOutput output, string? database = null) => new(database ?? postgres.ConnectionString)

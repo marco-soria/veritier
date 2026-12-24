@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using VeriTier.Application;
@@ -24,16 +25,30 @@ public static class PersistenceRegistration
     /// </summary>
     private const int DefaultMaxPoolSize = 20;
 
+    /// <summary>
+    /// Npgsql has 15 and 30 seconds. When a command gets no answer, Npgsql tries to cancel it over a second connection, so a database that
+    /// hangs takes both times together.
+    /// </summary>
+    private const int DefaultConnectSeconds = 5;
+
+    private const int DefaultCommandSeconds = 10;
+
     /// <summary>One data source, the context, the ports it implements and a database health check. A bad connection string stops the start.</summary>
     public static IServiceCollection AddPersistence(this IServiceCollection services, string? connectionString)
     {
         var dataSourceConnectionString = Validate(connectionString);
         // The container owns the data source and disposes it.
         services.AddSingleton(_ => NpgsqlDataSource.Create(dataSourceConnectionString));
+        services.AddSingleton<FailureInterceptor>();
         services.AddDbContext<VeriTierDbContext>((provider, options) => options
             .UseNpgsql(provider.GetRequiredService<NpgsqlDataSource>())
             .UseSnakeCaseNamingConvention()
-            .EnableSensitiveDataLogging(false));
+            .EnableSensitiveDataLogging(false)
+            // FailureInterceptor writes them.
+            .ConfigureWarnings(warnings => warnings.Ignore(
+                RelationalEventId.ConnectionError, RelationalEventId.CommandError, RelationalEventId.TransactionError,
+                CoreEventId.QueryIterationFailed, CoreEventId.SaveChangesFailed))
+            .AddInterceptors(provider.GetRequiredService<FailureInterceptor>()));
         services.AddScoped<ICustomerFileRepository, CustomerFileRepository>();
         services.AddScoped<ICustomerFileQueries, CustomerFileQueries>();
         services.AddScoped<IScreeningListRepository, ScreeningListRepository>();
@@ -55,7 +70,9 @@ public static class PersistenceRegistration
         services.AddScoped<IAuditSnapshotSource, AuditSnapshotSource>();
         services.AddScoped<IAuditQueries, AuditQueries>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
-        services.AddHealthChecks().AddDbContextCheck<VeriTierDbContext>("database");
+        // Not CanConnectAsync, which waits as long as any request and does not stop when it is cancelled.
+        var probe = new DatabaseProbe(dataSourceConnectionString);
+        services.AddHealthChecks().AddDbContextCheck<VeriTierDbContext>("database", customTestQuery: (_, _) => probe.CanConnectAsync());
         return services;
     }
 
@@ -80,6 +97,16 @@ public static class PersistenceRegistration
             if (!builder.ShouldSerialize("Maximum Pool Size"))
             {
                 builder.MaxPoolSize = DefaultMaxPoolSize;
+            }
+
+            if (!builder.ShouldSerialize("Timeout"))
+            {
+                builder.Timeout = DefaultConnectSeconds;
+            }
+
+            if (!builder.ShouldSerialize("Command Timeout"))
+            {
+                builder.CommandTimeout = DefaultCommandSeconds;
             }
 
             return builder.ConnectionString;

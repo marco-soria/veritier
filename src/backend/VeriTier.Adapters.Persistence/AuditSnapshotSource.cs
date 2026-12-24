@@ -18,6 +18,9 @@ internal sealed class AuditSnapshotSource(VeriTierDbContext database) : IAuditSn
 {
     private const int PageSize = 1000;
 
+    /// <summary>For each statement of a whole check. It reads every table, so the limit of a request is too short.</summary>
+    private const int CheckCommandSeconds = 30;
+
     // What the check reads of a file. Its other columns are personal, or say nothing about the trail.
     private static readonly string[] _neededOfFiles =
     [
@@ -35,6 +38,11 @@ internal sealed class AuditSnapshotSource(VeriTierDbContext database) : IAuditSn
         // Every statement sees the same moment, and no write waits for it. Leaving without a commit ends it.
         await using var transaction = await database.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
         await database.Database.ExecuteSqlAsync($"SET TRANSACTION READ ONLY", cancellationToken);
+        if (only is null)
+        {
+            // After the first statement, so that a database that hangs is noticed as soon as in any request.
+            database.Database.SetCommandTimeout(CheckCommandSeconds);
+        }
 
         var auditEntries = database.AuditEntries.AsNoTracking();
         var customerFiles = database.CustomerFiles.AsNoTracking();

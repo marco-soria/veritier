@@ -11,6 +11,9 @@ public static class DatabaseMigration
 
     public static readonly TimeSpan DefaultLockWait = TimeSpan.FromSeconds(60);
 
+    /// <summary>As long as another instance waits for the lock. The limit of a request is too short for a migration.</summary>
+    private const int CommandSeconds = 60;
+
     /// <summary>
     /// Applies pending migrations under a session-level advisory lock, so instances that start together take turns
     /// (ADR-0002). Fails when the lock is not free within <paramref name="lockWait"/> (60 seconds by default).
@@ -24,7 +27,9 @@ public static class DatabaseMigration
         try
         {
             await using var scope = services.CreateAsyncScope();
-            await scope.ServiceProvider.GetRequiredService<VeriTierDbContext>().Database.MigrateAsync(cancellationToken);
+            var database = scope.ServiceProvider.GetRequiredService<VeriTierDbContext>().Database;
+            database.SetCommandTimeout(CommandSeconds);
+            await database.MigrateAsync(cancellationToken);
         }
         finally
         {
@@ -41,7 +46,7 @@ public static class DatabaseMigration
         limit.Parameters.Add(new NpgsqlParameter<string> { TypedValue = $"{(long)wait.TotalMilliseconds}ms" });
         await limit.ExecuteNonQueryAsync(cancellationToken);
 
-        // lock_timeout bounds this command alone; Npgsql's 30-second command timeout would end the wait early.
+        // lock_timeout bounds this command alone; the command timeout would end the wait early.
         await using var acquire = new NpgsqlCommand("SELECT pg_advisory_lock($1)", connection) { CommandTimeout = 0 };
         acquire.Parameters.Add(new NpgsqlParameter<long> { TypedValue = AdvisoryLockKey });
         try
