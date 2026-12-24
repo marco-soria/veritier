@@ -2,22 +2,23 @@ using System.Text.Json.Nodes;
 
 namespace VeriTier.Api.IntegrationTests;
 
-/// <summary>A file in the state <c>InReview</c>. Nothing writes it yet: a release learns it before one does (VT-D-084).</summary>
+/// <summary>What the rest of the api shows of a file in review (VT-D-084). <see cref="PeriodicReviewTests"/> has the review itself.</summary>
 public sealed class InReviewTests(AuditScene scene) : IClassFixture<AuditScene>
 {
     [Fact]
-    public async Task FileInReview_ReadAndChanged_IsShownAndRefused()
+    public async Task FileInReview_ReadAndDecided_IsShownAndRefused()
     {
         var database = await scene.CopyAsync();
-        await scene.TamperAsync(database, "UPDATE customer_files SET status = 'InReview' WHERE id = {twice}");
         await using var factory = new ApiFactory(database);
         using var analyst = AuditScene.Client(factory, AuditScene.Preparer, "Analyst");
         using var reviewer = AuditScene.Client(factory, AuditScene.Reviewer, "Reviewer");
         var path = $"{AuditScene.Files}/{scene.Twice}";
 
+        await AuditScene.SendAsync(analyst, HttpMethod.Post, $"{path}/reviews", new { version = 6, reason = "RequestedEarly" }, 200);
+
         // The lists.
         var before = await GetAsync(path);
-        Assert.Equal(("InReview", 6), ((string?)before["status"], (int)before["version"]!));
+        Assert.Equal(("InReview", 7), ((string?)before["status"], (int)before["version"]!));
         Assert.Equal([$"{scene.Waiting}:Submitted", $"{scene.Twice}:InReview"], await ItemsAsync(AuditScene.Files, "id", "status"));
         Assert.Equal([$"{scene.Twice}:InReview"], await ItemsAsync($"{AuditScene.Files}?status=InReview", "id", "status"));
         Assert.Equal([$"{scene.FirstCase}:InReview", $"{scene.SecondCase}:InReview"], await ItemsAsync(AuditScene.Cases, "id", "fileStatus"));
@@ -37,21 +38,17 @@ public sealed class InReviewTests(AuditScene scene) : IClassFixture<AuditScene>
             Assert.DoesNotContain("1990-02-03", details.ToJsonString(), StringComparison.Ordinal);
         }
 
-        Assert.Equal(12, (await GetAsync($"{path}/timeline"))["items"]!.AsArray().Count);
+        Assert.Equal(13, (await GetAsync($"{path}/timeline"))["items"]!.AsArray().Count);
         Assert.Equal(["Approve", "RequestInformation"], (await GetAsync($"{path}/decisions"))["items"]!.AsArray().Select(item => (string?)item!["kind"]));
         Assert.All((await GetAsync($"{path}/decision-options"))["options"]!.AsArray(), option => Assert.Equal("not_submitted", (string?)option!["refusal"]));
 
-        // The commands.
-        await RefusedAsync(analyst, HttpMethod.Put, path, AuditScene.Body(null, version: 6), "not_a_draft");
-        await RefusedAsync(analyst, HttpMethod.Post, $"{path}/submission", new { version = 6 }, "not_a_draft");
-        await RefusedAsync(reviewer, HttpMethod.Post, $"{path}/decisions", new { version = 6, kind = "Approve" }, "not_submitted");
+        Assert.Equal("not_submitted", (string?)(await AuditScene.SendAsync(
+            reviewer, HttpMethod.Post, $"{path}/decisions", new { version = 7, kind = "Approve" }, 409))["code"]);
         Assert.True(JsonNode.DeepEquals(before, await GetAsync(path)));
-        Assert.Equal(15, await Database.ScalarAsync<long>(database, "SELECT count(*) FROM audit_entries"));
+        Assert.Equal(16, await Database.ScalarAsync<long>(database, "SELECT count(*) FROM audit_entries"));
 
         Task<JsonObject> GetAsync(string address) => AuditScene.SendAsync(analyst, HttpMethod.Get, address, null, 200);
         async Task<IEnumerable<string>> ItemsAsync(string address, string first, string second) =>
             (await GetAsync(address))["items"]!.AsArray().Select(item => $"{item![first]}:{item[second]}");
-        static async Task RefusedAsync(HttpClient client, HttpMethod method, string address, object body, string code) =>
-            Assert.Equal(code, (string?)(await AuditScene.SendAsync(client, method, address, body, 409))["code"]);
     }
 }

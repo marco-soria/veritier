@@ -267,6 +267,16 @@ public sealed class PrivacyTests(PostgresFixture postgres)
             await SendAsync(reviewer, HttpMethod.Get, $"{files}/{id}/decisions", null, 200);
         }
 
+        // The review of the approved one, then edited and submitted again.
+        await SendAsync(admin, HttpMethod.Get, "/api/v1/reviews", null, 200);
+        await SendAsync(admin, HttpMethod.Get, "/api/v1/reviews?tier=Velumeplo&after=Oskustra", null, 400);
+        await SendAsync(admin, HttpMethod.Post, $"{files}/{strong}/reviews", "{ \"version\": 3, \"reason\": \"Velumeplo\" }", 403);
+        await SendAsync(analyst, HttpMethod.Post, $"{files}/{strong}/reviews", "{ \"version\": 3, \"reason\": \"Velumeplo\" }", 400);
+        await SendAsync(analyst, HttpMethod.Post, $"{files}/{strong}/reviews", "{ \"version\": \"Velumeplo\" }", 400);
+        await SendAsync(analyst, HttpMethod.Post, $"{files}/{strong}/reviews", "{ \"version\": 3, \"reason\": \"RequestedEarly\" }", 200);
+        await SendAsync(analyst, HttpMethod.Get, $"{files}/{strong}/review-options", null, 200);
+        await SendAsync(analyst, HttpMethod.Post, $"{files}/{strong}/submission", "{ \"version\": 4 }", 200);
+
         await using (var printed = new StringWriter())
         {
             Assert.Equal(0, await OpenCasesCommand.RunAsync(factory.Services, dryRun: false, printed));
@@ -283,7 +293,7 @@ public sealed class PrivacyTests(PostgresFixture postgres)
         Assert.Empty(output.Leaks(personal));
 
         // What explains the result, and the audit trail, hold no name, date of birth or document.
-        foreach (var table in new[] { "screening_runs", "screening_run_hits", "risk_assessments", "risk_contributions", "review_cases", "review_case_findings", "customer_file_decisions", "audit_entries" })
+        foreach (var table in new[] { "screening_runs", "screening_run_hits", "risk_assessments", "risk_contributions", "review_cases", "review_case_findings", "customer_file_decisions", "file_reviews", "audit_entries" })
         {
             foreach (var value in personal.Append("ZZ000001"))
             {
@@ -321,7 +331,7 @@ public sealed class PrivacyTests(PostgresFixture postgres)
     [Fact]
     public async Task Searches_EveryOutcome_LeaveTheTextNowhere()
     {
-        string[] lists = ["/api/v1/customer-files/search", "/api/v1/cases/search", "/api/v1/decisions/search"];
+        string[] lists = ["/api/v1/customer-files/search", "/api/v1/cases/search", "/api/v1/decisions/search", "/api/v1/reviews/search"];
         var database = await postgres.CreateDatabaseAsync();
         using var output = new CapturedOutput();
         await using var factory = Factory(output, database);
