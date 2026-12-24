@@ -40,13 +40,13 @@ export interface CustomerFile extends CustomerFileListItem {
   expectedMonthlyVolumeUsd: string;
   sourceOfFunds: string;
   isPoliticallyExposed: boolean;
-  /** Only while the file is approved: yyyy-MM-dd. */
+  /** What the newest decision gave, if it was an approval. It stays during a review: yyyy-MM-dd. */
   nextReviewOn: string | null;
 }
 
-/** A draft, or a file that was sent back. The api checks it too. */
+/** A draft, a file that was sent back, or one in review. The api checks it too. */
 export const isEditable = ({ status }: CustomerFile): boolean =>
-  status === 'Draft' || status === 'InformationRequested';
+  ['Draft', 'InformationRequested', 'InReview'].includes(status);
 
 const isListItem = (body: unknown): body is CustomerFileListItem =>
   isRecord(body) &&

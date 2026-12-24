@@ -2,17 +2,20 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using VeriTier.Adapters.Persistence;
 using VeriTier.Domain.Screening;
 
 namespace VeriTier.Api.IntegrationTests;
 
-/// <summary>Search, filters, order and total of the three lists (ADR-0019).</summary>
+/// <summary>Search, filters, order and total of the lists (ADR-0019).</summary>
 public sealed class FindingFilesTests(PostgresFixture postgres)
 {
     private const string Files = "/api/v1/customer-files";
     private const string Cases = "/api/v1/cases";
     private const string Decisions = "/api/v1/decisions";
+    private const string Reviews = "/api/v1/reviews";
 
     private readonly CancellationToken _cancellationToken = TestContext.Current.CancellationToken;
 
@@ -159,6 +162,51 @@ public sealed class FindingFilesTests(PostgresFixture postgres)
         Assert.All(await AllAsync(guest, Decisions, new() { ["state"] = "Approved" }), item => Assert.False((bool)item["decision"]!["byYou"]!));
     }
 
+    /// <summary>Many files share a date, so pages end between equal ones. The dates are at and beside each border of a filter.</summary>
+    [Fact]
+    public async Task Reviews_EveryFilterOrderAndPage_GiveExactlyWhatMatches()
+    {
+        await using var factory = await SeededAsync();
+        using var guest = factory.CreateClient().WithToken(TestTokens.Create());
+        using var worker = factory.CreateClient().WithToken(TestTokens.Create("00000000-0000-4000-8000-0000000000aa", roles: ["Analyst"]));
+        await Database.ExecuteAsync(factory.Services.GetRequiredService<IConfiguration>().GetConnectionString("veritier")!, """
+            UPDATE customer_files AS file SET status = 'Approved', next_review_on = (now() AT TIME ZONE 'UTC')::date
+                + (ARRAY[-400, -1, 0, 1, 89, 90, 91, 1000])[1 + numbered.number % 8]
+            FROM (SELECT id, (row_number() OVER (ORDER BY id))::int AS number FROM customer_files WHERE tier IS NOT NULL) AS numbered
+            WHERE file.id = numbered.id
+            """);
+        var approved = await AllAsync(guest, Reviews, []);
+        Assert.Equal((await AllAsync(guest, Files, new() { ["status"] = "Approved" })).Count, approved.Count);
+        foreach (var item in approved.Where((_, index) => index % 9 == 0))
+        {
+            var version = (int)(await JsonAsync(await guest.GetAsync(Relative($"{Files}/{item["id"]}"), _cancellationToken)))["version"]!;
+            var reason = (int)item["daysUntilDue"]! <= 0 ? "Due" : "RequestedEarly";
+            await AuditScene.SendAsync(worker, HttpMethod.Post, $"{Files}/{item["id"]}/reviews", new { version, reason }, 200);
+        }
+
+        var all = await AllAsync(guest, Reviews, []);
+
+        Assert.Equal(Ids(approved), Ids(all));
+        Assert.True(all.Count > 2 * 50, $"Only {all.Count} files.");
+        Assert.Equal(all.Select(item => (Text(item, "dueOn"), Text(item, "id"))).Order(), all.Select(item => (Text(item, "dueOn"), Text(item, "id"))));
+        Assert.Equal([-400, -1, 0, 1, 89, 90, 91, 1000], all.Select(item => (int)item["daysUntilDue"]!).Distinct());
+        await CompareAsync(guest, Reviews, all, "OldestFirst", new()
+        {
+            ["status"] = (["Overdue", "Within90Days", "Later", "InReview"], (item, value) => value == (item["startedAt"] is not null
+                ? "InReview" : (int)item["daysUntilDue"]! switch { <= 0 => "Overdue", <= 90 => "Within90Days", _ => "Later" })),
+            ["tier"] = (["Simplified", "Standard", "Enhanced"], (item, value) => Text(item, "tier") == value),
+        });
+
+        // A cursor is a position, also for a file that is not there or in the other order.
+        foreach (var cursor in new[] { $"0001-01-01_{Guid.Empty}", $"9999-12-31_{Guid.AllBitsSet}" })
+        {
+            var forward = await JsonAsync(await guest.GetAsync(Relative($"{Reviews}?after={cursor}"), _cancellationToken));
+            var back = await JsonAsync(await guest.GetAsync(Relative($"{Reviews}?order=NewestFirst&after={cursor}"), _cancellationToken));
+            Assert.NotEqual(forward["items"]!.AsArray().Count == 0, back["items"]!.AsArray().Count == 0);
+            Assert.Null(forward["total"] ?? forward["nextDueOn"] ?? back["total"] ?? back["nextDueOn"]);
+        }
+    }
+
     [Theory]
     [InlineData("NewestFirst")]
     [InlineData("OldestFirst")]
@@ -228,6 +276,8 @@ public sealed class FindingFilesTests(PostgresFixture postgres)
     [InlineData(Decisions, "{ \"state\": \"Draft\" }", "state invalid")]
     [InlineData(Decisions, "{ \"ending\": \"Open\" }", "ending invalid")]
     [InlineData(Decisions, "{ \"state\": \"Approved\", \"ending\": \"NoCase\" }", "ending invalid")]
+    [InlineData(Reviews, "{ \"status\": \"Approved\", \"after\": \"01990000-0000-7000-8000-000000000001\" }", "status invalid,after invalid")]
+    [InlineData(Reviews, "{ \"text\": \"z\", \"tier\": \"0\", \"after\": \"\" }", "text too_short,tier invalid,after invalid")]
     public async Task Search_InvalidCriteria_GetFieldCodesWithoutTheValues(string list, string body, string expected)
     {
         await using var factory = Factory(postgres.ConnectionString);
@@ -258,7 +308,7 @@ public sealed class FindingFilesTests(PostgresFixture postgres)
             client.WithToken(TestTokens.Create(roles: roles.Split(',', StringSplitOptions.RemoveEmptyEntries)));
         }
 
-        foreach (var list in new[] { Files, Cases, Decisions })
+        foreach (var list in new[] { Files, Cases, Decisions, Reviews })
         {
             using var read = await client.GetAsync(Relative(list), _cancellationToken);
             using var search = await client.PostAsJsonAsync($"{list}/search", new { text = "zorvan" }, _cancellationToken);

@@ -112,7 +112,7 @@ describe('deciding', () => {
 
     expect(await screen.findByText('You approved the file.')).toHaveFocus();
     expect(sentBody(fetchMock, loads)).toEqual({ version: 4, kind: 'Approve' });
-    expect(await screen.findByText(/The next review is on 23 December 2027/)).toBeVisible();
+    expect(await screen.findByText(/Due on 23 December 2027/)).toBeVisible();
     expect(await screen.findByText(/by you$/)).toBeVisible();
     expect(screen.queryByRole('radio')).not.toBeInTheDocument();
   });

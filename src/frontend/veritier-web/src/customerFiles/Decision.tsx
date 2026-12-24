@@ -103,14 +103,13 @@ export function InformationRequested({ facts }: Pick<DecisionProps, 'facts'>) {
   );
 }
 
-/** A request for information is at the top of the page. */
+/** A request for information and a review are at the top of the page. */
 function StateInWords({ file }: { file: CustomerFile }) {
   switch (file.status) {
     case 'Approved':
       return (
         <p>
           <strong>Approved.</strong>
-          {file.nextReviewOn !== null && ` The next review is on ${formatDate(file.nextReviewOn)}.`}
         </p>
       );
     case 'Rejected':

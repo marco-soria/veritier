@@ -42,7 +42,7 @@ public sealed class CustomerFileDetails
 
     public required int? Points { get; init; }
 
-    /// <summary>Only in an approved file.</summary>
+    /// <summary>Of the newest decision when that was an approval, also while the file is reviewed and submitted again.</summary>
     public required DateOnly? NextReviewOn { get; init; }
 
     public required DateTimeOffset CreatedAt { get; init; }

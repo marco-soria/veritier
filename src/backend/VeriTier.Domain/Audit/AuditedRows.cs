@@ -1,6 +1,7 @@
 using VeriTier.Domain.Cases;
 using VeriTier.Domain.CustomerFiles;
 using VeriTier.Domain.Decisions;
+using VeriTier.Domain.Reviews;
 using VeriTier.Domain.RiskScoring;
 using VeriTier.Domain.Screening;
 
@@ -185,6 +186,32 @@ public sealed class AuditedDecision
             DecidedAt = decision.DecidedAt,
             NextReviewOn = decision.NextReviewOn,
             Evidence = Digest.From(DecisionEvidence.ComputeHash(decision)),
+        };
+    }
+}
+
+public sealed class AuditedReview
+{
+    public required Guid CustomerFileId { get; init; }
+
+    public required Guid RiskAssessmentId { get; init; }
+
+    public required Guid StartedBy { get; init; }
+
+    public required DateTimeOffset StartedAt { get; init; }
+
+    public required Digest Evidence { get; init; }
+
+    public static AuditedReview From(FileReview review)
+    {
+        ArgumentNullException.ThrowIfNull(review);
+        return new AuditedReview
+        {
+            CustomerFileId = review.CustomerFileId,
+            RiskAssessmentId = review.RiskAssessmentId,
+            StartedBy = review.StartedBy,
+            StartedAt = review.StartedAt,
+            Evidence = Digest.From(ReviewEvidence.ComputeHash(review)),
         };
     }
 }

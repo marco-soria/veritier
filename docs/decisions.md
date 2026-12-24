@@ -313,3 +313,15 @@ This file is append-only, and CI checks it: the version on the base branch must 
 | ID | Decision | Notes |
 | --- | --- | --- |
 | VT-D-143 | The state `InReview` is known one release before it is written | Applies VT-D-084. Release `b6ed467` was measured on 2026-12-24 with such a file. The three lists, the detail, the history and the past decisions of the file are a 200, and the api sends the state as it is; no state of "Decisions" has the file. The page of each of its cases, `decision-options`, an edit, a submission and a decision are a 500, and `?status=InReview` is a 400. The audit check reports one `unreadable_value` and counts the tier copy, the state and the preparers of that file as not checked. By its code, its web app shows "Unknown" |
+| VT-D-144 | An approved file is reviewed by starting a review, which sends it through submission, screening, scoring and decision again. Submitting without a change is allowed, and a review cannot be cancelled | ADR-0020; changes baseline sections 2, 3 and 4: `Approved` is not final any more |
+| VT-D-145 | A review can start early, with a reason from a closed list; from the due date on the reason is `Due` | ADR-0020. `NewScreeningList` is known by this release and refused, for Brief #15; applies VT-D-084 |
+| VT-D-146 | Whoever starts a review is a preparer and never decides on that file. The way out of a file without a decider is another account with the role Reviewer | ADR-0020; extends ADR-0017. Production has two reviewer accounts, which also answers VT-R-027 |
+| VT-D-147 | Nothing runs in the background: a file is due by comparing its date, in UTC, when somebody reads | ADR-0020. The queue has a cursor of a date and an id, and no index of its own: p95 of 129 ms at most with 20,000 files |
+| VT-D-148 | The tier stays until the new submission and the date until the new decision. A request for information ends the date too | ADR-0020. The audit check, the queue and the page agree. A file that is submitted again or sent back leaves "Reviews", and the page says so |
+| VT-D-149 | Release `9cda9038245b7d9e3c9a97785a80ae93e7fc9d6b` is the oldest safe rollback once a review was started | `docs/runbooks/release.md`. Run on 2026-12-24 on a database with reviews; they wait until the newer release returns |
+| VT-D-150 | The header can be wider than the text of the page. "Sign out" and the theme button stay on its first line at every width, and at 1280 px so do all links of an Admin | The owner's decision after the review. `e2e/app/header.spec.ts` fails when the next link breaks it |
+
+| ID | Risk | Mitigation |
+| --- | --- | --- |
+| VT-R-034 | Preparers add up over the years, so few people may be left to decide on an old file | The confirmation says it before the start, and the page says why somebody is refused. Another reviewer account; `docs/runbooks/release.md` |
+| VT-R-035 | Nobody is told that a review is due or overdue | The queue starts with the earliest date. Reminders are out of scope |

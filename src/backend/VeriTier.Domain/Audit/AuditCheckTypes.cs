@@ -8,6 +8,7 @@ public enum AuditCheckGroup
     Assessments,
     Cases,
     Decisions,
+    Reviews,
     FileStates,
     Preparers,
     FourEyes,
@@ -56,6 +57,10 @@ public static class AuditFailureCodes
     public const string DecisionUnmatched = "decision_unmatched";
     public const string DeciderDiffers = "decider_differs";
 
+    public const string ReviewChanged = "review_changed";
+    public const string ReviewUnmatched = "review_unmatched";
+    public const string StarterDiffers = "starter_differs";
+
     public const string FileMissing = "file_missing";
     public const string FileStateDiffers = "file_state_differs";
     public const string NextReviewDiffers = "next_review_differs";
@@ -93,6 +98,7 @@ public enum AuditedRow
     RiskAssessment,
     ReviewCase,
     Decision,
+    Review,
     ScreeningList,
 }
 
@@ -116,6 +122,8 @@ public sealed class AuditSnapshot
     public required IReadOnlyList<AuditedCase> Cases { get; init; }
 
     public required IReadOnlyList<AuditedDecision> Decisions { get; init; }
+
+    public required IReadOnlyList<AuditedReview> Reviews { get; init; }
 
     public required IReadOnlySet<Guid> ListIds { get; init; }
 

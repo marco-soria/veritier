@@ -4,6 +4,7 @@ using VeriTier.Domain.Audit;
 using VeriTier.Domain.Cases;
 using VeriTier.Domain.CustomerFiles;
 using VeriTier.Domain.Decisions;
+using VeriTier.Domain.Reviews;
 using VeriTier.Domain.RiskScoring;
 using VeriTier.Domain.Screening;
 
@@ -22,6 +23,8 @@ public sealed class VeriTierDbContext(DbContextOptions<VeriTierDbContext> option
 
     internal const string DecisionAssessmentIndex = "ix_customer_file_decisions_risk_assessment_id";
 
+    internal const string ReviewAssessmentIndex = "ix_file_reviews_risk_assessment_id";
+
     public DbSet<CustomerFile> CustomerFiles => Set<CustomerFile>();
 
     public DbSet<ScreeningListVersion> ScreeningLists => Set<ScreeningListVersion>();
@@ -33,6 +36,8 @@ public sealed class VeriTierDbContext(DbContextOptions<VeriTierDbContext> option
     public DbSet<ReviewCase> ReviewCases => Set<ReviewCase>();
 
     public DbSet<CustomerFileDecision> CustomerFileDecisions => Set<CustomerFileDecision>();
+
+    public DbSet<FileReview> FileReviews => Set<FileReview>();
 
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 
@@ -177,6 +182,18 @@ public sealed class VeriTierDbContext(DbContextOptions<VeriTierDbContext> option
                 .OnDelete(DeleteBehavior.Restrict);
             // One decision for each submission.
             decision.HasIndex(item => item.RiskAssessmentId).IsUnique().HasDatabaseName(DecisionAssessmentIndex);
+        });
+
+        modelBuilder.Entity<FileReview>(review =>
+        {
+            review.ToTable("file_reviews");
+            review.Property(item => item.Id).ValueGeneratedNever();
+            review.HasOne<CustomerFile>().WithMany().HasForeignKey(item => item.CustomerFileId)
+                .OnDelete(DeleteBehavior.Restrict);
+            review.HasOne<RiskAssessment>().WithMany().HasForeignKey(item => item.RiskAssessmentId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // One review for each approval.
+            review.HasIndex(item => item.RiskAssessmentId).IsUnique().HasDatabaseName(ReviewAssessmentIndex);
         });
 
         modelBuilder.Entity<AuditEntry>(entry =>

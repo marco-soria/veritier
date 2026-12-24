@@ -1,4 +1,4 @@
-import { isId, isOptional, isRecord, isWhole, send, type ApiResult, type GetAccessToken } from './client.ts';
+import { isDate, isId, isOptional, isRecord, isWhole, send, type ApiResult, type GetAccessToken } from './client.ts';
 import { isFieldError, type FieldError } from './customerFiles.ts';
 
 export interface ListPage<T> {
@@ -7,6 +7,8 @@ export interface ListPage<T> {
   next: string | null;
   /** How many match. Only on the first page. */
   total: number | null;
+  /** The date of the next review. Only of the list of reviews, on the first page and when none is due. */
+  nextDueOn?: string | null;
 }
 
 export interface Criteria {
@@ -32,7 +34,11 @@ export type LoadList<T> = (
 ) => Promise<ListResult<T>>;
 
 export const listOf =
-  <T>(path: string, isItem: (body: unknown) => body is T): LoadList<T> =>
+  <T>(
+    path: string,
+    isItem: (body: unknown) => body is T,
+    isCursor: (value: unknown) => value is string = isId,
+  ): LoadList<T> =>
   (getAccessToken, signal, { text, filters = {} } = {}, after) => {
     const chosen = Object.fromEntries(Object.entries({ ...filters, after }).filter(([, value]) => value)) as Record<
       string,
@@ -45,19 +51,32 @@ export const listOf =
         : { path: query ? `${path}?${query}` : path }),
       getAccessToken,
       signal,
-      parse: (body) => parsePage(body, isItem),
+      parse: (body) => parsePage(body, isItem, isCursor),
       readFailure: readInvalid,
     });
   };
 
-function parsePage<T>(body: unknown, isItem: (body: unknown) => body is T): ListPage<T> | null {
+function parsePage<T>(
+  body: unknown,
+  isItem: (body: unknown) => body is T,
+  isCursor: (value: unknown) => value is string,
+): ListPage<T> | null {
   if (!isRecord(body)) {
     return null;
   }
 
-  const { items, next, total } = body;
-  return Array.isArray(items) && items.every(isItem) && (next === null || isId(next)) && isOptional(total, isWhole)
-    ? { items, next, total: total as number | null }
+  const { items, next, total, nextDueOn } = body;
+  return Array.isArray(items) &&
+    items.every(isItem) &&
+    (next === null || isCursor(next)) &&
+    isOptional(total, isWhole) &&
+    (nextDueOn === undefined || isOptional(nextDueOn, isDate))
+    ? {
+        items,
+        next,
+        total: total as number | null,
+        ...(nextDueOn !== undefined && { nextDueOn: nextDueOn as string | null }),
+      }
     : null;
 }
 

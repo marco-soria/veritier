@@ -35,7 +35,7 @@ export const filterOf = (name: string, label: string, options: Option[]): Filter
 
 export const newestFirst = 'NewestFirst';
 export const oldestFirst = 'OldestFirst';
-const orders: Option[] = [
+const byAge: Option[] = [
   { code: newestFirst, label: 'Newest first' },
   { code: oldestFirst, label: 'Oldest first' },
 ];
@@ -47,12 +47,16 @@ interface FindListProps<T> {
   load: LoadList<T>;
   /** The filters there are, given what is chosen. */
   filtersFor: (chosen: Chosen) => Filter[];
+  /** The two orders, in the words of this list. */
+  orders?: Option[];
   /** The order when the address has none. */
   orderFor: (chosen: Chosen) => string;
   one: string;
   many: string;
   /** What to say when the list has nothing and no criteria were chosen. */
   nothing: string;
+  /** What else to say about the first page. */
+  noteFor?: (page: ListPage<T>, isFiltered: boolean) => string | null;
   /** A list item with a key. */
   renderItem: (item: T) => ReactNode;
 }
@@ -67,7 +71,18 @@ const known = ({ options, start }: Filter, code: string | null) =>
  * A list that can be searched by name, filtered and ordered. The filters and the order are in the address. The name is personal,
  * so it is only in memory (ADR-0019).
  */
-export function FindList<T>({ list, load, filtersFor, orderFor, one, many, nothing, renderItem }: FindListProps<T>) {
+export function FindList<T>({
+  list,
+  load,
+  filtersFor,
+  orders = byAge,
+  orderFor,
+  one,
+  many,
+  nothing,
+  noteFor,
+  renderItem,
+}: FindListProps<T>) {
   const [address, setAddress] = useSearchParams();
   const [text, setText] = useSearchText(list);
   const apply = useRef<HTMLButtonElement>(null);
@@ -205,6 +220,7 @@ export function FindList<T>({ list, load, filtersFor, orderFor, one, many, nothi
             ? `No ${many} match ${inWords(text, filters, chosen)}. Clear the search to start again.`
             : nothing
         }
+        note={page && noteFor?.(page, text !== '' || chosen.tier !== '')}
         notSearched={invalid !== null}
         loadPage={async (...args) => {
           const next = await loadPage(...args);
@@ -244,10 +260,11 @@ interface ResultsProps<T> extends Pick<Parameters<typeof PagedList<T>>[0], 'load
   listKey: string;
   page: ListPage<T> | null;
   empty: string;
+  note: string | null | undefined;
   notSearched: boolean;
 }
 
-function Results<T>({ listKey, page, empty, notSearched, one, many, ...rest }: ResultsProps<T>) {
+function Results<T>({ listKey, page, empty, note, notSearched, one, many, ...rest }: ResultsProps<T>) {
   const [more, setMore] = useState<{ of: ListPage<T>; count: number; hasMore: boolean } | null>(null);
 
   const summary = () => {
@@ -269,7 +286,10 @@ function Results<T>({ listKey, page, empty, notSearched, one, many, ...rest }: R
 
   return (
     <>
-      <p role="status">{summary()}</p>
+      <p role="status">
+        {summary()}
+        {note && <span className="block">{note}</span>}
+      </p>
       {page && page.items.length > 0 && (
         <PagedList
           {...rest}

@@ -6,6 +6,7 @@ using VeriTier.Domain.Audit;
 using VeriTier.Domain.Cases;
 using VeriTier.Domain.CustomerFiles;
 using VeriTier.Domain.Decisions;
+using VeriTier.Domain.Reviews;
 using VeriTier.Domain.RiskScoring;
 using VeriTier.Domain.Screening;
 
@@ -36,6 +37,7 @@ internal sealed class AuditSnapshotSource(VeriTierDbContext database) : IAuditSn
             (AuditedRow.RiskAssessment, typeof(RiskAssessment)),
             (AuditedRow.ReviewCase, typeof(ReviewCase)),
             (AuditedRow.Decision, typeof(CustomerFileDecision)),
+            (AuditedRow.Review, typeof(FileReview)),
             (AuditedRow.ScreeningList, typeof(ScreeningListVersion)),
         })
         {
@@ -48,6 +50,7 @@ internal sealed class AuditSnapshotSource(VeriTierDbContext database) : IAuditSn
         var assessmentsLeftOut = LeftOut(AuditedRow.RiskAssessment);
         var casesLeftOut = LeftOut(AuditedRow.ReviewCase);
         var decisionsLeftOut = LeftOut(AuditedRow.Decision);
+        var reviewsLeftOut = LeftOut(AuditedRow.Review);
         var filesLeftOut = LeftOut(AuditedRow.CustomerFile);
 
         var unreadableSequences = sequences.Keys.ToArray();
@@ -61,6 +64,7 @@ internal sealed class AuditSnapshotSource(VeriTierDbContext database) : IAuditSn
             .. await WithFilesAsync(AuditedRow.RiskAssessment, database.RiskAssessments.Where(item => assessmentsLeftOut.Contains(item.Id)).Select(item => new Owned(item.Id, item.CustomerFileId))),
             .. await WithFilesAsync(AuditedRow.ReviewCase, database.ReviewCases.Where(item => casesLeftOut.Contains(item.Id)).Select(item => new Owned(item.Id, item.CustomerFileId))),
             .. await WithFilesAsync(AuditedRow.Decision, database.CustomerFileDecisions.Where(item => decisionsLeftOut.Contains(item.Id)).Select(item => new Owned(item.Id, item.CustomerFileId))),
+            .. await WithFilesAsync(AuditedRow.Review, database.FileReviews.Where(item => reviewsLeftOut.Contains(item.Id)).Select(item => new Owned(item.Id, item.CustomerFileId))),
             .. found[AuditedRow.ScreeningList].Select(item => Row(AuditedRow.ScreeningList, item, null)),
         ];
 
@@ -97,6 +101,10 @@ internal sealed class AuditSnapshotSource(VeriTierDbContext database) : IAuditSn
                 (Guid after) => database.CustomerFileDecisions.AsNoTracking()
                     .Where(item => item.Id > after && !decisionsLeftOut.Contains(item.Id)).OrderBy(item => item.Id),
                 Guid.Empty, item => item.Id, AuditedDecision.From, cancellationToken),
+            Reviews = await InPagesAsync(
+                (Guid after) => database.FileReviews.AsNoTracking()
+                    .Where(item => item.Id > after && !reviewsLeftOut.Contains(item.Id)).OrderBy(item => item.Id),
+                Guid.Empty, item => item.Id, AuditedReview.From, cancellationToken),
             ListIds = await database.ScreeningLists.Select(list => list.Id).ToHashSetAsync(cancellationToken),
         };
 

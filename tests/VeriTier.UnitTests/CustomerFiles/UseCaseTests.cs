@@ -133,7 +133,6 @@ public sealed class UseCaseTests
     [InlineData(CustomerFileStatus.Submitted)]
     [InlineData(CustomerFileStatus.Approved)]
     [InlineData(CustomerFileStatus.Rejected)]
-    [InlineData(CustomerFileStatus.InReview)]
     public async Task Edit_NotEditable_IsRefusedAndChangesNothing(CustomerFileStatus status)
     {
         var first = (await CreateAsync(Input())).Value.Id;
@@ -153,15 +152,17 @@ public sealed class UseCaseTests
         Assert.Equal(2, _store.Facts.Count);
     }
 
-    [Fact]
-    public async Task Edit_InformationRequested_KeepsTheState()
+    [Theory]
+    [InlineData(CustomerFileStatus.InformationRequested)]
+    [InlineData(CustomerFileStatus.InReview)]
+    public async Task Edit_SentBackOrInReview_KeepsTheState(CustomerFileStatus status)
     {
         var id = (await CreateAsync(Input())).Value.Id;
-        typeof(CustomerFile).GetProperty(nameof(CustomerFile.Status))!.SetValue(_store.Files[0], CustomerFileStatus.InformationRequested);
+        typeof(CustomerFile).GetProperty(nameof(CustomerFile.Status))!.SetValue(_store.Files[0], status);
 
-        Assert.Equal("InformationRequested", (await EditAsync(_other, id, Edit(1))).Value.Status);
+        Assert.Equal(status.ToString(), (await EditAsync(_other, id, Edit(1))).Value.Status);
 
-        Assert.Equal(("InformationRequested", "InformationRequested"), (_store.Facts[^1].StateBefore, _store.Facts[^1].StateAfter));
+        Assert.Equal((status.ToString(), status.ToString()), (_store.Facts[^1].StateBefore, _store.Facts[^1].StateAfter));
     }
 
     [Theory]

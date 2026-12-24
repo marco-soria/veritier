@@ -75,7 +75,32 @@ public sealed class SeededMeasurement(PostgresFixture postgres, ITestOutputHelpe
         ]);
     }
 
-    private async Task MeasureListsAsync(bool decide, (string Path, string State, Dictionary<string, string> Filters)[] lists)
+    /// <summary>
+    /// The queue of ADR-0020 at its largest: every submitted file is approved, with dates from 100 days ago to almost three years
+    /// ahead, and one in 20 is in review.
+    /// </summary>
+    [Fact(Explicit = true)]
+    public async Task HundredTimesTheSeededFiles_Reviews_Percentiles()
+    {
+        await MeasureListsAsync(decide: false,
+        [
+            ("/api/v1/reviews", "", new() { ["status"] = "Overdue", ["tier"] = "Standard" }),
+            ("/api/v1/reviews", "", new() { ["status"] = "Later", ["order"] = "NewestFirst" }),
+        ], """
+            WITH numbered AS (SELECT id, (row_number() OVER (ORDER BY md5(id::text)))::int AS number FROM customer_files WHERE tier IS NOT NULL)
+            UPDATE customer_files AS file SET next_review_on = (now() AT TIME ZONE 'UTC')::date - 100 + number % 1095,
+                status = CASE WHEN number % 20 = 0 THEN 'InReview' ELSE 'Approved' END
+            FROM numbered WHERE file.id = numbered.id;
+            INSERT INTO file_reviews (id, customer_file_id, risk_assessment_id, reason, due_on, started_by, started_at)
+            SELECT gen_random_uuid(), file.id, assessment.id, 'RequestedEarly', file.next_review_on, gen_random_uuid(), now()
+            FROM customer_files AS file JOIN risk_assessments AS assessment ON assessment.customer_file_id = file.id
+            WHERE file.status = 'InReview';
+            """);
+    }
+
+    /// <param name="change">SQL for what the api would need years for. After the copies.</param>
+    private async Task MeasureListsAsync(
+        bool decide, (string Path, string State, Dictionary<string, string> Filters)[] lists, string? change = null)
     {
         var connection = await postgres.CreateDatabaseAsync();
         await using var factory = new ApiFactory(connection, settings: new() { ["RateLimiting:SignedInPerMinute"] = "1000000" });
@@ -94,6 +119,11 @@ public sealed class SeededMeasurement(PostgresFixture postgres, ITestOutputHelpe
         }
 
         await CopySeededFilesAsync(connection);
+        if (change is not null)
+        {
+            await Database.ExecuteAsync(connection, change);
+            await Database.ExecuteAsync(connection, "vacuum analyze");
+        }
 
         foreach (var (path, state, filters) in lists)
         {
@@ -160,7 +190,7 @@ public sealed class SeededMeasurement(PostgresFixture postgres, ITestOutputHelpe
             create function pg_temp.copy_of(id uuid, i int) returns uuid language sql immutable
               as $$ select (lpad(to_hex(i), 4, '0') || substr(id::text, 5))::uuid $$;
             do $$ declare t text; c text; s text; begin
-              foreach t in array array['customer_files', 'screening_runs', 'screening_run_hits', 'risk_assessments', 'review_cases', 'customer_file_decisions'] loop
+              foreach t in array array['customer_files', 'screening_runs', 'screening_run_hits', 'risk_assessments', 'review_cases', 'customer_file_decisions', 'file_reviews'] loop
                 select string_agg(quote_ident(column_name), ',' order by ordinal_position), string_agg(case
                   when column_name in ('id', 'customer_file_id', 'screening_run_id', 'risk_assessment_id') then format('pg_temp.copy_of(x.%I, i)', column_name)
                   when column_name = 'document_fingerprint' then 'sha256(x.document_fingerprint || int4send(i))'

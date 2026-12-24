@@ -4,6 +4,7 @@ using VeriTier.Domain.Audit;
 using VeriTier.Domain.Cases;
 using VeriTier.Domain.CustomerFiles;
 using VeriTier.Domain.Decisions;
+using VeriTier.Domain.Reviews;
 using VeriTier.Domain.RiskScoring;
 using VeriTier.Domain.Screening;
 using VeriTier.UnitTests.Decisions;
@@ -26,6 +27,7 @@ public sealed class AuditCheckTests
     private List<RiskAssessment> _assessments;
     private List<ReviewCase> _cases;
     private List<CustomerFileDecision> _decisions;
+    private List<FileReview> _reviews = [];
     private List<AuditedFile> _files;
     private HashSet<Guid> _lists;
 
@@ -52,6 +54,116 @@ public sealed class AuditCheckTests
         Assert.Empty(result.Failures);
         Assert.Equal(Enum.GetValues<AuditCheckGroup>().Except([AuditCheckGroup.Head]), result.Groups.Select(group => group.Group));
         Assert.All(result.Groups, group => Assert.Equal((0, 0), (group.Failures, group.NotChecked)));
+    }
+
+    /// <summary>Entry 7 starts a review of the approved file.</summary>
+    [Fact]
+    public void Run_CorrectReview_HasNoFailureAndChecksEverything()
+    {
+        StartReview();
+
+        var result = Run();
+
+        Assert.Empty(result.Failures);
+        Assert.All(result.Groups, group => Assert.Equal((0, 0), (group.Failures, group.NotChecked)));
+    }
+
+    [Theory]
+    [InlineData("reason", "Reviews review_changed,Reviews review_unmatched")]
+    [InlineData("date", "Reviews review_changed,Reviews review_unmatched")]
+    [InlineData("starter", "Reviews review_changed,Reviews review_unmatched")]
+    [InlineData("removed", "Reviews review_unmatched,FileStates file_state_differs")]
+    [InlineData("never started", "Chain chain_broken,Chain entry_changed,Reviews review_unmatched,FileStates file_state_differs,Preparers preparers_differ")]
+    [InlineData("file status", "FileStates file_state_differs")]
+    [InlineData("file review", "FileStates next_review_differs")]
+    [InlineData("preparer removed", "Preparers preparers_differ")]
+    public void Run_OneChangeOfAReview_GivesItsCodes(string change, string expected)
+    {
+        StartReview();
+        switch (change)
+        {
+            case "reason": Change(_reviews[0], nameof(FileReview.Reason), ReviewReason.Due); break;
+            case "date": Change(_reviews[0], nameof(FileReview.DueOn), new DateOnly(2030, 1, 1)); break;
+            case "starter": Change(_reviews[0], nameof(FileReview.StartedBy), _other); break;
+            case "removed": _reviews = []; break;
+            case "never started":
+                // An approved file, and an entry that says otherwise.
+                (_reviews, _files) = ([], [FileRow()]);
+                Change(_files[0], nameof(AuditedFile.Status), CustomerFileStatus.Approved);
+                _files = [With(_files[0], [.. _files[0].Preparers.Where(id => id != DecisionScene.Analyst.UserId)])];
+                Change(_entries[6], nameof(StoredAuditEntry.PreviousHash), new byte[32]);
+                break;
+            case "file status": Change(_files[0], nameof(AuditedFile.Status), CustomerFileStatus.Approved); break;
+            case "file review": Change(_files[0], nameof(AuditedFile.NextReviewOn), null); break;
+            case "preparer removed": _files = [With(_files[0], [.. _files[0].Preparers.Where(id => id != DecisionScene.Analyst.UserId)])]; break;
+            default: throw new ArgumentOutOfRangeException(nameof(change));
+        }
+
+        Assert.Equal(expected, Codes(Run()));
+    }
+
+    [Fact]
+    public void Run_ReviewEntryOfSomebodyElse_IsFoundThroughTheEvidence()
+    {
+        StartReview();
+        Change(_entries[6], nameof(StoredAuditEntry.ActorId), _other);
+        Rebuild();
+
+        Assert.Equal("Reviews starter_differs,Preparers preparers_differ", Codes(Run()));
+    }
+
+    /// <summary>Whoever started a review never decides on the file, also after the next submission.</summary>
+    [Fact]
+    public void Run_StarterDecidesTheNextRound_BreaksFourEyes()
+    {
+        StartReview();
+        Assert.Equal("", Codes(Run()));
+        SubmitAgain();
+        Assert.Equal("", Codes(Run()));
+        var decision = _scene.Decide(DecisionKind.Approve, actor: DecisionScene.User(0xa8, Role.Analyst)).Value;
+        _decisions.Add(decision);
+        _files = [FileRow()];
+        Append(DecisionScene.User(0xa8, Role.Analyst), AuditAction.CustomerFileApproved, _scene.File.Id, "Submitted", "Approved", DecisionEvidence.ComputeHash(decision));
+        Assert.Equal("", Codes(Run()));
+
+        Change(decision, nameof(CustomerFileDecision.DecidedBy), DecisionScene.Analyst.UserId);
+        Change(_entries[^1], nameof(StoredAuditEntry.ActorId), DecisionScene.Analyst.UserId);
+        Change(_entries[^1], nameof(StoredAuditEntry.EvidenceHash), DecisionEvidence.ComputeHash(decision));
+        Rebuild();
+
+        Assert.Equal("FourEyes four_eyes_broken", Codes(Run()));
+    }
+
+    /// <summary>A request for information during a review ends the date of the earlier approval.</summary>
+    [Fact]
+    public void Run_InformationRequestedInAReview_ExpectsNoDateUntilTheNextApproval()
+    {
+        StartReview();
+        SubmitAgain();
+        var decision = _scene.Decide(DecisionKind.RequestInformation, DecisionReason.Identity).Value;
+        _decisions.Add(decision);
+        Append(DecisionScene.Reviewer, AuditAction.InformationRequested, _scene.File.Id, "Submitted", "InformationRequested", DecisionEvidence.ComputeHash(decision));
+        _files = [FileRow()];
+        Assert.Equal("", Codes(Run()));
+
+        SubmitAgain("InformationRequested");
+        Assert.Null(_files[0].NextReviewOn);
+        Assert.Equal("", Codes(Run()));
+
+        Change(_files[0], nameof(AuditedFile.NextReviewOn), _decision.NextReviewOn);
+        Assert.Equal("FileStates next_review_differs", Codes(Run()));
+    }
+
+    [Fact]
+    public void Run_ReviewLeftOut_IsCountedAndBlamesNoOtherRow()
+    {
+        StartReview();
+        _unreadable.Add(new UnreadableRow(AuditedRow.Review, null, Take(ref _reviews).Id, _scene.File.Id, IsLeftOut: true));
+
+        var result = Run();
+
+        Assert.Equal("StoredValues unreadable_value", Codes(result));
+        Assert.Equal("Reviews 2,FileStates 1", NotChecked(result));
     }
 
     [Fact]
@@ -235,22 +347,35 @@ public sealed class AuditCheckTests
     }
 
     /// <summary>Every combination of rows that are there, missing or unreadable, with each entry in turn missing or not.</summary>
-    [Fact]
-    public void Run_RowsNotChecked_AlwaysComeWithAFailure()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Run_RowsNotChecked_AlwaysComeWithAFailure(bool inReview)
     {
+        if (inReview)
+        {
+            StartReview();
+        }
+
         AuditedRow[] kinds =
             [AuditedRow.ScreeningRun, AuditedRow.RiskAssessment, AuditedRow.ReviewCase, AuditedRow.Decision, AuditedRow.CustomerFile];
-        var full = (_runs, _assessments, _cases, _decisions, _files);
-        var ids = new[] { _runs[0].Id, _assessments[0].Id, _cases[0].Id, _decisions[0].Id, _files[0].Id };
+        if (inReview)
+        {
+            kinds = [.. kinds, AuditedRow.Review];
+        }
+
+        var states3 = (int)Math.Pow(3, kinds.Length);
+        var full = (_runs, _assessments, _cases, _decisions, _files, _reviews);
+        Guid[] ids = [_runs[0].Id, _assessments[0].Id, _cases[0].Id, _decisions[0].Id, _files[0].Id, .. _reviews.Select(review => review.Id)];
         StoredAuditEntry[] entries = [.. _entries];
         var withRowsNotChecked = 0;
-        for (var combination = 0; combination < 243 * (entries.Length + 1); combination++)
+        for (var combination = 0; combination < states3 * (entries.Length + 1); combination++)
         {
-            (_runs, _assessments, _cases, _decisions, _files) = full;
+            (_runs, _assessments, _cases, _decisions, _files, _reviews) = full;
             _unreadable.Clear();
             _entries.Clear();
-            _entries.AddRange(entries.Where((_, index) => index != combination / 243));
-            var states = combination % 243;
+            _entries.AddRange(entries.Where((_, index) => index != combination / states3));
+            var states = combination % states3;
             for (var kind = 0; kind < kinds.Length; kind++, states /= 3)
             {
                 if (states % 3 == 0)
@@ -264,6 +389,7 @@ public sealed class AuditCheckTests
                     AuditedRow.RiskAssessment => Take(ref _assessments).Id,
                     AuditedRow.ReviewCase => Take(ref _cases).Id,
                     AuditedRow.Decision => Take(ref _decisions).Id,
+                    AuditedRow.Review => Take(ref _reviews).Id,
                     _ => Take(ref _files).Id,
                 };
                 if (states % 3 == 2)
@@ -352,8 +478,44 @@ public sealed class AuditCheckTests
         Assessments = [.. _assessments.Select(item => AuditedAssessment.From(_runs.SingleOrDefault(run => run.Id == item.ScreeningRunId), item))],
         Cases = [.. _cases.Select(AuditedCase.From)],
         Decisions = [.. _decisions.Select(AuditedDecision.From)],
+        Reviews = [.. _reviews.Select(AuditedReview.From)],
         ListIds = _lists,
         Unreadable = _unreadable,
+    };
+
+    private void StartReview()
+    {
+        var review = FileReview.Start(
+            Guid.NewGuid(), _scene.File, _assessments[0].Id, _scene.File.Version, ReviewReason.RequestedEarly, DecisionScene.Analyst, DecisionScene.Now).Value;
+        _reviews = [review];
+        Append(DecisionScene.Analyst, AuditAction.ReviewStarted, _scene.File.Id, "Approved", "InReview", ReviewEvidence.ComputeHash(review));
+        _files = [FileRow()];
+    }
+
+    /// <summary>Without a hit, so there is no case.</summary>
+    private void SubmitAgain(string from = "InReview")
+    {
+        _scene.Submit();
+        var (run, assessment) = (_scene.Basis.Run!, _scene.Basis.Assessment!);
+        // The ids of the scene are random, and the check needs them in the order of creation.
+        Change(assessment, nameof(RiskAssessment.Id), new Guid($"ffffffff-ffff-7fff-bfff-{_assessments.Count:x12}"));
+        _runs.Add(run);
+        _assessments.Add(assessment);
+        _lists.Add(run.ScreeningListId);
+        Append(DecisionScene.Submitter, AuditAction.CustomerFileSubmitted, _scene.File.Id, from, "Submitted", AssessmentEvidence.ComputeHash(run, assessment));
+        _files = [FileRow()];
+    }
+
+    private static AuditedFile With(AuditedFile file, IReadOnlyCollection<Guid> preparers) => new()
+    {
+        Id = file.Id,
+        Status = file.Status,
+        Tier = file.Tier,
+        Points = file.Points,
+        SubmittedBy = file.SubmittedBy,
+        SubmittedAt = file.SubmittedAt,
+        NextReviewOn = file.NextReviewOn,
+        Preparers = preparers,
     };
 
     private AuditedFile FileRow(IReadOnlyCollection<Guid>? preparers = null)

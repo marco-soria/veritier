@@ -53,7 +53,7 @@ test('a reviewer approves an Enhanced file from the queue', async ({ page, reque
   await confirm(page, 'Yes, approve it');
 
   await expect(page.getByText('You approved the file.')).toBeFocused();
-  await expect(page.getByText(/^Approved\. The next review is on/)).toBeVisible();
+  await expect(page.getByText(/^Due on/)).toBeVisible();
   await expect(decision(page)).toHaveCount(0);
   await check(page);
   await page.getByRole('link', { name: 'Decisions' }).click();

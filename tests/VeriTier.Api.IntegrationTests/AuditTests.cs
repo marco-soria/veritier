@@ -21,9 +21,9 @@ public sealed class AuditTests(AuditScene scene) : IClassFixture<AuditScene>
 
         var report = await AuditScene.CheckAsync(database);
 
-        Assert.Equal((0, new AuditCounts(15, 2, 3, 2, 2)), (report.FailureCount, report.Counts));
+        Assert.Equal((0, new AuditCounts(15, 2, 3, 2, 2, 0)), (report.FailureCount, report.Counts));
         Assert.Equal(
-            "StoredValues Chain Assessments Cases Decisions FileStates Preparers FourEyes", string.Join(' ', report.Groups.Select(group => group.Group)));
+            "StoredValues Chain Assessments Cases Decisions Reviews FileStates Preparers FourEyes", string.Join(' ', report.Groups.Select(group => group.Group)));
         Assert.Equal(
             (15, await Database.ScalarAsync<string>(database, "SELECT encode(hash, 'hex') FROM audit_entries WHERE sequence = 15")),
             (report.Head!.Sequence, report.Head.Hash));
@@ -239,6 +239,10 @@ public sealed class AuditTests(AuditScene scene) : IClassFixture<AuditScene>
                 ? new { version = 2, kind = "Approve" }
                 : new { version = 2, kind = "RequestInformation", reason = "Identity" };
             await AuditScene.SendAsync(reviewer, HttpMethod.Post, $"{AuditScene.Files}/{file}/decisions", decision, 200);
+            if (number % 2 == 0)
+            {
+                await AuditScene.SendAsync(preparer, HttpMethod.Post, $"{AuditScene.Files}/{file}/reviews", new { version = 3, reason = "RequestedEarly" }, 200);
+            }
         });
 
         var lengths = new HashSet<int>();
@@ -252,7 +256,7 @@ public sealed class AuditTests(AuditScene scene) : IClassFixture<AuditScene>
         await writing;
         // It ran many times, each at another moment.
         Assert.True(lengths.Count >= 10, $"Only {lengths.Count} different moments.");
-        Assert.Equal(615, (int)(await AuditScene.SendAsync(admin, HttpMethod.Post, Check, null, 200))["counts"]!["entries"]!);
+        Assert.Equal(715, (int)(await AuditScene.SendAsync(admin, HttpMethod.Post, Check, null, 200))["counts"]!["entries"]!);
     }
 
     [Fact]

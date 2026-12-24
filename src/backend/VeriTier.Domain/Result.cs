@@ -39,7 +39,7 @@ public sealed record CustomerFileNotFound : Failure;
 /// <summary>Somebody changed the customer file or the case since the caller read it.</summary>
 public sealed record StaleVersion : Failure;
 
-/// <summary>The customer file is neither a draft nor waiting for information, so it cannot be edited or submitted.</summary>
+/// <summary>The customer file is not a draft, waiting for information or in review, so it cannot be edited or submitted.</summary>
 public sealed record NotADraft : Failure;
 
 /// <summary>Nobody can be screened before a list is published.</summary>
@@ -60,13 +60,16 @@ public sealed record CaseNotInProgress : Failure;
 /// <summary>Only a submitted customer file can get a decision.</summary>
 public sealed record NotSubmitted : Failure;
 
+/// <summary>Only an approved customer file can be reviewed.</summary>
+public sealed record NotApproved : Failure;
+
 /// <summary>The newest assessment needs a case, and it is open, in progress or missing.</summary>
 public sealed record CaseNotFinished : Failure;
 
 /// <summary>Neither an analyst nor a reviewer.</summary>
 public sealed record ReadOnlyUser : Failure;
 
-/// <summary>The user created, edited or submitted the customer file.</summary>
+/// <summary>The user created, edited or submitted the customer file, or started a review of it.</summary>
 public sealed record PreparedByYou : Failure;
 
 /// <summary>The user started or finished a case of the customer file, of any submission.</summary>

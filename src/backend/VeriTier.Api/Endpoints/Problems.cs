@@ -25,9 +25,10 @@ internal static class Problems
             StatusCodes.Status409Conflict, "The case is not in progress.", "case_not_in_progress"),
         NotSubmitted => Problem(
             StatusCodes.Status409Conflict, "The customer file is not waiting for a decision.", "not_submitted"),
+        NotApproved => Problem(StatusCodes.Status409Conflict, "The customer file is not approved.", "not_approved"),
         CaseNotFinished => Problem(
             StatusCodes.Status409Conflict, "The case of the customer file is not finished.", "case_not_finished"),
-        ReadOnlyUser => Problem(StatusCodes.Status403Forbidden, "Only an analyst or a reviewer can decide.", "read_only"),
+        ReadOnlyUser => Problem(StatusCodes.Status403Forbidden, "Only an analyst or a reviewer can do this.", "read_only"),
         PreparedByYou => Problem(
             StatusCodes.Status403Forbidden, "Whoever prepared the customer file cannot decide on it.", "prepared_by_you"),
         WorkedByYou => Problem(
