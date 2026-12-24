@@ -13,15 +13,8 @@ import { labelFor, optionsFor } from '../customerFiles/labels.ts';
 import { PageHeading } from '../layout/PageHeading.tsx';
 import { FindList, filterOf, newestFirst } from '../lists/FindList.tsx';
 
-/** No release writes these two yet. */
-const notWritten = ['Closed', 'Erased'];
-
 const filters = [
-  filterOf(
-    'status',
-    'Status',
-    optionsFor('status').filter(({ code }) => !notWritten.includes(code)),
-  ),
+  filterOf('status', 'Status', optionsFor('status')),
   filterOf('tier', 'Tier', optionsFor('dueDiligenceTier')),
 ];
 

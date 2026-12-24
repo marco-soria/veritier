@@ -74,3 +74,6 @@ export const canWorkCases = ({ roles }: MyAccess) => roles.includes('Analyst') |
 export const canPublishLists = ({ roles }: MyAccess) => roles.includes('Admin');
 
 export const canReadAudit = ({ roles }: MyAccess) => roles.includes('Admin');
+
+/** Erasing the data of customers. */
+export const canRunRetention = ({ roles }: MyAccess): boolean => roles.includes('Admin');

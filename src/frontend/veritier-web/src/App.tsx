@@ -14,6 +14,7 @@ import { HomePage } from './pages/HomePage.tsx';
 import { NewCustomerFilePage } from './pages/NewCustomerFilePage.tsx';
 import { NotFoundPage } from './pages/NotFoundPage.tsx';
 import { PrivacyPage } from './pages/PrivacyPage.tsx';
+import { RetentionPage } from './pages/RetentionPage.tsx';
 import { ReviewsPage } from './pages/ReviewsPage.tsx';
 import { RiskPolicyPage } from './pages/RiskPolicyPage.tsx';
 import { ScreeningListPage } from './pages/ScreeningListPage.tsx';
@@ -38,6 +39,7 @@ export function App() {
           <Route path="screening-lists" element={<ScreeningListsPage />} />
           <Route path="screening-lists/:id" element={<ScreeningListPage />} />
           <Route path="risk-policy" element={<RiskPolicyPage />} />
+          <Route path="retention" element={<RetentionPage />} />
           <Route path="audit" element={<AuditPage />} />
           <Route path="access" element={<AccessPage />} />
         </Route>

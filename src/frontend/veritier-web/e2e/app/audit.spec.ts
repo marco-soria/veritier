@@ -56,7 +56,7 @@ test('the admin checks the trail, keeps the head and checks again after a change
 
   await page.getByRole('button', { name: 'Run the check' }).click();
   await expect(matches(page)).toBeVisible();
-  await expect(page.getByText('No problems.')).toHaveCount(10);
+  await expect(page.getByText('No problems.')).toHaveCount(12);
   await check(page);
   await page.getByRole('button', { name: 'Copy the head' }).click();
   await expect(page.getByText('The head was copied.')).toBeVisible();

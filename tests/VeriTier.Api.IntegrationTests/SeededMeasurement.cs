@@ -308,7 +308,7 @@ public sealed class SeededMeasurement(PostgresFixture postgres, ITestOutputHelpe
     }
 
     /// <summary>From the answer of <c>pg_advisory_xact_lock</c> to the end of its transaction.</summary>
-    private sealed class LockTimes : DbCommandInterceptor, IDbTransactionInterceptor
+    internal sealed class LockTimes : DbCommandInterceptor, IDbTransactionInterceptor
     {
         private readonly ConcurrentDictionary<DbConnection, long> _taken = [];
 

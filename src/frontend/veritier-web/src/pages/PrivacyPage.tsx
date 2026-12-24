@@ -18,6 +18,18 @@ export function PrivacyPage() {
       <p>If you choose a light or dark theme, your browser keeps that choice until you clear the data of this site.</p>
       <h2>The data you see</h2>
       <p>All customer data in VeriTier is synthetic. It describes no real person.</p>
+      <h2>How long customer data is kept</h2>
+      <p>
+        VeriTier shows how such a product removes personal data. After a rejection or the end of a relationship, the
+        data of the customer is kept for 7 days. A draft that nobody changes is kept for 30 days. Then an admin can
+        erase it. A draft can also be erased at once when the customer asks for it. These periods are for this demo and
+        are not legal advice: real rules ask to keep the records of a customer for years.
+      </p>
+      <p>
+        An erasure removes the name, the date of birth, the document, the declared data, and every result, case and
+        decision about them. What stays is an empty file with its history: what was done, when, and an opaque id of who
+        did it. Backups of the database keep a copy for about 8 more days, and then it is gone from there too.
+      </p>
       <h2>Deleting your account</h2>
       <p>
         To have your account deleted, write to <a href={`mailto:${contactEmail}`}>{contactEmail}</a> from the address

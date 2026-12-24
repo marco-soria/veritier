@@ -143,7 +143,7 @@ describe('the filters', () => {
     ]);
   });
 
-  it('offer every state that this release writes', async () => {
+  it('offer every state', async () => {
     answers(accessOf(), page(1));
     renderApp('/customer-files', signedIn);
     await screen.findByText('1 file shown.');
@@ -157,12 +157,14 @@ describe('the filters', () => {
       'Approved',
       'Rejected',
       'In review',
+      'Closed',
+      'Erased',
     ]);
   });
 
-  it.each(['tier=Synthetic&status=draft', 'status=Closed', 'status=Erased'])('ignore %s', async (query) => {
+  it('ignore what is in no list', async () => {
     const fetchMock = answers(accessOf(), page(1));
-    renderApp(`/customer-files?${query}`, signedIn);
+    renderApp('/customer-files?tier=Synthetic&status=draft', signedIn);
 
     await screen.findByText('1 file shown.');
     expect(paths(fetchMock)).toEqual(['/api/v1/customer-files?order=NewestFirst']);
@@ -195,6 +197,9 @@ describe('an erased file', () => {
     expect(await screen.findByRole('heading', { level: 1, name })).toBeVisible();
     expect(document.title).toBe('Customer file · VeriTier');
     expect(screen.getByText('This file was erased.')).toBeVisible();
+    expect(screen.getByText(/The period after the end of the relationship was over\./)).toHaveTextContent(
+      /^Erased .*2 Jan 2027/,
+    );
     expect(await screen.findByText('The oldest entry first.')).toBeVisible();
     expect(screen.getAllByRole('heading', { level: 2 }).map(({ textContent }) => textContent)).toEqual(['History']);
     expect(within(screen.getByRole('main')).queryByRole('button')).not.toBeInTheDocument();
@@ -214,7 +219,13 @@ describe('an erased file', () => {
 it('a closed file keeps its data, says that it is final and offers nothing', async () => {
   answers(
     accessOf('Analyst', 'Reviewer'),
-    Response.json({ ...submittedFile, status: 'Closed', nextReviewOn: '2028-12-24' }),
+    Response.json({
+      ...submittedFile,
+      status: 'Closed',
+      nextReviewOn: '2028-12-24',
+      erasableOn: '2027-01-02',
+      closing: { reason: 'NoAnswer', closedAt: '2026-12-26T10:00:00+00:00' },
+    }),
     Response.json(assessment),
     noCase(),
     ...decisionAnswers(refusedDecisions('not_submitted')),
@@ -223,6 +234,10 @@ it('a closed file keeps its data, says that it is final and offers nothing', asy
 
   expect(await screen.findByRole('heading', { level: 1, name: 'Zyxwina Testperson' })).toBeVisible();
   expect(await screen.findByText(/The relationship with the customer ended. This is final/)).toBeVisible();
+  expect(screen.getByText('The customer never answered.')).toBeVisible();
+  expect(screen.getByText('2 January 2027').closest('p')).toHaveTextContent(
+    /^The data of this customer can be erased from/,
+  );
   expect(screen.queryByText(/Next review/)).not.toBeInTheDocument();
   expect(screen.queryByRole('link', { name: 'Edit' })).not.toBeInTheDocument();
   expect(within(screen.getByRole('main')).queryByRole('button')).not.toBeInTheDocument();

@@ -94,7 +94,7 @@ test('an analyst compares the approved files and starts the review of a new hit'
     'New entry: it was not on the list',
   );
   await expect(page.getByText(/^Compared with a new list/)).toBeVisible();
-  await expect(page.getByRole('combobox')).toHaveCount(0);
+  await expect(page.getByLabel('Reason for a review before its date')).toHaveCount(0);
   await check(page);
   await page.getByRole('button', { name: 'Start the review' }).click();
   const question = page.getByRole('group', { name: 'Start this review?' });

@@ -37,6 +37,8 @@ export interface ErasedListItem {
 
 export interface ErasedFile extends ErasedListItem {
   version: number;
+  /** Null when nothing says so: then the audit check reports it. */
+  erasure: { basis: string; erasedAt: string } | null;
 }
 
 export const isErased = <T extends { status: string }>(file: T): file is Extract<T, { status: 'Erased' }> =>
@@ -60,6 +62,10 @@ export interface CustomerFile extends CustomerFileListItem {
   isPoliticallyExposed: boolean;
   /** What the newest decision gave, if it was an approval. It stays during a review: yyyy-MM-dd. */
   nextReviewOn: string | null;
+  /** The first day on which it can be erased, in UTC. Null in a state without a period: yyyy-MM-dd. */
+  erasableOn: string | null;
+  /** Only of a closed file. */
+  closing: { reason: string; closedAt: string } | null;
 }
 
 /** A draft, a file that was sent back, or one in review. The api checks it too. */
@@ -91,13 +97,20 @@ const isCustomerFile = (body: unknown): body is CustomerFile =>
   isText(body.expectedMonthlyVolumeUsd) &&
   isText(body.sourceOfFunds) &&
   typeof body.isPoliticallyExposed === 'boolean' &&
-  isOptional(body.nextReviewOn, isDate);
+  isOptional(body.nextReviewOn, isDate) &&
+  isOptional(body.erasableOn, isDate) &&
+  isOptional(body.closing, (it) => isRecord(it) && isText(it.reason) && isTime(it.closedAt));
 
 const isErasedItem = (body: unknown): body is ErasedListItem =>
   isRecord(body) && isId(body.id) && body.status === 'Erased' && isTime(body.createdAt) && isTime(body.updatedAt);
 
 const isErasedFile = (body: unknown): body is ErasedFile =>
-  isRecord(body) && isErasedItem(body) && Number.isInteger(body.version);
+  isRecord(body) &&
+  isErasedItem(body) &&
+  Number.isInteger(body.version) &&
+  isOptional(body.erasure, (it) => isRecord(it) && isText(it.basis) && isTime(it.erasedAt));
+
+export const parseErasedFile = (body: unknown) => (isErasedFile(body) ? body : null);
 
 export const parseCustomerFile = (body: unknown) => (isCustomerFile(body) ? body : null);
 

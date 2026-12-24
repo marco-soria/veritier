@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
-import { canPrepareFiles, useMyAccess } from '../access/MyAccess.tsx';
+import { canPrepareFiles, canRunRetention, useMyAccess } from '../access/MyAccess.tsx';
 import { isRecord, type GetAccessToken } from '../api/client.ts';
 import {
   erasedName,
@@ -20,6 +20,7 @@ import { Message } from '../components/ui/Message.tsx';
 import { Time } from '../components/Time.tsx';
 import { Decision, InformationRequested } from '../customerFiles/Decision.tsx';
 import { Explanation } from '../customerFiles/Explanation.tsx';
+import { canBeEnded, EndRelationship, ErasableFrom, EraseDraft } from '../customerFiles/FinalSteps.tsx';
 import { InReview, NextReview } from '../customerFiles/Review.tsx';
 import { SubmitFile } from '../customerFiles/SubmitFile.tsx';
 import { formatDate } from '../customerFiles/dates.ts';
@@ -33,10 +34,10 @@ export function CustomerFilePage() {
   return <Detail key={id} id={id} />;
 }
 
-type Step = 'submission' | 'decision' | 'review';
+type Step = 'submission' | 'decision' | 'review' | 'end' | 'erasure';
 
 interface Change {
-  file: CustomerFile;
+  file: CustomerFile | ErasedFile;
   step: Step;
   /** The version whose case and explanation the page shows. Only a submission changes them. */
   shownVersion: number;
@@ -71,7 +72,12 @@ function Detail({ id }: { id: string }) {
         onRetry={reload}
       />
       <div role="status">{file && isSaved && !changed && <Message>The file was saved.</Message>}</div>
-      {file && isErased(file) && <Erased file={file} />}
+      {file && isErased(file) && (
+        <>
+          {changed && <ChangedNotice file={file} step={changed.step} />}
+          <Erased file={file} />
+        </>
+      )}
       {file && !isErased(file) && (
         // Another submission has another case and explanation.
         <Loaded
@@ -103,6 +109,11 @@ function Erased({ file }: { file: ErasedFile }) {
     <>
       <Message>
         <p className="font-semibold">This file was erased.</p>
+        {file.erasure && (
+          <p>
+            Erased <Time value={file.erasure.erasedAt} />. {labelFor('erasureBasis', file.erasure.basis)}.
+          </p>
+        )}
         <p>The data of the customer is gone. Only the history is left.</p>
       </Message>
       <History fileId={file.id} />
@@ -113,12 +124,13 @@ function Erased({ file }: { file: ErasedFile }) {
 interface LoadedProps {
   file: CustomerFile;
   notice: ReactNode;
-  onChanged: (file: CustomerFile, step: Step) => void;
+  onChanged: (file: CustomerFile | ErasedFile, step: Step) => void;
   onLoadCurrent: () => void;
 }
 
 function Loaded({ file, notice, onChanged, onLoadCurrent }: LoadedProps) {
-  const canPrepare = canPrepareFiles(useMyAccess());
+  const access = useMyAccess();
+  const canPrepare = canPrepareFiles(access);
   const reviewCase = useCaseOfFile(file);
   const [caseFacts, reloadCase] = reviewCase;
   const [facts, reloadFacts] = useDecisionFacts(file, reviewCase);
@@ -183,7 +195,26 @@ function Loaded({ file, notice, onChanged, onLoadCurrent }: LoadedProps) {
           onLoadCurrent={onLoadCurrent}
         />
       )}
+      {(file.status === 'Closed' || file.status === 'Rejected') && <ErasableFrom file={file} />}
       <Fields file={file} />
+      {canPrepare && canBeEnded(file) && (
+        <EndRelationship
+          file={file}
+          onDone={(next) => {
+            onChanged(next, 'end');
+          }}
+          onLoadCurrent={onLoadCurrent}
+        />
+      )}
+      {file.status === 'Draft' && canRunRetention(access) && (
+        <EraseDraft
+          file={file}
+          onDone={(next) => {
+            onChanged(next, 'erasure');
+          }}
+          onLoadCurrent={onLoadCurrent}
+        />
+      )}
       <History key={file.version} fileId={file.id} />
     </>
   );
@@ -206,6 +237,8 @@ function ChangedNotice({ file, step }: Pick<Change, 'file' | 'step'>) {
     <Message ref={message} tabIndex={-1}>
       {step === 'decision' && (decided.get(file.status) ?? 'The decision was saved.')}
       {step === 'submission' && 'The file was submitted.'}
+      {step === 'end' && 'You ended the relationship with this customer.'}
+      {step === 'erasure' && 'You erased the data of this customer.'}
       {step === 'review' && 'You started the review. Check the file, and submit it again.'}
     </Message>
   );
