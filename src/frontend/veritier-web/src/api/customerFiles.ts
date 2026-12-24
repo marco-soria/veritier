@@ -27,6 +27,24 @@ export interface CustomerFileListItem {
   updatedAt: string;
 }
 
+/** The personal and declared data is gone. Nothing of it is in the answer. */
+export interface ErasedListItem {
+  id: string;
+  status: 'Erased';
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ErasedFile extends ErasedListItem {
+  version: number;
+}
+
+export const isErased = <T extends { status: string }>(file: T): file is Extract<T, { status: 'Erased' }> =>
+  file.status === 'Erased';
+
+/** What an erased file is called instead of a name. The start of an id is a time, so eight characters are the same for a minute. */
+export const erasedName = ({ id }: ErasedListItem): string => `Erased file ${id.slice(0, 13)}`;
+
 export interface CustomerFile extends CustomerFileListItem {
   version: number;
   /** A calendar date: yyyy-MM-dd. */
@@ -75,20 +93,29 @@ const isCustomerFile = (body: unknown): body is CustomerFile =>
   typeof body.isPoliticallyExposed === 'boolean' &&
   isOptional(body.nextReviewOn, isDate);
 
+const isErasedItem = (body: unknown): body is ErasedListItem =>
+  isRecord(body) && isId(body.id) && body.status === 'Erased' && isTime(body.createdAt) && isTime(body.updatedAt);
+
+const isErasedFile = (body: unknown): body is ErasedFile =>
+  isRecord(body) && isErasedItem(body) && Number.isInteger(body.version);
+
 export const parseCustomerFile = (body: unknown) => (isCustomerFile(body) ? body : null);
 
-export const listCustomerFiles = listOf(path, isListItem);
+export const listCustomerFiles = listOf(
+  path,
+  (body): body is CustomerFileListItem | ErasedListItem => isErasedItem(body) || isListItem(body),
+);
 
 export const getCustomerFile = (
   id: string,
   getAccessToken: GetAccessToken,
   signal?: AbortSignal,
-): Promise<ApiResult<CustomerFile, NotFound>> =>
-  send<CustomerFile, NotFound>({
+): Promise<ApiResult<CustomerFile | ErasedFile, NotFound>> =>
+  send<CustomerFile | ErasedFile, NotFound>({
     path: `${path}/${encodeURIComponent(id)}`,
     getAccessToken,
     signal,
-    parse: parseCustomerFile,
+    parse: (body) => (isErasedFile(body) ? body : parseCustomerFile(body)),
     // An address that is not an id has no code in its 404.
     readFailure: (response) => Promise.resolve(response.status === 404 ? { kind: 'notFound' } : null),
   });

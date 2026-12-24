@@ -118,6 +118,12 @@ function StateInWords({ file }: { file: CustomerFile }) {
           <strong>Rejected.</strong> This is final.
         </p>
       );
+    case 'Closed':
+      return (
+        <p>
+          <strong>Closed.</strong> The relationship with the customer ended. This is final.
+        </p>
+      );
     default:
       return null;
   }

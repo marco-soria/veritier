@@ -9,6 +9,8 @@ export const labels = {
     Approved: 'Approved',
     Rejected: 'Rejected',
     InReview: 'In review',
+    Closed: 'Closed',
+    Erased: 'Erased',
   },
   reviewCaseStatus: {
     Open: 'Open',

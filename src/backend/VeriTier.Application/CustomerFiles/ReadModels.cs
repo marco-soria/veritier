@@ -4,7 +4,7 @@ namespace VeriTier.Application.CustomerFiles;
 
 // Classes, not records: a record's ToString() prints every member, and these hold personal values.
 
-/// <summary>A file as the caller may read it: never the fingerprint.</summary>
+/// <summary>A file as the caller may read it: never the fingerprint. An erased one has no personal or declared value, tier, points or date.</summary>
 public sealed class CustomerFileDetails
 {
     public required Guid Id { get; init; }
@@ -13,29 +13,29 @@ public sealed class CustomerFileDetails
 
     public required int Version { get; init; }
 
-    public required string GivenName { get; init; }
+    public required string? GivenName { get; init; }
 
-    public required string FamilyName { get; init; }
+    public required string? FamilyName { get; init; }
 
-    public required DateOnly DateOfBirth { get; init; }
+    public required DateOnly? DateOfBirth { get; init; }
 
-    public required string Nationality { get; init; }
+    public required string? Nationality { get; init; }
 
-    public required string CountryOfResidence { get; init; }
+    public required string? CountryOfResidence { get; init; }
 
-    public required string DocumentType { get; init; }
+    public required string? DocumentType { get; init; }
 
-    public required string DocumentIssuingCountry { get; init; }
+    public required string? DocumentIssuingCountry { get; init; }
 
-    public required string DocumentLast4 { get; init; }
+    public required string? DocumentLast4 { get; init; }
 
-    public required string Occupation { get; init; }
+    public required string? Occupation { get; init; }
 
-    public required string ExpectedMonthlyVolumeUsd { get; init; }
+    public required string? ExpectedMonthlyVolumeUsd { get; init; }
 
-    public required string SourceOfFunds { get; init; }
+    public required string? SourceOfFunds { get; init; }
 
-    public required bool IsPoliticallyExposed { get; init; }
+    public required bool? IsPoliticallyExposed { get; init; }
 
     /// <summary>Null in a draft, like <see cref="Points"/>.</summary>
     public required string? Tier { get; init; }
@@ -49,7 +49,7 @@ public sealed class CustomerFileDetails
 
     public required DateTimeOffset UpdatedAt { get; init; }
 
-    /// <summary>The answer to a command, from the aggregate it saved.</summary>
+    /// <summary>The answer to a command, from the aggregate it saved, which is never an erased file.</summary>
     internal static CustomerFileDetails From(CustomerFile file) => new()
     {
         Id = file.Id,
@@ -75,15 +75,16 @@ public sealed class CustomerFileDetails
     };
 }
 
+/// <summary>An erased file has no name, tier or points.</summary>
 public sealed class CustomerFileListItem
 {
     public required Guid Id { get; init; }
 
     public required string Status { get; init; }
 
-    public required string GivenName { get; init; }
+    public required string? GivenName { get; init; }
 
-    public required string FamilyName { get; init; }
+    public required string? FamilyName { get; init; }
 
     /// <summary>Null in a draft, like <see cref="Points"/>.</summary>
     public required string? Tier { get; init; }

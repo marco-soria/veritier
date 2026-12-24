@@ -262,7 +262,7 @@ public sealed class DemoDataSeeder(InDemoScope inScope, TimeProvider clock, Text
         file.Version == 1
         && file.GivenName == input.GivenName
         && file.FamilyName == input.FamilyName
-        && file.DateOfBirth.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) == input.DateOfBirth
+        && file.DateOfBirth?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) == input.DateOfBirth
         && file.Nationality == input.Nationality
         && file.CountryOfResidence == input.CountryOfResidence
         && file.DocumentType == input.DocumentType

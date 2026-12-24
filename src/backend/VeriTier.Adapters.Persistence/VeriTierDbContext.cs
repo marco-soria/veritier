@@ -25,6 +25,11 @@ public sealed class VeriTierDbContext(DbContextOptions<VeriTierDbContext> option
 
     internal const string ReviewAssessmentIndex = "ix_file_reviews_risk_assessment_id";
 
+    /// <summary>The personal and declared values of a file.</summary>
+    private const string DataColumns =
+        "given_name, family_name, date_of_birth, nationality, country_of_residence, document_type, document_issuing_country, "
+        + "document_fingerprint, document_last4, occupation, expected_monthly_volume_usd, source_of_funds, is_politically_exposed";
+
     public DbSet<CustomerFile> CustomerFiles => Set<CustomerFile>();
 
     public DbSet<ScreeningListVersion> ScreeningLists => Set<ScreeningListVersion>();
@@ -56,7 +61,11 @@ public sealed class VeriTierDbContext(DbContextOptions<VeriTierDbContext> option
     {
         modelBuilder.Entity<CustomerFile>(file =>
         {
-            file.ToTable("customer_files");
+            // EF Core loads a part with one missing value as null, without an error. This keeps every file whole or erased.
+            file.ToTable("customer_files", table => table.HasCheckConstraint(
+                "ck_customer_files_whole_or_erased",
+                $"CASE WHEN status = 'Erased' THEN num_nonnulls({DataColumns}, tier, points, next_review_on) = 0 "
+                + $"ELSE num_nulls({DataColumns}) = 0 END"));
             file.Property(item => item.Id).ValueGeneratedNever();
             file.Property(item => item.Version).IsConcurrencyToken();
             file.OwnsOne(item => item.Person, person =>
@@ -82,9 +91,10 @@ public sealed class VeriTierDbContext(DbContextOptions<VeriTierDbContext> option
                 risk.Property(item => item.SourceOfFunds).HasColumnName("source_of_funds");
                 risk.Property(item => item.IsPoliticallyExposed).HasColumnName("is_politically_exposed");
             });
-            file.Navigation(item => item.Person).IsRequired();
-            file.Navigation(item => item.Document).IsRequired();
-            file.Navigation(item => item.Risk).IsRequired();
+            // Null in an erased file. The getters throw then; EF Core uses the fields.
+            file.Navigation(item => item.Person).IsRequired(false);
+            file.Navigation(item => item.Document).IsRequired(false);
+            file.Navigation(item => item.Risk).IsRequired(false);
             file.OwnsMany(item => item.Preparers, preparer =>
             {
                 preparer.ToTable("customer_file_preparers");

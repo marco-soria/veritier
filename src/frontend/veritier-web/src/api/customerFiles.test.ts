@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { answers, customerFile, fileId, listPage, sentBody, submittedFile } from '../testSupport.tsx';
+import { answers, customerFile, erasedFile, fileId, listPage, sentBody, submittedFile } from '../testSupport.tsx';
 import {
   createCustomerFile,
   editCustomerFile,
@@ -98,6 +98,21 @@ describe('getCustomerFile', () => {
     answers(Response.json({ ...customerFile, [field]: undefined }));
 
     expect(await getCustomerFile(fileId, token)).toEqual({ kind: 'error' });
+  });
+
+  it('knows an erased file, which has no values', async () => {
+    answers(Response.json(erasedFile), listPage([erasedFile, item]));
+
+    expect(await getCustomerFile(fileId, token)).toEqual({ kind: 'ok', value: erasedFile });
+    expect(await listCustomerFiles(token)).toMatchObject({ kind: 'ok', value: { items: [erasedFile, item] } });
+  });
+
+  it('refuses a file without a name that was not erased', async () => {
+    const nameless = { ...erasedFile, status: 'Draft' };
+    answers(Response.json(nameless), listPage([nameless]));
+
+    expect(await getCustomerFile(fileId, token)).toEqual({ kind: 'error' });
+    expect(await listCustomerFiles(token)).toEqual({ kind: 'error' });
   });
 
   it('knows a file that does not exist, and keeps the shared outcomes', async () => {

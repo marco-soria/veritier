@@ -344,3 +344,9 @@ This file is append-only, and CI checks it: the version on the base branch must 
 | VT-R-036 | Nobody is told that a list was published and files wait for the comparison | "Reviews" and the message after publishing say it |
 | VT-R-037 | A file that was submitted before a publication is decided with hits of the earlier list, and "Decisions" does not say so | It counts as not compared once it is approved. The page of the file shows the list version of its screening |
 | VT-R-038 | A weak hit needs a whole review to be dismissed | The number of new hits is measured: 2 of the 180 submitted demo files with edition `2026-12-24` |
+
+## 2026-12-24, Brief #16
+
+| ID | Decision | Notes |
+| --- | --- | --- |
+| VT-D-159 | The states `Closed` and `Erased` are known one release before they are written | Part A; applies VT-D-084. The personal and declared columns can be null, and a check in the database keeps every file whole or erased. Release `b2dbf42` was measured on 2026-12-24 with such files. With a closed one, its case page, options and commands are a 500. With an erased one, the whole list "Customer files" is a 500 too. It works as before on the new columns while they are filled |

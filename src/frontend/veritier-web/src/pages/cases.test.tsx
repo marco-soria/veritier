@@ -184,6 +184,7 @@ describe('the case', () => {
       3,
     ],
     ['of a file in review', { fileStatus: 'InReview' }, /^The file is in review/, 3],
+    ['of a closed file', { fileStatus: 'Closed' }, /^The file is closed/, 3],
     ['of an earlier submission', { isEarlierSubmission: true }, /^This case belongs to an earlier submission/, 2],
   ])('%s has the results without the customer', async (_, change, why, requests) => {
     const [first, second] = reviewCase.hits;

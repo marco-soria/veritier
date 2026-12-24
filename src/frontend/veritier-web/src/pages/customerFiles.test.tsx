@@ -1,11 +1,28 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { accessOf, answers, customerFile, fileId, listPage, renderApp } from '../testSupport.tsx';
+import {
+  accessOf,
+  answers,
+  answersWithHistory,
+  assessment,
+  auditEntry,
+  customerFile,
+  decisionAnswers,
+  erasedFile,
+  fileId,
+  listPage,
+  noCase,
+  refusedDecisions,
+  renderApp,
+  submittedFile,
+} from '../testSupport.tsx';
 
 const idOf = (number: number) => `01990000-0000-7000-8000-${number.toString().padStart(12, '0')}`;
 const item = (number: number) => ({ ...customerFile, id: idOf(number), givenName: `Zyx${'a'.repeat(number)}` });
 const signedIn = { state: 'signedIn' } as const;
+/** Without the first request, which asks who the user is. */
+const paths = (fetchMock: ReturnType<typeof answers>) => fetchMock.mock.calls.slice(1).map(([path]) => path);
 
 describe('the list', () => {
   it('adds the next page, says how many, and keeps the focus in place', async () => {
@@ -60,7 +77,6 @@ describe('the list', () => {
 
 describe('the filters', () => {
   const page = (...numbers: number[]) => listPage(numbers.map(item));
-  const paths = (fetchMock: ReturnType<typeof answers>) => fetchMock.mock.calls.slice(1).map(([path]) => path);
 
   it('come from the address, follow "Show more", and say how many files are shown', async () => {
     const fetchMock = answers(accessOf(), listPage([item(1), item(2)], idOf(2), 5), listPage([item(3)], null, null));
@@ -127,7 +143,7 @@ describe('the filters', () => {
     ]);
   });
 
-  it('offer every state', async () => {
+  it('offer every state that this release writes', async () => {
     answers(accessOf(), page(1));
     renderApp('/customer-files', signedIn);
     await screen.findByText('1 file shown.');
@@ -144,13 +160,72 @@ describe('the filters', () => {
     ]);
   });
 
-  it('ignore a value that is not in the list', async () => {
+  it.each(['tier=Synthetic&status=draft', 'status=Closed', 'status=Erased'])('ignore %s', async (query) => {
     const fetchMock = answers(accessOf(), page(1));
-    renderApp('/customer-files?tier=Synthetic&status=draft', signedIn);
+    renderApp(`/customer-files?${query}`, signedIn);
 
     await screen.findByText('1 file shown.');
     expect(paths(fetchMock)).toEqual(['/api/v1/customer-files?order=NewestFirst']);
   });
+});
+
+describe('an erased file', () => {
+  const name = 'Erased file 01990000-0000';
+
+  it('is in the list with the start of its id, and without a tier', async () => {
+    answers(accessOf(), listPage([erasedFile, customerFile]));
+    renderApp('/customer-files', signedIn);
+
+    const link = await screen.findByRole('link', { name });
+    expect(link).toHaveAttribute('href', `/customer-files/${fileId}`);
+    const row = screen.getAllByRole('listitem')[0];
+    expect(row).toHaveTextContent(`${name}Erased`);
+    expect(row).not.toHaveTextContent(/null|undefined|tier/);
+    expect(screen.getByRole('link', { name: 'Zyxwina Testperson' })).toBeVisible();
+  });
+
+  it('has only its history, and asks for nothing else', async () => {
+    const fetchMock = answersWithHistory(
+      [listPage([auditEntry])],
+      accessOf('Analyst', 'Admin'),
+      Response.json(erasedFile),
+    );
+    renderApp(`/customer-files/${fileId}`, signedIn);
+
+    expect(await screen.findByRole('heading', { level: 1, name })).toBeVisible();
+    expect(document.title).toBe('Customer file · VeriTier');
+    expect(screen.getByText('This file was erased.')).toBeVisible();
+    expect(await screen.findByText('The oldest entry first.')).toBeVisible();
+    expect(screen.getAllByRole('heading', { level: 2 }).map(({ textContent }) => textContent)).toEqual(['History']);
+    expect(within(screen.getByRole('main')).queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Edit' })).not.toBeInTheDocument();
+    expect(paths(fetchMock)).toEqual([`/api/v1/customer-files/${fileId}`]);
+  });
+
+  it('cannot be edited by its address', async () => {
+    answers(accessOf('Analyst'), Response.json(erasedFile));
+    renderApp(`/customer-files/${fileId}/edit`, signedIn);
+
+    expect(await screen.findByText(/was erased, so nobody can edit it/)).toBeVisible();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  });
+});
+
+it('a closed file keeps its data, says that it is final and offers nothing', async () => {
+  answers(
+    accessOf('Analyst', 'Reviewer'),
+    Response.json({ ...submittedFile, status: 'Closed', nextReviewOn: '2028-12-24' }),
+    Response.json(assessment),
+    noCase(),
+    ...decisionAnswers(refusedDecisions('not_submitted')),
+  );
+  renderApp(`/customer-files/${fileId}`, signedIn);
+
+  expect(await screen.findByRole('heading', { level: 1, name: 'Zyxwina Testperson' })).toBeVisible();
+  expect(await screen.findByText(/The relationship with the customer ended. This is final/)).toBeVisible();
+  expect(screen.queryByText(/Next review/)).not.toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'Edit' })).not.toBeInTheDocument();
+  expect(within(screen.getByRole('main')).queryByRole('button')).not.toBeInTheDocument();
 });
 
 describe('the detail', () => {
