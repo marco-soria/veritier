@@ -29,4 +29,7 @@ paths:
 - A Vitest test that counts requests, or says that there was none, first waits for what the last answer shows and then for `settled()`.
   Never count inside `waitFor`: it accepts the count before a request too many.
 - Run `e2e.ps1` and `web-image-smoke.ps1` one after the other: both write to `test-results`.
+- `ApiFactory` compares every answer with `docs/api/openapi.json` (ADR-0023). When it fails, correct the declaration of the endpoint, not the
+  test, unless the answer itself is wrong.
+- A new endpoint that is not a GET gets a row in `RepeatedRequestTests`.
 - An unknown path returns 401 to an anonymous caller, because the fallback policy covers it. Test 404 with a token.

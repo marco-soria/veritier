@@ -52,7 +52,7 @@ public sealed class HostingTests(PostgresFixture postgres) : IAsyncDisposable
     public async Task Build_VeriTierSha_AcceptsOnlyAFullShaOrDev(string sha, bool accepted)
     {
         using var build = Process.Start(new ProcessStartInfo("dotnet",
-            ["msbuild", ApiProjectPath(), "-t:ValidateVeriTierSha", $"-p:VeriTierSha={sha}", "-nr:false", "-nologo"])
+            ["msbuild", Repository.PathOf("src", "backend", "VeriTier.Api", "VeriTier.Api.csproj"), "-t:ValidateVeriTierSha", $"-p:VeriTierSha={sha}", "-nr:false", "-nologo"])
         {
             RedirectStandardOutput = true,
         })!;
@@ -159,7 +159,8 @@ public sealed class HostingTests(PostgresFixture postgres) : IAsyncDisposable
 
     [Theory]
     [InlineData("Production", new[] { "/alive", "/api/v1/version", "/health" })]
-    [InlineData("Development", new[] { "/alive", "/api/v1/version", "/dev/token", "/health" })]
+    [InlineData("Development", new[]
+        { "/alive", "/api/v1/version", "/dev/token", "/health", "/openapi/{documentName}.json", "/scalar" })]
     public async Task Endpoints_All_HaveAPolicyOrAreOnTheAnonymousAllowList(string environment, string[] anonymous)
     {
         await using var factory = new ApiFactory(postgres.ConnectionString, environment);
@@ -168,7 +169,10 @@ public sealed class HostingTests(PostgresFixture postgres) : IAsyncDisposable
         Assert.Contains(endpoints, endpoint => endpoint.RoutePattern.RawText == "/api/v1/me");
         Assert.Equal(anonymous, endpoints
             .Where(endpoint => endpoint.Metadata.GetMetadata<IAllowAnonymous>() is not null)
-            .Select(endpoint => endpoint.RoutePattern.RawText!)
+            // Scalar has a few files under its address, and their names are its own.
+            .Select(endpoint => endpoint.RoutePattern.RawText!.StartsWith("/scalar", StringComparison.Ordinal)
+                ? "/scalar" : endpoint.RoutePattern.RawText)
+            .Distinct()
             .Order(StringComparer.Ordinal));
         Assert.All(
             endpoints.Where(endpoint => endpoint.Metadata.GetMetadata<IAllowAnonymous>() is null),
@@ -188,16 +192,5 @@ public sealed class HostingTests(PostgresFixture postgres) : IAsyncDisposable
         Assert.Equal(status, response.StatusCode);
         Assert.Equal(word, await response.Content.ReadAsStringAsync(_cancellationToken));
         Assert.True(response.Headers.CacheControl?.NoStore);
-    }
-
-    private static string ApiProjectPath()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (!File.Exists(Path.Combine(directory.FullName, "VeriTier.slnx")))
-        {
-            directory = directory.Parent ?? throw new InvalidOperationException("VeriTier.slnx was not found.");
-        }
-
-        return Path.Combine(directory.FullName, "src", "backend", "VeriTier.Api", "VeriTier.Api.csproj");
     }
 }

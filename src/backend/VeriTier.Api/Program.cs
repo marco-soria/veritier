@@ -1,6 +1,7 @@
 using VeriTier.Adapters.Persistence;
 using VeriTier.Adapters.ScreeningLists;
 using VeriTier.Api;
+using VeriTier.Api.Description;
 using VeriTier.Api.Endpoints;
 using VeriTier.Api.Hosting;
 using VeriTier.Api.Security;
@@ -31,6 +32,7 @@ builder.AddErrorHandling();
 builder.AddTrustedForwardedHeaders();
 builder.AddTokenAuthentication();
 builder.AddRequestLimits();
+builder.AddApiDescription();
 
 await using var app = builder.Build();
 
@@ -60,6 +62,7 @@ app.MapAuditEndpoints();
 app.MapScreeningListEndpoints();
 app.MapRiskPolicyEndpoint();
 app.MapDevelopmentSignIn();
+app.MapApiDescription();
 
 await app.Services.MigrateDatabaseAsync(app.Lifetime.ApplicationStopping);
 await app.RunAsync();

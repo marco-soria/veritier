@@ -196,6 +196,9 @@ Retention and erasure (ADR-0022)
 | Messaging | None: audit and side effects in the same transaction. Nothing runs in the background: a person starts reviews, comparisons and erasures (ADR-0020 to ADR-0022) | Wolverine/outbox (no cross-process consumers) |
 | Matching | Deterministic similarity in Domain | `pg_trgm` or `fuzzystrmatch` (needs the platform bootstrap to create an extension; harder to unit test) |
 | Document numbers | Keyed hash (HMAC-SHA256, key from env) + last 4 | Encryption at rest with Data Protection (key management and backup of keys on the VPS for no MVP gain) |
+| Description of the api | OpenAPI generated from the code, kept in `docs/api/openapi.json` and compared with the real answers by the tests; Scalar in Development only (ADR-0023) | A document by hand; showing it in production; a generated client |
+| Loading data in the web app | One hook, without a library for server state and without a cache (ADR-0024) | TanStack Query: its defaults are the opposite of what is decided for customer data |
+| Repeated requests | Safe because of versions and unique keys (ADR-0025) | `Idempotency-Key`: one more place with traces of customers |
 
 ## 7. Roadmap
 | Phase | Goal | Exit gate |
@@ -205,7 +208,7 @@ Retention and erasure (ADR-0022)
 | 2 | Onboarding + screening + risk scoring | A seeded file goes Draft → Submitted → assessed with tier and hits, all audited. Met on 2026-12-23: `PhaseGateTests` and `e2e/seeded/phaseGate.spec.ts` |
 | 3 | Cases, four-eyes decisions, audit timeline and hash-chain check | Reviewer approves an EDD file; self-approval refused (API + E2E). Met on 2026-12-23: `PhaseGateTests` and `e2e/seeded/phaseGate.spec.ts` |
 | 4 | Periodic review queue (done in Brief #14), re-screening on a new list version (done in Brief #15), retention and erasure (done in Brief #16) | Erasure test proves personal fields are gone and the audit chain still verifies. Met on 2026-12-24: `Gate_CustomerWithEveryKindOfRow_LeavesNothingThatLeadsToThem` in `ErasureTests` |
-| 5 | Polish: README, videos, OpenAPI with Scalar in Development, what the user sees during a short loss of the database, release `v1.0.0`, interview notes | Release tagged; videos linked |
+| 5 | Polish: README, videos, OpenAPI with Scalar in Development (done in Brief #17), what the user sees during a short loss of the database, release `v1.0.0`, interview notes | Release tagged; videos linked |
 
 ## 8. Phase 0 answers
 | # | Question | Answer | Rejected |

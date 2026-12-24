@@ -1,4 +1,5 @@
 using System.Reflection;
+using VeriTier.Api.Description;
 
 namespace VeriTier.Api.Endpoints;
 
@@ -13,6 +14,7 @@ internal static class VersionEndpoint
 
     public static void MapVersionEndpoint(this IEndpointRouteBuilder endpoints) =>
         endpoints.MapGet(Path, () => TypedResults.Ok(new VersionResponse(_sha)))
+            .Answers<VersionResponse>("Says which commit the api was built from.")
             .AllowAnonymous()
             .WithNoStore();
 }

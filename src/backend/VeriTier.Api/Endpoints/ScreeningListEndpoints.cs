@@ -1,5 +1,7 @@
+using VeriTier.Api.Description;
 using VeriTier.Api.Security;
 using VeriTier.Application.Screening;
+using VeriTier.Domain;
 
 namespace VeriTier.Api.Endpoints;
 
@@ -11,6 +13,7 @@ internal static class ScreeningListEndpoints
     {
         endpoints.MapGet(Path, async (ListScreeningLists list, CancellationToken cancellationToken) =>
             TypedResults.Ok(await list.ExecuteAsync(cancellationToken)))
+            .Answers<IReadOnlyList<ScreeningListSummary>>("Lists the published versions of the screening list, newest first.")
             .RequireAuthorization(Policies.SignedIn)
             .WithNoStore();
 
@@ -20,11 +23,14 @@ internal static class ScreeningListEndpoints
                 var result = await list.ExecuteAsync(id, after, cancellationToken);
                 return result.Failure is null ? TypedResults.Ok(result.Value) : Problems.From(result.Failure);
             })
+            .Answers<ScreeningEntryPage>("Reads the entries of a version.")
+            .Fails(new InvalidFields([]), new ScreeningListNotFound())
             .RequireAuthorization(Policies.SignedIn)
             .WithNoStore();
 
         endpoints.MapGet(Path + "/available", async (GetAvailableEdition get, CancellationToken cancellationToken) =>
             TypedResults.Ok(await get.ExecuteAsync(cancellationToken)))
+            .Answers<AvailableEdition>("Reads the next edition that can be published.")
             .RequireAuthorization(Policies.PublishScreeningLists)
             .WithNoStore();
 
@@ -37,6 +43,8 @@ internal static class ScreeningListEndpoints
                     ? TypedResults.Created($"{Path}/{result.Value.Id}/entries", result.Value)
                     : Problems.From(result.Failure);
             })
+            .Answers<ScreeningListSummary>("Publishes the available edition as the active version.", StatusCodes.Status201Created)
+            .Fails(new InvalidFields([]), new EditionAlreadyPublished(default), new EditionChanged())
             .RequireAuthorization(Policies.PublishScreeningLists)
             .WithNoStore();
     }

@@ -5,7 +5,7 @@ paths:
 
 # Frontend
 
-The reasons are in ADR-0007, ADR-0011, ADR-0019, ADR-0020, ADR-0021 and ADR-0022.
+The reasons are in ADR-0007, ADR-0011, ADR-0019, ADR-0020, ADR-0021, ADR-0022 and ADR-0024.
 
 - Import MSAL only in `src/auth/msalSession.tsx` and `src/redirect.ts`; ESLint checks it. Everything else uses
   `useAuthSession()`.
@@ -14,6 +14,7 @@ The reasons are in ADR-0007, ADR-0011, ADR-0019, ADR-0020, ADR-0021 and ADR-0022
   name or email.
 - Call the api only through `src/api/`, where every request uses `send` in `client.ts`. Check the shape of every
   response, map each failure to one of its outcomes, and never show text from the server.
+- Load with `useLoad`, or `FindList` for a list. No library for server state and no cache: ADR-0024 says what would change that.
 - A save never redirects: `send` asks for its token with `redirect: false`. Every failure keeps the typed values.
 - A 401 offers a "Sign in again" button. Nothing redirects by itself after a rejected token.
 - Read ids from `/runtime-config.json`, never from build-time variables. The three patterns are in

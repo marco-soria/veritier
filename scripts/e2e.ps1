@@ -60,7 +60,7 @@ function Stop-Started {
     $processes.Clear()
 }
 
-# An api with its own database, and a Vite server in front of it. The tests that follow get its address.
+# An api with its own database, and a Vite server in front of it. The tests that follow get both addresses.
 function Start-App([string] $name, [string] $database) {
     $apiUrl = "http://localhost:$(Get-FreePort)"
     $settings = @{
@@ -75,6 +75,7 @@ function Start-App([string] $name, [string] $database) {
     # Node directly: stopping a pnpm process would leave Vite running.
     Start-Logged "$name-web" 'node' @('node_modules/vite/bin/vite.js') $web @{ PORT = "$webPort"; API_URL = $apiUrl }
     $env:E2E_BASE_URL = "http://localhost:$webPort"
+    $env:E2E_API_URL = $apiUrl
     Wait-Until "the web app of $name" { Test-Url $env:E2E_BASE_URL }
     $settings
 }
@@ -141,6 +142,7 @@ try {
 }
 finally {
     $env:E2E_BASE_URL = $null
+    $env:E2E_API_URL = $null
     $env:VERITIER_E2E_DATABASE = $null
     Stop-Started
     docker rm --force --volumes $container 2>$null | Out-Null

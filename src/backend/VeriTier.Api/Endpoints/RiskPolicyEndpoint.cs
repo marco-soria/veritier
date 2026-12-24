@@ -1,3 +1,4 @@
+using VeriTier.Api.Description;
 using VeriTier.Api.Security;
 using VeriTier.Application.RiskScoring;
 
@@ -9,6 +10,7 @@ internal static class RiskPolicyEndpoint
 
     public static void MapRiskPolicyEndpoint(this IEndpointRouteBuilder endpoints) =>
         endpoints.MapGet(Path, (GetRiskPolicy get) => TypedResults.Ok(get.Execute()))
+            .Answers<RiskPolicyDetails>("Reads the risk policy: factors, points, tiers and rules.")
             .RequireAuthorization(Policies.SignedIn)
             .WithNoStore();
 }

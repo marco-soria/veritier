@@ -372,3 +372,16 @@ This file is append-only, and CI checks it: the version on the base branch must 
 | VT-R-040 | A restore brings erased data back, and "Retention" does not find drafts erased on request or files closed after the backup | The owner keeps their ids outside the VPS; `docs/runbooks/retention.md` |
 | VT-R-041 | Traces of erased data can stay in the database without the page showing it: dead rows that an older snapshot saw, and a crash while another cleanup is finishing | The next erasure removes them; ADR-0022 |
 | VT-R-042 | Nobody is told that files are due, and a refused file stays past its period | "Retention" shows both; `docs/runbooks/retention.md` |
+
+## 2026-12-24, Brief #17, Part A
+
+| ID | Decision | Notes |
+| --- | --- | --- |
+| VT-D-170 | The OpenAPI document is generated from the code, kept in `docs/api/openapi.json` and compared by a test. The integration tests also compare every answer that they receive with it | ADR-0023; completes the first part of VT-D-141. The comparison is only in the tests. It found one wrong declaration at once: a 429 has no `type` |
+| VT-D-171 | The document and Scalar exist only in Development. Anywhere else nothing is registered and both addresses are a 404 | ADR-0023. Both packages are in the image, unused: 2.7 MB |
+| VT-D-172 | The web app loads data without a library for server state. ADR-0024 says what we give up and what would change this | The owner asked for the record |
+| VT-D-173 | A repeated write is safe because of versions and unique keys, without an `Idempotency-Key` | ADR-0025, with a table of every request and a test that sends each one twice. Not safe: creating again with another document number, or after the first file was erased |
+
+| ID | Risk | Mitigation |
+| --- | --- | --- |
+| VT-R-043 | The document says what the code declares, and a wrong declaration stays wrong | The comparison with every real answer of the tests. It does not find a declared code that never comes; on 2026-12-24 each of the 131 was received at least once |

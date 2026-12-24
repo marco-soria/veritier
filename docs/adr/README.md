@@ -27,6 +27,9 @@ ADRs are binding. To change one, write a new ADR that supersedes it and set the 
 | [0020](0020-periodic-reviews.md) | Periodic reviews | Accepted; the reason `NewScreeningList` in 0021, the end during a review in 0022 |
 | [0021](0021-screening-approved-files-again.md) | Screening approved files again | Accepted; a third end of an alert in 0022 |
 | [0022](0022-retention-and-erasure.md) | Retention and erasure | Accepted |
+| [0023](0023-description-of-the-api.md) | The description of the api | Accepted |
+| [0024](0024-loading-data-in-the-web-app.md) | Loading data in the web app | Accepted |
+| [0025](0025-repeating-a-request.md) | Repeating a request | Accepted |
 
 ## Template
 Name the file `nnnn-short-title.md`, keep it to one page and add it to the index.
