@@ -8,6 +8,7 @@ using VeriTier.Domain.Audit;
 using VeriTier.Domain.Cases;
 using VeriTier.Domain.CustomerFiles;
 using VeriTier.Domain.Decisions;
+using VeriTier.Domain.Retention;
 using VeriTier.Domain.Reviews;
 using VeriTier.Domain.RiskScoring;
 using VeriTier.Domain.Screening;
@@ -29,6 +30,7 @@ public sealed class WebClosedListsTests
             ["decisionState"] = Enum.GetNames<DecisionState>(),
             ["reviewStatus"] = Enum.GetNames<ReviewStatus>(),
             ["reviewReason"] = Enum.GetNames<ReviewReason>(),
+            ["closureReason"] = Enum.GetNames<ClosureReason>(),
             ["hitFinding"] = Enum.GetNames<HitFinding>(),
             ["falsePositiveReason"] = Enum.GetNames<FalsePositiveReason>(),
             ["decisionKind"] = Enum.GetNames<DecisionKind>(),

@@ -1,6 +1,7 @@
 using VeriTier.Domain.Cases;
 using VeriTier.Domain.CustomerFiles;
 using VeriTier.Domain.Decisions;
+using VeriTier.Domain.Retention;
 using Codes = VeriTier.Domain.Audit.AuditFailureCodes;
 
 namespace VeriTier.Domain.Audit;
@@ -75,6 +76,7 @@ public sealed class AuditCheck
             (AuditCheckGroup.Decisions, check.CheckDecisions),
             (AuditCheckGroup.Reviews, check.CheckReviews),
             (AuditCheckGroup.Comparisons, check.CheckComparisons),
+            (AuditCheckGroup.Closures, check.CheckClosures),
             (AuditCheckGroup.FileStates, check.CheckFileStates),
             (AuditCheckGroup.Preparers, check.CheckPreparers),
             (AuditCheckGroup.FourEyes, check.CheckFourEyes),
@@ -175,7 +177,7 @@ public sealed class AuditCheck
 
             if (entry is { Evidence: not null, Action: { } action }
                 && action is not (AuditAction.CustomerFileSubmitted or AuditAction.ReviewCaseFinished or AuditAction.ReviewStarted
-                    or AuditAction.ApprovedFileScreened)
+                    or AuditAction.ApprovedFileScreened or AuditAction.CustomerFileClosed)
                 && !_decisionKinds.ContainsKey(action))
             {
                 Fail(group, Codes.UnexpectedEvidence, entry);
@@ -413,6 +415,31 @@ public sealed class AuditCheck
         NotChecked(group, _data.Comparisons.Count(item => !_assessments.ContainsKey(item.RiskAssessmentId)));
     }
 
+    private void CheckClosures()
+    {
+        const AuditCheckGroup group = AuditCheckGroup.Closures;
+        NotChecked(group, _leftOut[AuditedRow.Closure].Count());
+        var byEvidence = new Dictionary<(Guid, Digest), AuditedClosure>();
+        var matched = new HashSet<(Guid, Digest)>();
+        foreach (var closure in _data.Closures)
+        {
+            byEvidence[(closure.CustomerFileId, closure.Evidence)] = closure;
+            Match(group, Codes.ClosureChanged, AuditAction.CustomerFileClosed, closure.CustomerFileId, closure.Evidence, matched, AuditSubject.CustomerFile);
+        }
+
+        FindUnmatched(group, _ => Codes.ClosureUnmatched, AuditAction.CustomerFileClosed, matched, file => HasUnusable(AuditedRow.Closure, file));
+
+        // The evidence names who and when, and so does the entry.
+        foreach (var entry in EntriesWith(AuditAction.CustomerFileClosed).Where(entry => entry.Evidence is not null))
+        {
+            if (byEvidence.TryGetValue((entry.EntityId, entry.Evidence!.Value), out var closure)
+                && (closure.ClosedBy, closure.ClosedAt) != (entry.ActorId, entry.Time))
+            {
+                Fail(group, Codes.CloserDiffers, entry);
+            }
+        }
+    }
+
     private void CheckFileStates()
     {
         const AuditCheckGroup group = AuditCheckGroup.FileStates;
@@ -422,9 +449,11 @@ public sealed class AuditCheck
         var lastDecisions = _data.Decisions.GroupBy(item => item.CustomerFileId)
             .ToDictionary(group => group.Key, group => group.MaxBy(item => item.RiskAssessmentId)!);
         var reviewed = _data.Reviews.Select(item => item.RiskAssessmentId).ToHashSet();
+        var closed = _data.Closures.Select(item => item.CustomerFileId).ToHashSet();
         foreach (var file in _data.Files)
         {
             if (_withUnreadableEntry.Contains(file.Id)
+                || HasUnusable(AuditedRow.Closure, file.Id)
                 || HasUnusable(AuditedRow.RiskAssessment, file.Id)
                 || HasUnusable(AuditedRow.Decision, file.Id)
                 || HasUnusable(AuditedRow.Review, file.Id))
@@ -439,11 +468,20 @@ public sealed class AuditCheck
                 : decision is null ? CustomerFileStatus.Submitted
                 : decision.Kind == DecisionKind.Approve && reviewed.Contains(newest.Id) ? CustomerFileStatus.InReview
                 : CustomerFileDecision.StatusAfter(decision.Kind);
+            if (closed.Contains(file.Id) && FileClosure.CanEndFrom(expected))
+            {
+                expected = CustomerFileStatus.Closed;
+            }
+
             Expect(
                 file.Status == expected && _entriesOf[file.Id].LastOrDefault()?.StateAfter == file.Status.ToString(),
                 group, Codes.FileStateDiffers, AuditSubject.CustomerFile, file.Id);
             // A file that is submitted again after a review keeps the date of its approval until the next decision.
             Expect(file.NextReviewOn == lastDecisions.GetValueOrDefault(file.Id)?.NextReviewOn, group, Codes.NextReviewDiffers, AuditSubject.CustomerFile, file.Id);
+            // Another time would start the period until the erasure on another day. A comparison does not change the file.
+            Expect(
+                _entriesOf[file.Id].LastOrDefault(entry => entry.Action != AuditAction.ApprovedFileScreened)?.Time == file.UpdatedAt,
+                group, Codes.UpdateTimeDiffers, AuditSubject.CustomerFile, file.Id);
         }
 
         var files = _data.Files.Select(file => file.Id).ToHashSet();

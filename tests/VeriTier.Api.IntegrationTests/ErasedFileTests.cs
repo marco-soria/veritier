@@ -43,7 +43,7 @@ public sealed class ErasedFileTests(AuditScene scene) : IClassFixture<AuditScene
 
         await AssertInNoQueueAsync(client);
         Assert.Equal(2, (await GetAsync(client, $"{FilePath}/decisions"))["items"]!.AsArray().Count);
-        Assert.Equal(12, (await GetAsync(client, $"{FilePath}/timeline"))["items"]!.AsArray().Count);
+        Assert.Equal(13, (await GetAsync(client, $"{FilePath}/timeline"))["items"]!.AsArray().Count);
         await GetAsync(client, $"{FilePath}/assessment");
         await GetAsync(client, $"{FilePath}/case");
     }
@@ -88,14 +88,17 @@ public sealed class ErasedFileTests(AuditScene scene) : IClassFixture<AuditScene
         await using var factory = new ApiFactory(database);
         using var client = Client(factory);
         var before = await GetAsync(client, FilePath);
+        var version = (int)before["version"]!;
+        var entries = await Database.ScalarAsync<long>(database, "SELECT count(*) FROM audit_entries");
 
         foreach (var (method, path, body, code) in new (HttpMethod, string, object, string)[]
         {
-            (HttpMethod.Put, FilePath, AuditScene.Body(null, version: 6), "not_a_draft"),
-            (HttpMethod.Put, FilePath, AuditScene.Body("ZZ000001", version: 6), "not_a_draft"),
-            (HttpMethod.Post, $"{FilePath}/submission", new { version = 6 }, "not_a_draft"),
-            (HttpMethod.Post, $"{FilePath}/decisions", new { version = 6, kind = "Approve" }, "not_submitted"),
-            (HttpMethod.Post, $"{FilePath}/reviews", new { version = 6, reason = "RequestedEarly" }, "not_approved"),
+            (HttpMethod.Put, FilePath, AuditScene.Body(null, version), "not_a_draft"),
+            (HttpMethod.Put, FilePath, AuditScene.Body("ZZ000001", version), "not_a_draft"),
+            (HttpMethod.Post, $"{FilePath}/submission", new { version }, "not_a_draft"),
+            (HttpMethod.Post, $"{FilePath}/decisions", new { version, kind = "Approve" }, "not_submitted"),
+            (HttpMethod.Post, $"{FilePath}/reviews", new { version, reason = "RequestedEarly" }, "not_approved"),
+            (HttpMethod.Post, $"{FilePath}/closure", new { version, reason = "NoAnswer" }, "not_closable"),
         })
         {
             Assert.Equal(code, (string?)(await AuditScene.SendAsync(client, method, path, body, 409))["code"]);
@@ -106,7 +109,7 @@ public sealed class ErasedFileTests(AuditScene scene) : IClassFixture<AuditScene
         var compared = await AuditScene.SendAsync(client, HttpMethod.Post, "/api/v1/reviews/screening", new { listNumber = 1 }, 200);
         Assert.Equal((0, 0), ((int)compared["compared"]!, (int)compared["left"]!));
         Assert.True(JsonNode.DeepEquals(before, await GetAsync(client, FilePath)));
-        Assert.Equal(15, await Database.ScalarAsync<long>(database, "SELECT count(*) FROM audit_entries"));
+        Assert.Equal(entries, await Database.ScalarAsync<long>(database, "SELECT count(*) FROM audit_entries"));
 
         // Another file, and the check, which reports a state that nothing explains yet and does not fail.
         var other = (string?)(await AuditScene.SendAsync(client, HttpMethod.Post, AuditScene.Files, SyntheticFile.Body("ZZ000003"), 201))["id"];
@@ -157,7 +160,9 @@ public sealed class ErasedFileTests(AuditScene scene) : IClassFixture<AuditScene
     private async Task<string> ClosedAsync()
     {
         var database = await scene.CopyAsync();
-        await scene.TamperAsync(database, "UPDATE customer_files SET status = 'Closed' WHERE id = {twice}");
+        await using var factory = new ApiFactory(database);
+        using var worker = AuditScene.Client(factory, AuditScene.Worker, "Analyst");
+        await AuditScene.SendAsync(worker, HttpMethod.Post, $"{FilePath}/closure", new { version = 6, reason = "CustomerRequest" }, 200);
         return database;
     }
 

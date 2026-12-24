@@ -270,6 +270,39 @@ namespace VeriTier.Adapters.Persistence.Migrations
                     b.ToTable("customer_file_decisions", (string)null);
                 });
 
+            modelBuilder.Entity("VeriTier.Domain.Retention.FileClosure", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<Guid>("ClosedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("closed_by");
+
+                    b.Property<Guid>("CustomerFileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_file_id");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("reason");
+
+                    b.HasKey("Id")
+                        .HasName("pk_file_closures");
+
+                    b.HasIndex("CustomerFileId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_file_closures_customer_file_id");
+
+                    b.ToTable("file_closures", (string)null);
+                });
+
             modelBuilder.Entity("VeriTier.Domain.Reviews.FileReview", b =>
                 {
                     b.Property<Guid>("Id")
@@ -725,6 +758,16 @@ namespace VeriTier.Adapters.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_customer_file_decisions_risk_assessments_risk_assessment_id");
+                });
+
+            modelBuilder.Entity("VeriTier.Domain.Retention.FileClosure", b =>
+                {
+                    b.HasOne("VeriTier.Domain.CustomerFiles.CustomerFile", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerFileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_file_closures_customer_files_customer_file_id");
                 });
 
             modelBuilder.Entity("VeriTier.Domain.Reviews.FileReview", b =>

@@ -53,8 +53,9 @@ export function Report({ report }: { report: AuditReport }) {
       <p>
         Checked <Time value={ranAt} />: {count(counts.entries, 'entry', 'entries')}, {count(counts.files, 'file')},{' '}
         {count(counts.assessments, 'assessment')}, {count(counts.cases, 'case')}, {count(counts.decisions, 'decision')},{' '}
-        {count(counts.reviews, 'review')} and{' '}
-        {count(counts.comparisons, 'comparison with a new list', 'comparisons with a new list')}.
+        {count(counts.reviews, 'review')},{' '}
+        {count(counts.comparisons, 'comparison with a new list', 'comparisons with a new list')} and{' '}
+        {count(counts.closures, 'ended relationship')}.
       </p>
       <h3 className="font-semibold">Result by group</h3>
       <dl className="divide-y divide-line border-y border-line">

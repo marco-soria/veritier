@@ -6,6 +6,7 @@
   "decisionState": ["Waiting", "Approved", "Rejected", "InformationRequested"],
   "reviewStatus": ["Overdue", "Within90Days", "Later", "InReview", "NewHits"],
   "reviewReason": ["Due", "CircumstancesChanged", "RequestedEarly", "NewScreeningList"],
+  "closureReason": ["CustomerRequest", "NoAnswer", "EndedByUs"],
   "hitFinding": ["FalsePositive", "ConfirmedMatch", "Unclear"],
   "falsePositiveReason": ["DifferentName", "DifferentDateOfBirth", "DifferentNationality"],
   "decisionKind": ["Approve", "Reject", "RequestInformation"],
@@ -71,7 +72,8 @@
     "CustomerFileRejected",
     "InformationRequested",
     "ReviewStarted",
-    "ApprovedFileScreened"
+    "ApprovedFileScreened",
+    "CustomerFileClosed"
   ],
   "auditCheckGroup": [
     "StoredValues",
@@ -81,6 +83,7 @@
     "Decisions",
     "Reviews",
     "Comparisons",
+    "Closures",
     "FileStates",
     "Preparers",
     "FourEyes",
@@ -117,6 +120,7 @@
     "file_missing",
     "file_state_differs",
     "next_review_differs",
+    "update_time_differs",
     "preparers_differ",
     "submission_differs",
     "four_eyes_broken",
@@ -125,7 +129,10 @@
     "head_missing",
     "comparison_changed",
     "comparison_unmatched",
-    "comparer_differs"
+    "comparer_differs",
+    "closure_changed",
+    "closure_unmatched",
+    "closer_differs"
   ],
   "fieldCodes": [
     "required",

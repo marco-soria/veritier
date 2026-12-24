@@ -146,7 +146,7 @@ describe('the audit page', () => {
     expect(sentBody(fetchMock, 2)).toEqual({});
     expect(
       screen.getByText(
-        /15 entries, 2 files, 3 assessments, 2 cases, 1 decision, 1 review and 4 comparisons with a new list\.$/,
+        /15 entries, 2 files, 3 assessments, 2 cases, 1 decision, 1 review, 4 comparisons with a new list and 1 ended relationship\.$/,
       ),
     ).toBeVisible();
     expect(screen.getAllByText('No problems.')).toHaveLength(auditGroups.length);

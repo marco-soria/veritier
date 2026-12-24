@@ -21,9 +21,9 @@ public sealed class AuditTests(AuditScene scene) : IClassFixture<AuditScene>
 
         var report = await AuditScene.CheckAsync(database);
 
-        Assert.Equal((0, new AuditCounts(15, 2, 3, 2, 2, 0, 0)), (report.FailureCount, report.Counts));
+        Assert.Equal((0, new AuditCounts(15, 2, 3, 2, 2, 0, 0, 0)), (report.FailureCount, report.Counts));
         Assert.Equal(
-            "StoredValues Chain Assessments Cases Decisions Reviews Comparisons FileStates Preparers FourEyes", string.Join(' ', report.Groups.Select(group => group.Group)));
+            "StoredValues Chain Assessments Cases Decisions Reviews Comparisons Closures FileStates Preparers FourEyes", string.Join(' ', report.Groups.Select(group => group.Group)));
         Assert.Equal(
             (15, await Database.ScalarAsync<string>(database, "SELECT encode(hash, 'hex') FROM audit_entries WHERE sequence = 15")),
             (report.Head!.Sequence, report.Head.Hash));
@@ -34,9 +34,9 @@ public sealed class AuditTests(AuditScene scene) : IClassFixture<AuditScene>
     // The chain.
     [InlineData("UPDATE audit_entries SET time = time + interval '1 second' WHERE sequence = 1", "entry_changed:1")]
     [InlineData("UPDATE audit_entries SET actor_roles = 'Admin' WHERE sequence = 8", "entry_changed:8")]
-    [InlineData("UPDATE audit_entries SET sequence = 99 WHERE sequence = 2; UPDATE audit_entries SET sequence = 2 WHERE sequence = 14; UPDATE audit_entries SET sequence = 14 WHERE sequence = 99", "chain_broken:2,entry_changed:2,chain_broken:3,chain_broken:14,entry_changed:14,chain_broken:15,file_state_differs")]
+    [InlineData("UPDATE audit_entries SET sequence = 99 WHERE sequence = 2; UPDATE audit_entries SET sequence = 2 WHERE sequence = 14; UPDATE audit_entries SET sequence = 14 WHERE sequence = 99", "chain_broken:2,entry_changed:2,chain_broken:3,chain_broken:14,entry_changed:14,chain_broken:15,file_state_differs,update_time_differs")]
     [InlineData("DELETE FROM audit_entries WHERE sequence = 8", "chain_broken:9")]
-    [InlineData("DELETE FROM audit_entries WHERE sequence = 15", "assessment_changed,file_state_differs,submission_differs")]
+    [InlineData("DELETE FROM audit_entries WHERE sequence = 15", "assessment_changed,file_state_differs,update_time_differs,submission_differs")]
     [InlineData("UPDATE audit_entries SET evidence_hash = previous_hash WHERE sequence = 8", "entry_changed:8,unexpected_evidence:8")]
     // The assessments.
     [InlineData("UPDATE risk_assessments SET points = points + 1 WHERE customer_file_id = {waiting}", "assessment_changed,submission_unmatched:15,tier_copy_differs")]
@@ -61,6 +61,9 @@ public sealed class AuditTests(AuditScene scene) : IClassFixture<AuditScene>
     [InlineData("UPDATE customer_files SET status = 'InReview' WHERE id = {twice}", "file_state_differs")]
     [InlineData("UPDATE customer_files SET next_review_on = next_review_on + 1 WHERE id = {twice}", "next_review_differs")]
     [InlineData("DELETE FROM customer_files WHERE id = {waiting}", "file_missing")]
+    // The period until the erasure runs from it.
+    [InlineData("UPDATE customer_files SET updated_at = updated_at - interval '8 days' WHERE id = {twice}", "update_time_differs")]
+    [InlineData("UPDATE customer_files SET updated_at = updated_at + interval '1 microsecond' WHERE id = {waiting}", "update_time_differs")]
     // The preparers.
     [InlineData("DELETE FROM customer_file_preparers WHERE customer_file_id = {twice}", "preparers_differ")]
     [InlineData("INSERT INTO customer_file_preparers (customer_file_id, user_id) VALUES ({twice}, gen_random_uuid())", "preparers_differ")]
@@ -68,7 +71,7 @@ public sealed class AuditTests(AuditScene scene) : IClassFixture<AuditScene>
     [InlineData("UPDATE customer_files SET submitted_at = submitted_at + interval '1 day' WHERE id = {waiting}", "submission_differs")]
     // What the check does not prove, as the page says.
     [InlineData("UPDATE customer_files SET given_name = 'Zyxwina', date_of_birth = '1980-01-01', occupation = 'Student'", "")]
-    [InlineData("UPDATE customer_files SET version = version + 1, created_at = created_at - interval '1 day', updated_at = updated_at + interval '1 day'", "")]
+    [InlineData("UPDATE customer_files SET version = version + 1, created_at = created_at - interval '1 day'", "")]
     [InlineData("UPDATE screening_entries SET date_of_birth = '1950-01-01'", "")]
     // Values that cannot be read.
     [InlineData("UPDATE customer_files SET status = 'Zyxwina' WHERE id = {waiting}", "unreadable_value | Assessments 1,FileStates 1,Preparers 1")]

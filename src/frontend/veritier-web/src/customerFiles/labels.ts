@@ -40,6 +40,11 @@ export const labels = {
     RequestedEarly: 'The review was asked for early',
     NewScreeningList: 'There is a new screening list',
   },
+  closureReason: {
+    CustomerRequest: 'The customer asked for it',
+    NoAnswer: 'The customer never answered',
+    EndedByUs: 'We ended it',
+  },
   hitFinding: {
     FalsePositive: 'Another person (false positive)',
     ConfirmedMatch: 'The same person (confirmed match)',
@@ -133,6 +138,7 @@ export const labels = {
     InformationRequested: 'Information requested',
     ReviewStarted: 'Review started',
     ApprovedFileScreened: 'Compared with a new list',
+    CustomerFileClosed: 'Relationship ended',
   },
   auditCheckGroup: {
     StoredValues: 'Stored values',
@@ -142,6 +148,7 @@ export const labels = {
     Decisions: 'Decisions',
     Reviews: 'Reviews',
     Comparisons: 'Comparisons with new lists',
+    Closures: 'Ended relationships',
     FileStates: 'State of the files',
     Preparers: 'Who prepared the files',
     FourEyes: 'Four eyes',
@@ -178,9 +185,14 @@ export const labels = {
     comparison_changed: 'A comparison with a list is not as it was when it was saved.',
     comparison_unmatched: 'No stored comparison fits this entry.',
     comparer_differs: 'The person or the time of a comparison is not the one in the trail.',
+    closure_changed: 'The end of a relationship is not as it was when it was saved.',
+    closure_unmatched: 'No stored end of a relationship fits this entry.',
+    closer_differs: 'The person or the time of the end of a relationship is not the one in the trail.',
     file_missing: 'The file is in the trail, but it is not stored any more.',
     file_state_differs: 'The status of the file is not the last one in the trail.',
     next_review_differs: 'The next review date is not the one that the last decision gave.',
+    update_time_differs:
+      'The time of the last change is not the one in the trail. The period until the erasure would start on another day.',
     preparers_differ: 'The people who prepared the file are not those in the trail.',
     submission_differs: 'The person or the time of the submission is not the one in the trail.',
     four_eyes_broken: 'Somebody decided on a file that they had prepared or worked on.',

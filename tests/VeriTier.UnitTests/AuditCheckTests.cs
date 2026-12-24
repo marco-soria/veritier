@@ -4,6 +4,7 @@ using VeriTier.Domain.Audit;
 using VeriTier.Domain.Cases;
 using VeriTier.Domain.CustomerFiles;
 using VeriTier.Domain.Decisions;
+using VeriTier.Domain.Retention;
 using VeriTier.Domain.Reviews;
 using VeriTier.Domain.RiskScoring;
 using VeriTier.Domain.Screening;
@@ -29,6 +30,7 @@ public sealed class AuditCheckTests
     private List<CustomerFileDecision> _decisions;
     private List<FileReview> _reviews = [];
     private List<FileComparison> _comparisons = [];
+    private List<FileClosure> _closures = [];
     private List<AuditedFile> _files;
     private HashSet<Guid> _lists;
 
@@ -153,6 +155,47 @@ public sealed class AuditCheckTests
 
         Change(_files[0], nameof(AuditedFile.NextReviewOn), _decision.NextReviewOn);
         Assert.Equal("FileStates next_review_differs", Codes(Run()));
+    }
+
+    /// <summary>The file was approved, in review or waiting before; whoever closed it is no preparer of it.</summary>
+    [Theory]
+    [InlineData("nothing", "")]
+    [InlineData("nothing, from a review", "")]
+    [InlineData("reason", "Closures closure_changed,Closures closure_unmatched")]
+    [InlineData("time", "Closures closure_changed,Closures closure_unmatched")]
+    [InlineData("removed", "Closures closure_unmatched,FileStates file_state_differs")]
+    [InlineData("entry of somebody else", "Closures closer_differs")]
+    [InlineData("file status", "FileStates file_state_differs")]
+    [InlineData("file time", "FileStates update_time_differs")]
+    [InlineData("unreadable", "StoredValues unreadable_value")]
+    public void Run_OneChangeOfAClosing_GivesItsCodes(string change, string expected)
+    {
+        if (change == "nothing, from a review")
+        {
+            StartReview();
+        }
+
+        CloseFile();
+        switch (change)
+        {
+            case "reason": Change(_closures[0], nameof(FileClosure.Reason), ClosureReason.EndedByUs); break;
+            case "time": Change(_closures[0], nameof(FileClosure.ClosedAt), DecisionScene.Now.AddDays(-9)); break;
+            case "removed": _closures = []; break;
+            case "entry of somebody else":
+                Change(_entries[^1], nameof(StoredAuditEntry.ActorId), _other);
+                Rebuild();
+                break;
+            case "file status": Change(_files[0], nameof(AuditedFile.Status), CustomerFileStatus.Approved); break;
+            case "file time": Change(_files[0], nameof(AuditedFile.UpdatedAt), DecisionScene.Now.AddDays(-9)); break;
+            case "unreadable":
+                _unreadable.Add(new UnreadableRow(AuditedRow.Closure, null, Take(ref _closures).Id, _scene.File.Id, IsLeftOut: true));
+                break;
+        }
+
+        var result = Run();
+
+        Assert.Equal(expected, Codes(result));
+        Assert.Equal(change == "unreadable" ? "Closures 2,FileStates 1" : "", NotChecked(result));
     }
 
     /// <summary>Whoever compared a file is no preparer of it, and it changes nothing that another group looks at.</summary>
@@ -532,6 +575,7 @@ public sealed class AuditCheckTests
         Decisions = [.. _decisions.Select(AuditedDecision.From)],
         Reviews = [.. _reviews.Select(AuditedReview.From)],
         Comparisons = [.. _comparisons.Select(AuditedComparison.From)],
+        Closures = [.. _closures.Select(AuditedClosure.From)],
         ListIds = _lists,
         Unreadable = _unreadable,
     };
@@ -547,6 +591,16 @@ public sealed class AuditCheckTests
         _comparisons = [comparison];
         _lists.Add(list.Id);
         Append(DecisionScene.Analyst, AuditAction.ApprovedFileScreened, _scene.File.Id, "Approved", "Approved", ComparisonEvidence.ComputeHash(comparison));
+    }
+
+    private void CloseFile()
+    {
+        var before = _scene.File.Status.ToString();
+        var closure = FileClosure.Close(
+            Guid.NewGuid(), _scene.File, _scene.File.Version, ClosureReason.CustomerRequest, DecisionScene.Analyst, DecisionScene.Now).Value;
+        _closures = [closure];
+        Append(DecisionScene.Analyst, AuditAction.CustomerFileClosed, _scene.File.Id, before, "Closed", ClosureEvidence.ComputeHash(closure));
+        _files = [FileRow()];
     }
 
     private void StartReview() => StartReviewBy(DecisionScene.Analyst);
@@ -580,6 +634,7 @@ public sealed class AuditCheckTests
         Status = file.Status,
         Tier = file.Tier,
         Points = file.Points,
+        UpdatedAt = file.UpdatedAt,
         SubmittedBy = file.SubmittedBy,
         SubmittedAt = file.SubmittedAt,
         NextReviewOn = file.NextReviewOn,
@@ -595,6 +650,7 @@ public sealed class AuditCheckTests
             Status = file.Status,
             Tier = file.Tier,
             Points = file.Points,
+            UpdatedAt = file.UpdatedAt,
             SubmittedBy = file.SubmittedBy,
             SubmittedAt = file.SubmittedAt,
             NextReviewOn = file.NextReviewOn,

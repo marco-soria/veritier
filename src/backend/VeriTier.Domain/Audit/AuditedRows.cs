@@ -1,6 +1,7 @@
 using VeriTier.Domain.Cases;
 using VeriTier.Domain.CustomerFiles;
 using VeriTier.Domain.Decisions;
+using VeriTier.Domain.Retention;
 using VeriTier.Domain.Reviews;
 using VeriTier.Domain.RiskScoring;
 using VeriTier.Domain.Screening;
@@ -70,6 +71,9 @@ public sealed class AuditedFile
     public required DueDiligenceTier? Tier { get; init; }
 
     public required int? Points { get; init; }
+
+    /// <summary>The period until the erasure runs from it.</summary>
+    public required DateTimeOffset UpdatedAt { get; init; }
 
     public required Guid? SubmittedBy { get; init; }
 
@@ -212,6 +216,29 @@ public sealed class AuditedReview
             StartedBy = review.StartedBy,
             StartedAt = review.StartedAt,
             Evidence = Digest.From(ReviewEvidence.ComputeHash(review)),
+        };
+    }
+}
+
+public sealed class AuditedClosure
+{
+    public required Guid CustomerFileId { get; init; }
+
+    public required Guid ClosedBy { get; init; }
+
+    public required DateTimeOffset ClosedAt { get; init; }
+
+    public required Digest Evidence { get; init; }
+
+    public static AuditedClosure From(FileClosure closure)
+    {
+        ArgumentNullException.ThrowIfNull(closure);
+        return new AuditedClosure
+        {
+            CustomerFileId = closure.CustomerFileId,
+            ClosedBy = closure.ClosedBy,
+            ClosedAt = closure.ClosedAt,
+            Evidence = Digest.From(ClosureEvidence.ComputeHash(closure)),
         };
     }
 }

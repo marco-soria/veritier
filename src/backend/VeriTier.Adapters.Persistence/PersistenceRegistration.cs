@@ -7,6 +7,7 @@ using VeriTier.Application.Cases;
 using VeriTier.Application.Comparisons;
 using VeriTier.Application.CustomerFiles;
 using VeriTier.Application.Decisions;
+using VeriTier.Application.Retention;
 using VeriTier.Application.Reviews;
 using VeriTier.Application.RiskScoring;
 using VeriTier.Application.Screening;
@@ -47,6 +48,7 @@ public static class PersistenceRegistration
         services.AddScoped<IReviewQueries, ReviewQueries>();
         services.AddScoped<IComparisonRepository, ComparisonRepository>();
         services.AddScoped<IComparisonQueries, ComparisonQueries>();
+        services.AddScoped<IClosureRepository, ClosureRepository>();
         services.AddScoped<IAuditSnapshotSource, AuditSnapshotSource>();
         services.AddScoped<IAuditQueries, AuditQueries>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();

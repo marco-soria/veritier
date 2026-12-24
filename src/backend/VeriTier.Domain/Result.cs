@@ -63,6 +63,9 @@ public sealed record NotSubmitted : Failure;
 /// <summary>Only an approved customer file can be reviewed.</summary>
 public sealed record NotApproved : Failure;
 
+/// <summary>Only a file that is approved, in review or waiting for information can be closed.</summary>
+public sealed record NotClosable : Failure;
+
 /// <summary>The newest assessment needs a case, and it is open, in progress or missing.</summary>
 public sealed record CaseNotFinished : Failure;
 
