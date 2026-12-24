@@ -9,8 +9,11 @@ public readonly record struct NameScore(decimal SortedText, decimal TokenAlignme
 /// <summary>Compares two full names. The result does not depend on which one is first or on the order of their parts.</summary>
 public static class NameMatching
 {
-    /// <summary>Goes up with every change that can change a score. A screening run stores it.</summary>
-    public const int RuleVersion = 1;
+    /// <summary>
+    /// Goes up with every change that can change a score, or which name of an entry is kept. A screening run stores it. Version 2
+    /// prefers the equal name between names with one score.
+    /// </summary>
+    public const int RuleVersion = 2;
 
     /// <summary>A pair of tokens below it means that a part of the name is missing.</summary>
     public const decimal MinimumPair = 0.80m;

@@ -95,6 +95,43 @@ public sealed class CustomerScreeningTests(ITestOutputHelper output)
         Assert.True(hit.IsMainName);
     }
 
+    /// <summary>All of these names score the same. The one with the higher sorted text wins, wherever it stands (VT-R-025).</summary>
+    [Theory]
+    [InlineData("Zorvan Quillmar Bestrane", "Zorvan Quillmar", "Zorvan Quillmar", 1)]
+    [InlineData("Zorvan Aldrec Quillmar Bestrane", "Zorvan Quillmar Bestrane", "Zorvan Quillmar Bestrane", 0.7194)]
+    [InlineData("Zorvan Aldrec Quillmar Bestrane", "Quillmar Zorvan", "Quillmar Zorvan", 1)]
+    public void Screen_NamesWithOneScore_KeepsTheHigherSortedTextInBothOrders(
+        string one, string other, string expected, double sortedText)
+    {
+        foreach (var (main, second) in new[] { (one, other), (other, one) })
+        {
+            var hit = Assert.Single(CustomerScreening.Screen(Customer("Zorvan", "Quillmar"), List([Entry("A-1", main, [second])])));
+
+            Assert.Equal((expected, 1m, (decimal)sortedText), (hit.MatchedName.Value, hit.Score.Value, hit.Score.SortedText));
+        }
+    }
+
+    /// <summary>The version changes which name is kept, and never how high an entry scores.</summary>
+    [Fact]
+    public void Screen_EveryPairOfNames_ScoresAsTheBestOfThem()
+    {
+        string[] names =
+        [
+            "Zorvan Quillmar", "Quillmar Zorvan", "Zorvan Quillmar Bestrane", "Zorvan Aldrec Quillmar Bestrane", "Zorvan Quilmar", "Zorvan Quillmer",
+        ];
+        var customer = NormalizedName.From("Zorvan Quillmar");
+        foreach (var main in names)
+        {
+            foreach (var second in names)
+            {
+                var hit = Assert.Single(CustomerScreening.Screen(Customer("Zorvan", "Quillmar"), List([Entry("A-1", main, [second])])));
+
+                Assert.Equal(
+                    new[] { main, second }.Max(name => NameMatching.Compare(customer, NormalizedName.From(name)).Value), hit.Score.Value);
+            }
+        }
+    }
+
     [Fact]
     public void Screen_EntriesShuffled_KeepsHitsAndOrder()
     {
