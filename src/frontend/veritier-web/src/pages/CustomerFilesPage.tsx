@@ -8,7 +8,12 @@ import { PageHeading } from '../layout/PageHeading.tsx';
 import { FindList, filterOf, newestFirst } from '../lists/FindList.tsx';
 
 const filters = [
-  filterOf('status', 'Status', optionsFor('status')),
+  filterOf(
+    'status',
+    'Status',
+    // Nothing writes this one yet (VT-D-084).
+    optionsFor('status').filter(({ code }) => code !== 'InReview'),
+  ),
   filterOf('tier', 'Tier', optionsFor('dueDiligenceTier')),
 ];
 

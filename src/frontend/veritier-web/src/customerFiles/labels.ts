@@ -8,6 +8,7 @@ export const labels = {
     InformationRequested: 'Information requested',
     Approved: 'Approved',
     Rejected: 'Rejected',
+    InReview: 'In review',
   },
   reviewCaseStatus: {
     Open: 'Open',

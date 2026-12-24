@@ -127,6 +127,23 @@ describe('the filters', () => {
     ]);
   });
 
+  // Nothing writes it yet (VT-D-084).
+  it('do not offer the files in review', async () => {
+    answers(accessOf(), page(1));
+    renderApp('/customer-files', signedIn);
+    await screen.findByText('1 file shown.');
+
+    const options = within(screen.getByLabelText('Status')).getAllByRole('option');
+    expect(options.map(({ textContent }) => textContent)).toEqual([
+      'All',
+      'Draft',
+      'Submitted',
+      'Information requested',
+      'Approved',
+      'Rejected',
+    ]);
+  });
+
   it('ignore a value that is not in the list', async () => {
     const fetchMock = answers(accessOf(), page(1));
     renderApp('/customer-files?tier=Synthetic&status=draft', signedIn);
@@ -152,6 +169,7 @@ describe('the detail', () => {
 
   it.each([
     ['Submitted', 'Submitted'],
+    ['InReview', 'In review'],
     ['StatusOfANewerRelease', 'Unknown'],
   ])('offers no edit of a file that is %s', async (status, label) => {
     answers(accessOf('Analyst'), Response.json({ ...customerFile, status }));

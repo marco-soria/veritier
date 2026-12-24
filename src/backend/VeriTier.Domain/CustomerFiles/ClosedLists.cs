@@ -10,6 +10,9 @@ public enum CustomerFileStatus
     InformationRequested,
     Approved,
     Rejected,
+
+    /// <summary>An approved file that is being checked again. Known, and not written yet (VT-D-084).</summary>
+    InReview,
 }
 
 public enum DocumentType

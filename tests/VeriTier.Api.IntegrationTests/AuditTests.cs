@@ -58,6 +58,7 @@ public sealed class AuditTests(AuditScene scene) : IClassFixture<AuditScene>
     [InlineData("DELETE FROM customer_file_decisions WHERE kind = 'Approve'", "decision_unmatched:13,file_state_differs,next_review_differs")]
     // The files.
     [InlineData("UPDATE customer_files SET status = 'Rejected' WHERE id = {twice}", "file_state_differs")]
+    [InlineData("UPDATE customer_files SET status = 'InReview' WHERE id = {twice}", "file_state_differs")]
     [InlineData("UPDATE customer_files SET next_review_on = next_review_on + 1 WHERE id = {twice}", "next_review_differs")]
     [InlineData("DELETE FROM customer_files WHERE id = {waiting}", "file_missing")]
     // The preparers.
