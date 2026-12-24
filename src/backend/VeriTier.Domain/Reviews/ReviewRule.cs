@@ -18,9 +18,11 @@ public static class ReviewRule
 {
     /// <summary>The first check that fails is the answer.</summary>
     /// <param name="version">Of the file.</param>
+    /// <param name="newHits">Of the newest comparison of the file with a list (ADR-0021). 0 without one.</param>
     /// <param name="seenVersion">The one that the user saw.</param>
     public static ReviewOption Evaluate(
-        CustomerFileStatus status, int version, DateOnly? nextReviewOn, int seenVersion, Actor actor, DateTimeOffset now)
+        CustomerFileStatus status, int version, DateOnly? nextReviewOn, int newHits, int seenVersion, Actor actor,
+        DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(actor);
         if (version != seenVersion)
@@ -45,8 +47,9 @@ public static class ReviewRule
 
         return new ReviewOption
         {
-            Reasons = DaysUntil(dueOn, now) <= 0
-                ? [ReviewReason.Due]
+            // New hits come first, also on a due file: the review keeps the date anyway, and the history must say why.
+            Reasons = newHits > 0 ? [ReviewReason.NewScreeningList]
+                : DaysUntil(dueOn, now) <= 0 ? [ReviewReason.Due]
                 : [ReviewReason.CircumstancesChanged, ReviewReason.RequestedEarly],
         };
     }

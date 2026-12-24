@@ -11,6 +11,9 @@ public enum CommitOutcome
 
     /// <summary>The assessment already has a case.</summary>
     DuplicateCase,
+
+    /// <summary>What <see cref="IUnitOfWork.CommitIfAsync"/> asked for was not true any more.</summary>
+    ConditionNotMet,
 }
 
 public interface IUnitOfWork
@@ -21,4 +24,12 @@ public interface IUnitOfWork
     /// </summary>
     /// <param name="more">Appended after <paramref name="fact"/>, in this order.</param>
     Task<CommitOutcome> CommitAsync(AuditFact fact, CancellationToken cancellationToken, params AuditFact[] more);
+
+    /// <summary>
+    /// The same, when what was computed also depends on something that the versions of the aggregates do not cover. The condition is
+    /// asked after the lock is taken, when no other commit can run, so it must read the database and not what is loaded already.
+    /// Whatever the outcome, nothing of this unit stays pending: the next one can begin.
+    /// </summary>
+    Task<CommitOutcome> CommitIfAsync(
+        Func<CancellationToken, Task<bool>> condition, AuditFact fact, CancellationToken cancellationToken);
 }

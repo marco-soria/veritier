@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- The available edition. A published edition never changes: a correction is a new file. -->
+  <!-- Every released edition, and EmbeddedScreeningListSource has their order. One never changes: a correction is a new file. -->
   <ItemGroup>
-    <EmbeddedResource Include="Editions\2026-12.json" LogicalName="edition.json" />
+    <EmbeddedResource Include="Editions\*.json" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

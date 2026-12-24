@@ -74,6 +74,7 @@ public sealed class AuditCheck
             (AuditCheckGroup.Cases, check.CheckCases),
             (AuditCheckGroup.Decisions, check.CheckDecisions),
             (AuditCheckGroup.Reviews, check.CheckReviews),
+            (AuditCheckGroup.Comparisons, check.CheckComparisons),
             (AuditCheckGroup.FileStates, check.CheckFileStates),
             (AuditCheckGroup.Preparers, check.CheckPreparers),
             (AuditCheckGroup.FourEyes, check.CheckFourEyes),
@@ -117,7 +118,8 @@ public sealed class AuditCheck
         _filesWithoutAssessment.UnionWith(missing);
         var named = _data.Cases.Select(item => (item.RiskAssessmentId, item.CustomerFileId))
             .Concat(_data.Decisions.Select(item => (item.RiskAssessmentId, item.CustomerFileId)))
-            .Concat(_data.Reviews.Select(item => (item.RiskAssessmentId, item.CustomerFileId)));
+            .Concat(_data.Reviews.Select(item => (item.RiskAssessmentId, item.CustomerFileId)))
+            .Concat(_data.Comparisons.Select(item => (item.RiskAssessmentId, item.CustomerFileId)));
         foreach (var (assessment, file) in named.Where(item => !_assessments.ContainsKey(item.RiskAssessmentId)))
         {
             if (_unusable.Add((AuditedRow.RiskAssessment, assessment)) && missing.Add(file))
@@ -172,7 +174,8 @@ public sealed class AuditCheck
             }
 
             if (entry is { Evidence: not null, Action: { } action }
-                && action is not (AuditAction.CustomerFileSubmitted or AuditAction.ReviewCaseFinished or AuditAction.ReviewStarted)
+                && action is not (AuditAction.CustomerFileSubmitted or AuditAction.ReviewCaseFinished or AuditAction.ReviewStarted
+                    or AuditAction.ApprovedFileScreened)
                 && !_decisionKinds.ContainsKey(action))
             {
                 Fail(group, Codes.UnexpectedEvidence, entry);
@@ -208,6 +211,7 @@ public sealed class AuditCheck
 
         // An unreadable list is still there.
         var lists = _data.Assessments.Where(item => item.Run is not null).Select(item => item.Run!.ScreeningListId)
+            .Concat(_data.Comparisons.Select(item => item.ScreeningListId))
             .Concat(EntriesWith(AuditAction.ScreeningListPublished).Select(entry => entry.EntityId))
             .Where(id => !_data.ListIds.Contains(id)).Distinct();
         foreach (var id in lists)
@@ -375,6 +379,38 @@ public sealed class AuditCheck
 
         // What they reviewed.
         NotChecked(group, _data.Reviews.Count(item => !_assessments.ContainsKey(item.RiskAssessmentId)));
+    }
+
+    /// <summary>A comparison changes nothing in the file, so no other group depends on it.</summary>
+    private void CheckComparisons()
+    {
+        const AuditCheckGroup group = AuditCheckGroup.Comparisons;
+        NotChecked(group, _leftOut[AuditedRow.Comparison].Count());
+        var byEvidence = new Dictionary<(Guid, Digest), AuditedComparison>();
+        var matched = new HashSet<(Guid, Digest)>();
+        foreach (var comparison in _data.Comparisons)
+        {
+            byEvidence[(comparison.CustomerFileId, comparison.Evidence)] = comparison;
+            Match(
+                group, Codes.ComparisonChanged, AuditAction.ApprovedFileScreened, comparison.CustomerFileId, comparison.Evidence, matched,
+                AuditSubject.CustomerFile);
+        }
+
+        FindUnmatched(
+            group, _ => Codes.ComparisonUnmatched, AuditAction.ApprovedFileScreened, matched, file => HasUnusable(AuditedRow.Comparison, file));
+
+        // The evidence names who and when, and so does the entry.
+        foreach (var entry in EntriesWith(AuditAction.ApprovedFileScreened).Where(entry => entry.Evidence is not null))
+        {
+            if (byEvidence.TryGetValue((entry.EntityId, entry.Evidence!.Value), out var comparison)
+                && (comparison.ComparedBy, comparison.ComparedAt) != (entry.ActorId, entry.Time))
+            {
+                Fail(group, Codes.ComparerDiffers, entry);
+            }
+        }
+
+        // The approval that they were compared with.
+        NotChecked(group, _data.Comparisons.Count(item => !_assessments.ContainsKey(item.RiskAssessmentId)));
     }
 
     private void CheckFileStates()

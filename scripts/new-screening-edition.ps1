@@ -2,13 +2,17 @@
 # Writes an edition of the synthetic screening list. Every name is invented: random syllables, never a real list or
 # person. The same edition name, date and seed always give the same file. A published edition never changes, so this
 # refuses to replace a file: a correction is a new edition.
+#   2026-12:     pwsh scripts/new-screening-edition.ps1
+#   2026-12-24:  pwsh scripts/new-screening-edition.ps1 -Edition 2026-12-24 -Date 2026-12-24 -Seed 20261224 -From 2026-12
 [CmdletBinding()]
 param(
-    [ValidatePattern('^\d{4}-\d{2}$')]
+    [ValidatePattern('^\d{4}-\d{2}(-\d{2})?$')]
     [string] $Edition = '2026-12',
     [ValidatePattern('^\d{4}-\d{2}-\d{2}$')]
     [string] $Date = '2026-12-01',
     [int] $Seed = 202612,
+    # The earlier edition that this one is made from. Without it every entry is new.
+    [string] $From,
     [string] $Directory = (Join-Path $PSScriptRoot '../src/backend/VeriTier.Adapters.ScreeningLists/Editions')
 )
 $ErrorActionPreference = 'Stop'
@@ -62,7 +66,46 @@ function New-Entry([string] $kind, [string] $reference) {
     } | ConvertTo-Json -Compress
 }
 
-$entries = @(1..80 | ForEach-Object { New-Entry 'Pep' ('PEP-{0:0000}' -f $_) }) + @(1..160 | ForEach-Object { New-Entry 'Sanctions' ('SAN-{0:0000}' -f $_) })
+# What the next edition does with the demo customers (ADR-0021). Nothing that one of them hits is removed.
+$hitByDemo = @(
+    2, 4, 5, 6, 7, 11, 13, 23, 26, 30, 31, 33, 44, 46, 47, 48, 52, 59, 63, 64, 68, 74, 75, 77, 80 | ForEach-Object { 'PEP-{0:0000}' -f $_ }
+    3, 19, 24, 27, 29, 30, 35, 38, 40, 46, 47, 50, 51, 53, 58, 86, 94, 95, 97, 103, 104, 111, 124 | ForEach-Object { 'SAN-{0:0000}' -f $_ }
+)
+
+# 6 removed, 6 changed (one planted) and 12 added (one planted).
+function Get-NextEntries([string] $path) {
+    $all = @((Get-Content -Raw -Encoding utf8 $path | ConvertFrom-Json).entries)
+    $free = [System.Collections.Generic.List[string]]::new()
+    $all.reference | Where-Object { $_ -notin $hitByDemo } | ForEach-Object { $free.Add($_) }
+    $picked = @(1..11 | ForEach-Object { $index = $random.Next($free.Count); $free[$index]; $free.RemoveAt($index) })
+    $removed = $picked[0..5]
+    $changed = $picked[6..10]
+
+    $kept = foreach ($entry in $all | Where-Object reference -NotIn $removed) {
+        switch ([array]::IndexOf($changed, $entry.reference)) {
+            0 { $entry.dateOfBirth = '1957-04-18' }
+            1 { $entry.dateOfBirth = $null }
+            2 { $entry.otherNames = @($entry.otherNames) + "$(New-Word) $(New-Word)" }
+            3 { $entry.nationalities = @('EC', 'PT') }
+            4 { $entry.name = "$($entry.name) $(New-Word)" }
+        }
+        # Planted: the demo customer with this name has this nationality, so a weak hit becomes a strong one.
+        if ($entry.reference -eq 'SAN-0019') { $entry.nationalities = @('UY') }
+        $entry | ConvertTo-Json -Compress
+    }
+    # Planted: the name of a demo customer who had no hit, with another date of birth.
+    $planted = [ordered]@{
+        reference = 'PEP-0081'; kind = 'Pep'; name = 'Blorihask Jaskihask'; otherNames = @(); dateOfBirth = '1971-09-14'; nationalities = @()
+    } | ConvertTo-Json -Compress
+    $added = @($planted) + @(82..84 | ForEach-Object { New-Entry 'Pep' ('PEP-{0:0000}' -f $_) }) `
+        + @(161..168 | ForEach-Object { New-Entry 'Sanctions' ('SAN-{0:0000}' -f $_) })
+    # By reference, which each line begins with.
+    $lines = [string[]]($kept + $added)
+    [array]::Sort($lines, [System.StringComparer]::Ordinal)
+    $lines
+}
+
+$entries = $From ? (Get-NextEntries (Join-Path $Directory "$From.json")) : @(1..80 | ForEach-Object { New-Entry 'Pep' ('PEP-{0:0000}' -f $_) }) + @(1..160 | ForEach-Object { New-Entry 'Sanctions' ('SAN-{0:0000}' -f $_) })
 $text = "{`n  `"edition`": `"$Edition`",`n  `"date`": `"$Date`",`n  `"entries`": [`n    $($entries -join ",`n    ")`n  ]`n}`n"
 [System.IO.File]::WriteAllText($path, $text, [System.Text.UTF8Encoding]::new($false))
 Write-Host "$path $((Get-FileHash $path -Algorithm SHA256).Hash.ToLowerInvariant())"

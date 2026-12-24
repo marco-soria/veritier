@@ -288,6 +288,10 @@ public sealed class UseCaseTests
 
         public void Add(CustomerFile file) => Files.Add(file);
 
+        public Task<CommitOutcome> CommitIfAsync(
+            Func<CancellationToken, Task<bool>> condition, AuditFact fact, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
         public Task<CommitOutcome> CommitAsync(AuditFact fact, CancellationToken cancellationToken, params AuditFact[] more)
         {
             Facts.AddRange([fact, .. more]);

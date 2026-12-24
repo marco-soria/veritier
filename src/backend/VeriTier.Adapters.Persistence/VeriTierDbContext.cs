@@ -39,6 +39,8 @@ public sealed class VeriTierDbContext(DbContextOptions<VeriTierDbContext> option
 
     public DbSet<FileReview> FileReviews => Set<FileReview>();
 
+    public DbSet<FileComparison> FileComparisons => Set<FileComparison>();
+
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
@@ -194,6 +196,30 @@ public sealed class VeriTierDbContext(DbContextOptions<VeriTierDbContext> option
                 .OnDelete(DeleteBehavior.Restrict);
             // One review for each approval.
             review.HasIndex(item => item.RiskAssessmentId).IsUnique().HasDatabaseName(ReviewAssessmentIndex);
+        });
+
+        modelBuilder.Entity<FileComparison>(comparison =>
+        {
+            comparison.ToTable("file_comparisons");
+            comparison.Property(item => item.Id).ValueGeneratedNever();
+            comparison.Property(item => item.Threshold).HasPrecision(5, 4);
+            comparison.HasOne<CustomerFile>().WithMany().HasForeignKey(item => item.CustomerFileId)
+                .OnDelete(DeleteBehavior.Restrict);
+            comparison.HasOne<RiskAssessment>().WithMany().HasForeignKey(item => item.RiskAssessmentId)
+                .OnDelete(DeleteBehavior.Restrict);
+            comparison.HasOne<ScreeningListVersion>().WithMany().HasForeignKey(item => item.ScreeningListId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // One for each approval and list version.
+            comparison.HasIndex(item => new { item.RiskAssessmentId, item.ScreeningListId }).IsUnique();
+            comparison.OwnsMany(item => item.Hits, hit =>
+            {
+                hit.ToTable("file_comparison_hits");
+                hit.WithOwner().HasForeignKey("FileComparisonId");
+                hit.HasKey("FileComparisonId", nameof(ComparedHit.Reference));
+                hit.Property(item => item.Reference).HasMaxLength(ScreeningEntry.MaxReferenceLength).UseCollation("C");
+                hit.Property(item => item.SortedText).HasPrecision(5, 4);
+                hit.Property(item => item.TokenAlignment).HasPrecision(5, 4);
+            });
         });
 
         modelBuilder.Entity<AuditEntry>(entry =>

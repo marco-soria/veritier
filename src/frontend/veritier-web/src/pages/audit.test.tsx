@@ -144,7 +144,11 @@ describe('the audit page', () => {
 
     expect((await screen.findByText('Everything matches.')).closest('[role="status"]')).not.toBeNull();
     expect(sentBody(fetchMock, 2)).toEqual({});
-    expect(screen.getByText(/15 entries, 2 files, 3 assessments, 2 cases, 1 decision and 1 review\.$/)).toBeVisible();
+    expect(
+      screen.getByText(
+        /15 entries, 2 files, 3 assessments, 2 cases, 1 decision, 1 review and 4 comparisons with a new list\.$/,
+      ),
+    ).toBeVisible();
     expect(screen.getAllByText('No problems.')).toHaveLength(auditGroups.length);
     expect(screen.queryByText(/kept head (still|does)/)).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Problems' })).not.toBeInTheDocument();

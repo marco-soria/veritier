@@ -20,6 +20,8 @@ paths:
 - A measurement is a `[Fact(Explicit = true)]` test: a normal run skips it. Its summary has the command.
 - An E2E test never waits for another file. What it needs comes from a project dependency in `playwright.config.ts` or from
   its own setup. `e2e.ps1 -Workers 1` shows an order that was luck.
+- The active screening list is shared by a whole database. A test that publishes another edition belongs to the Playwright project
+  `screening`, which has a database of its own.
 - An E2E test asserts on a locator with an assertion that retries, never on a value that it read once.
 - Run `e2e.ps1` and `web-image-smoke.ps1` one after the other: both write to `test-results`.
 - An unknown path returns 401 to an anonymous caller, because the fallback policy covers it. Test 404 with a token.

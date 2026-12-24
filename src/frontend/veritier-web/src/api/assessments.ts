@@ -55,7 +55,7 @@ const isBoolean = (value: unknown): value is boolean => typeof value === 'boolea
 const isListOf = (value: unknown, check: (item: Record<string, unknown>) => boolean): boolean =>
   Array.isArray(value) && value.every((item) => isRecord(item) && check(item));
 
-const isHit = (hit: Record<string, unknown>) =>
+export const isHit = (hit: Record<string, unknown>) =>
   isText(hit.reference) &&
   isText(hit.kind) &&
   isText(hit.name) &&

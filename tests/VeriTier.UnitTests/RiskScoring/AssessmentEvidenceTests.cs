@@ -103,6 +103,9 @@ public sealed class AssessmentEvidenceTests
     [Fact]
     public void Evidence_Known_MatchesTheGoldenVector()
     {
+        // The evidence that is stored has the rule version of its run, so the vector keeps the one that it was made with.
+        typeof(ScreeningRun).GetProperty(nameof(ScreeningRun.RuleVersion))!.SetValue(_run, 1);
+
         Assert.Equal(GoldenText.ReplaceLineEndings("\n"), AssessmentEvidence.ToCanonicalForm(_run, _assessment));
         Assert.Equal(GoldenHash, Convert.ToHexStringLower(AssessmentEvidence.ComputeHash(_run, _assessment)));
     }

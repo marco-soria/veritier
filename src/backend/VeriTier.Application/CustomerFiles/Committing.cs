@@ -14,7 +14,11 @@ internal static class Committing
         AuditFact fact,
         CancellationToken cancellationToken,
         params AuditFact[] more) =>
-        await unitOfWork.CommitAsync(fact, cancellationToken, more) switch
+        await files.AnswerAsync(await unitOfWork.CommitAsync(fact, cancellationToken, more), file, cancellationToken);
+
+    public static async Task<Result<CustomerFileDetails>> AnswerAsync(
+        this ICustomerFileRepository files, CommitOutcome outcome, CustomerFile file, CancellationToken cancellationToken) =>
+        outcome switch
         {
             CommitOutcome.Saved => CustomerFileDetails.From(file),
             CommitOutcome.StaleVersion => new StaleVersion(),
@@ -22,6 +26,6 @@ internal static class Committing
             CommitOutcome.DuplicateDocument => new DuplicateDocument(
                 await files.FindIdByFingerprintAsync(file.Document.Fingerprint, cancellationToken)
                 ?? throw new InvalidOperationException("The file with the same document was not found.")),
-            var outcome => throw new InvalidOperationException($"Unknown commit outcome {outcome}."),
+            _ => throw new InvalidOperationException($"Unknown commit outcome {outcome}."),
         };
 }

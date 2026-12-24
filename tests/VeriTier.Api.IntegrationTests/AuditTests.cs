@@ -21,9 +21,9 @@ public sealed class AuditTests(AuditScene scene) : IClassFixture<AuditScene>
 
         var report = await AuditScene.CheckAsync(database);
 
-        Assert.Equal((0, new AuditCounts(15, 2, 3, 2, 2, 0)), (report.FailureCount, report.Counts));
+        Assert.Equal((0, new AuditCounts(15, 2, 3, 2, 2, 0, 0)), (report.FailureCount, report.Counts));
         Assert.Equal(
-            "StoredValues Chain Assessments Cases Decisions Reviews FileStates Preparers FourEyes", string.Join(' ', report.Groups.Select(group => group.Group)));
+            "StoredValues Chain Assessments Cases Decisions Reviews Comparisons FileStates Preparers FourEyes", string.Join(' ', report.Groups.Select(group => group.Group)));
         Assert.Equal(
             (15, await Database.ScalarAsync<string>(database, "SELECT encode(hash, 'hex') FROM audit_entries WHERE sequence = 15")),
             (report.Head!.Sequence, report.Head.Hash));

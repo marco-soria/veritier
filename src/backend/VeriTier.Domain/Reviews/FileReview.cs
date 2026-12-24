@@ -6,12 +6,12 @@ namespace VeriTier.Domain.Reviews;
 /// <summary>A closed list, because free text can hold personal data. <see cref="ReviewRule"/> says which one is possible when.</summary>
 public enum ReviewReason
 {
-    /// <summary>The date has come. From then on it is the only reason.</summary>
+    /// <summary>The date has come. From then on it is the only reason, unless there are new hits.</summary>
     Due,
     CircumstancesChanged,
     RequestedEarly,
 
-    /// <summary>Known, and not written yet (VT-D-084).</summary>
+    /// <summary>A comparison with a new list found new hits. While they are there it is the only reason (ADR-0021).</summary>
     NewScreeningList,
 }
 
@@ -46,13 +46,14 @@ public sealed class FileReview
 
     /// <summary>Starts a review when <see cref="ReviewRule"/> lets the user, and changes the file.</summary>
     /// <param name="assessmentId">The newest assessment of the file.</param>
+    /// <param name="newHits">Of the newest comparison of that assessment. 0 without one.</param>
     /// <param name="version">The one that the user saw.</param>
     public static Result<FileReview> Start(
-        Guid id, CustomerFile file, Guid assessmentId, int version, ReviewReason reason, Actor actor, DateTimeOffset now)
+        Guid id, CustomerFile file, Guid assessmentId, int newHits, int version, ReviewReason reason, Actor actor, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(file);
         ArgumentNullException.ThrowIfNull(actor);
-        var option = ReviewRule.Evaluate(file.Status, file.Version, file.NextReviewOn, version, actor, now);
+        var option = ReviewRule.Evaluate(file.Status, file.Version, file.NextReviewOn, newHits, version, actor, now);
         if (option.Refusal is not null)
         {
             return option.Refusal;

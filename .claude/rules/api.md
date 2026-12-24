@@ -5,7 +5,7 @@ paths:
 
 # Api
 
-The reasons are in ADR-0001, ADR-0005, ADR-0016, ADR-0017, ADR-0018, ADR-0019 and ADR-0020.
+The reasons are in ADR-0001, ADR-0005, ADR-0016, ADR-0017, ADR-0018, ADR-0019, ADR-0020 and ADR-0021.
 
 - An endpoint does three things: bind the request, call one use case, map the result to a response.
 - Return failures as ProblemDetails. Its title, detail and extensions never repeat a submitted value.

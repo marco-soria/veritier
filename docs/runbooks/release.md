@@ -65,7 +65,7 @@ sent-back file. It starts, lists and shows them, answers 409 to an edit and to a
 other files. It cannot decide, and nobody can correct a file that was sent back until the newer release returns. The newer
 release then decided on a file that the older one had submitted.
 
-A started review sets the current limit. Once one was started, roll back only to `9cda9038245b7d9e3c9a97785a80ae93e7fc9d6b`
+A started review sets another limit. Once one was started, roll back only to `9cda9038245b7d9e3c9a97785a80ae93e7fc9d6b`
 or a later release (ADR-0020). That release was run on 2026-12-24 on a database of the next one with files in review, submitted again,
 sent back during a review and approved again:
 - It starts, and its lists and the pages of those files work.
@@ -76,6 +76,21 @@ sent back during a review and approved again:
   expected there, and not a sign of tampering.
 
 Back on the newer release, the check found no problem, and a review that had waited was submitted and approved.
+
+A comparison with a new list sets the current limit. Once one was saved, roll back only to
+`3d2ab1f7620987eb5891abdada7b3f1929c11cdb` or a later release (ADR-0021). That release was run on 2026-12-24 on a database of the next one
+with three compared files: two with new hits, one of them already in review with the reason `NewScreeningList`.
+- It starts, and its lists, "Reviews" and the history of those files work. The history has the comparison as an action that it does not know.
+- The file in review can be submitted. Other files are created, submitted and approved.
+- **It does not show new hits.** A file that has some looks like any other approved file, and somebody can start its review as
+  `RequestedEarly`: that was a 200. The history then hides why. It refuses `NewScreeningList` with a 400.
+- Its audit check reports one `unreadable_value` for each comparison, and counts the state, the preparers and four eyes of those files as
+  not checked. That is expected there, and not a sign of tampering.
+
+**So do not start a review there of a file that had new hits. Wait for the newer release.** Before the rollback, write down which files
+"Reviews" shows with the filter "New hits": the older release cannot tell.
+
+Back on the newer release, the check found no problem.
 
 The audit check adds no stored value and only an index, so it does not move that limit. After a rollback and the return, run the
 check as in [audit-check.md](audit-check.md).

@@ -20,15 +20,15 @@ public sealed class PublishScreeningList(
             return new InvalidFields(EditionField, FieldCodes.Required);
         }
 
-        var available = await source.GetEditionAsync(cancellationToken);
-        if (available.Edition != edition)
-        {
-            return new EditionChanged();
-        }
-
         if (await lists.FindIdByEditionAsync(edition, cancellationToken) is { } existing)
         {
             return new EditionAlreadyPublished(existing);
+        }
+
+        var (available, _) = await GetAvailableEdition.FindAsync(source, lists, cancellationToken);
+        if (available.Edition != edition)
+        {
+            return new EditionChanged();
         }
 
         var now = clock.GetUtcNow();

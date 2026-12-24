@@ -39,6 +39,7 @@ public sealed class WebClosedListsTests
             ["sourceOfFunds"] = Enum.GetNames<SourceOfFunds>(),
             ["screeningEntryKind"] = Enum.GetNames<ScreeningEntryKind>(),
             ["hitStrength"] = Enum.GetNames<HitStrength>(),
+            ["hitNovelty"] = Enum.GetNames<HitNovelty>(),
             ["dueDiligenceTier"] = Enum.GetNames<DueDiligenceTier>(),
             ["riskFactor"] = Enum.GetNames<RiskFactor>(),
             ["countryRisk"] = Enum.GetNames<CountryRisk>(),

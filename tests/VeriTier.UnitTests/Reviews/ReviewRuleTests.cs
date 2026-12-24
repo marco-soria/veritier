@@ -52,6 +52,33 @@ public sealed class ReviewRuleTests
         }
     }
 
+    /// <summary>New hits are the only reason, on the day before, the day and the day after the date (ADR-0021).</summary>
+    [Theory]
+    [InlineData(-1, 0, "CircumstancesChanged,RequestedEarly")]
+    [InlineData(0, 0, "Due")]
+    [InlineData(1, 0, "Due")]
+    [InlineData(-1, 1, "NewScreeningList")]
+    [InlineData(0, 1, "NewScreeningList")]
+    [InlineData(1, 2, "NewScreeningList")]
+    public void EvaluateAndStart_WithAndWithoutNewHits_GiveAndAcceptOnlyTheirReasons(int days, int newHits, string expected)
+    {
+        var now = DecisionScene.Now.AddYears(3).AddDays(days);
+
+        Assert.Equal(expected, string.Join(',', Evaluate(now: now, newHits: newHits).Reasons));
+
+        foreach (var reason in Enum.GetValues<ReviewReason>())
+        {
+            var started = Start(Approved().File, reason, now, newHits);
+            Assert.Equal(expected.Split(',').Contains(reason.ToString()), started.Failure is null);
+            // The review keeps the date, whatever its reason.
+            Assert.True(started.Failure is InvalidFields || started.Value.DueOn == _dueOn);
+        }
+    }
+
+    [Fact]
+    public void Evaluate_NewHitsOfAFileThatIsNotApproved_AreNoReason() =>
+        Assert.IsType<NotApproved>(Evaluate(CustomerFileStatus.InReview, newHits: 1).Refusal);
+
     [Theory]
     [MemberData(nameof(OtherStates))]
     public void Evaluate_AnotherState_IsRefused(CustomerFileStatus status)
@@ -170,16 +197,17 @@ public sealed class ReviewRuleTests
         return scene;
     }
 
-    private static Result<FileReview> Start(CustomerFile file, ReviewReason reason = ReviewReason.RequestedEarly, DateTimeOffset? now = null) =>
+    private static Result<FileReview> Start(CustomerFile file, ReviewReason reason = ReviewReason.RequestedEarly, DateTimeOffset? now = null, int newHits = 0) =>
         FileReview.Start(
             new Guid("00000000-0000-4000-8000-0000000000e1"), file, new Guid("00000000-0000-4000-8000-0000000000d1"),
-            file.Version, reason, DecisionScene.Analyst, now ?? DecisionScene.Now);
+            newHits, file.Version, reason, DecisionScene.Analyst, now ?? DecisionScene.Now);
 
     private static FileReview Known() => Start(Approved().File).Value;
 
     private static ReviewOption Evaluate(
-        CustomerFileStatus status = CustomerFileStatus.Approved, int seen = 3, Actor? actor = null, DateTimeOffset? now = null) =>
-        ReviewRule.Evaluate(status, 3, _dueOn, seen, actor ?? DecisionScene.Analyst, now ?? DecisionScene.Now);
+        CustomerFileStatus status = CustomerFileStatus.Approved, int seen = 3, Actor? actor = null, DateTimeOffset? now = null,
+        int newHits = 0) =>
+        ReviewRule.Evaluate(status, 3, _dueOn, newHits, seen, actor ?? DecisionScene.Analyst, now ?? DecisionScene.Now);
 
     private static DateTimeOffset Time(string text) => DateTimeOffset.Parse(text, System.Globalization.CultureInfo.InvariantCulture);
 

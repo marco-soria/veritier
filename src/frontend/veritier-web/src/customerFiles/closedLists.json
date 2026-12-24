@@ -4,7 +4,7 @@
   "caseHits": ["Strong", "OnlyWeak", "None"],
   "caseEnding": ["NoCase", "Dismissed", "Escalated"],
   "decisionState": ["Waiting", "Approved", "Rejected", "InformationRequested"],
-  "reviewStatus": ["Overdue", "Within90Days", "Later", "InReview"],
+  "reviewStatus": ["Overdue", "Within90Days", "Later", "InReview", "NewHits"],
   "reviewReason": ["Due", "CircumstancesChanged", "RequestedEarly", "NewScreeningList"],
   "hitFinding": ["FalsePositive", "ConfirmedMatch", "Unclear"],
   "falsePositiveReason": ["DifferentName", "DifferentDateOfBirth", "DifferentNationality"],
@@ -42,6 +42,7 @@
   ],
   "screeningEntryKind": ["Sanctions", "Pep"],
   "hitStrength": ["Weak", "Strong"],
+  "hitNovelty": ["Known", "NewEntry", "ChangedEntry", "UnchangedEntry"],
   "dueDiligenceTier": ["Simplified", "Standard", "Enhanced"],
   "riskFactor": [
     "Occupation",
@@ -69,7 +70,8 @@
     "CustomerFileApproved",
     "CustomerFileRejected",
     "InformationRequested",
-    "ReviewStarted"
+    "ReviewStarted",
+    "ApprovedFileScreened"
   ],
   "auditCheckGroup": [
     "StoredValues",
@@ -78,6 +80,7 @@
     "Cases",
     "Decisions",
     "Reviews",
+    "Comparisons",
     "FileStates",
     "Preparers",
     "FourEyes",
@@ -119,7 +122,10 @@
     "four_eyes_broken",
     "four_eyes_unproven",
     "head_changed",
-    "head_missing"
+    "head_missing",
+    "comparison_changed",
+    "comparison_unmatched",
+    "comparer_differs"
   ],
   "fieldCodes": [
     "required",

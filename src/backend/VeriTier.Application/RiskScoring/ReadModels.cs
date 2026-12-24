@@ -48,7 +48,7 @@ public sealed class ScreeningRunDetails
     public required IReadOnlyList<HitItem> Hits { get; init; }
 }
 
-public sealed class HitItem
+public class HitItem
 {
     public required string Reference { get; init; }
 

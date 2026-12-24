@@ -1,7 +1,8 @@
 #!/usr/bin/env pwsh
 # End-to-end tests with development sign-in: a throwaway PostgreSQL container, the api in Development and the Vite server
-# on free ports, then Playwright; then the seed command and the tests of the seeded database. Runs the same way on
-# Windows and in CI, and always stops what it started.
+# on free ports, then Playwright; then the seed command and the tests of the seeded database; then the tests that publish
+# a second list, with a database, an api and a Vite server of their own. Runs the same way on Windows and in CI, and always
+# stops what it started.
 # It does not use the AppHost, so the owner's Entra secrets play no part.
 # First run on a machine: `pnpm install` and `pnpm exec playwright install chromium` in src/frontend/veritier-web.
 [CmdletBinding()]
@@ -52,6 +53,32 @@ function Start-Logged([string] $name, [string] $file, [string[]] $arguments, [st
         -RedirectStandardError (Join-Path $logs "$name.err.log")))
 }
 
+function Stop-Started {
+    foreach ($process in $processes) {
+        if (-not $process.HasExited) { $process.Kill($true); $process.WaitForExit(10000) | Out-Null }
+    }
+    $processes.Clear()
+}
+
+# An api with its own database, and a Vite server in front of it. The tests that follow get its address.
+function Start-App([string] $name, [string] $database) {
+    $apiUrl = "http://localhost:$(Get-FreePort)"
+    $settings = @{
+        ASPNETCORE_ENVIRONMENT       = 'Development'
+        ASPNETCORE_URLS              = $apiUrl
+        ConnectionStrings__veritier  = "Host=127.0.0.1;Port=$databasePort;Database=$database;Username=postgres"
+    }
+    Start-Logged "$name-api" 'dotnet' @('bin/Debug/net10.0/VeriTier.Api.dll') $apiProject $settings
+    Wait-Until "the api of $name" { Test-Url "$apiUrl/health" }
+
+    $webPort = Get-FreePort
+    # Node directly: stopping a pnpm process would leave Vite running.
+    Start-Logged "$name-web" 'node' @('node_modules/vite/bin/vite.js') $web @{ PORT = "$webPort"; API_URL = $apiUrl }
+    $env:E2E_BASE_URL = "http://localhost:$webPort"
+    Wait-Until "the web app of $name" { Test-Url $env:E2E_BASE_URL }
+    $settings
+}
+
 $passed = $false
 New-Item -ItemType Directory -Path $logs | Out-Null
 try {
@@ -69,20 +96,7 @@ try {
     }
     $databasePort = ((docker port $container 5432) | Select-Object -First 1).Split(':')[-1]
 
-    $apiUrl = "http://localhost:$(Get-FreePort)"
-    $apiSettings = @{
-        ASPNETCORE_ENVIRONMENT       = 'Development'
-        ASPNETCORE_URLS              = $apiUrl
-        ConnectionStrings__veritier  = "Host=127.0.0.1;Port=$databasePort;Database=veritier;Username=postgres"
-    }
-    Start-Logged 'api' 'dotnet' @('bin/Debug/net10.0/VeriTier.Api.dll') $apiProject $apiSettings
-    Wait-Until 'the api' { Test-Url "$apiUrl/health" }
-
-    $webPort = Get-FreePort
-    # Node directly: stopping a pnpm process would leave Vite running.
-    Start-Logged 'web' 'node' @('node_modules/vite/bin/vite.js') $web @{ PORT = "$webPort"; API_URL = $apiUrl }
-    $env:E2E_BASE_URL = "http://localhost:$webPort"
-    Wait-Until 'the web app' { Test-Url $env:E2E_BASE_URL }
+    $apiSettings = Start-App 'first' 'veritier'
 
     Push-Location $web
     try {
@@ -96,15 +110,22 @@ try {
 
         pnpm run e2e --project=seeded @workerOption
         if ($LASTEXITCODE -ne 0) { throw 'The end-to-end tests of the seeded database failed.' }
+
+        # A second list changes the active one for everybody, so these tests share nothing with the others. Vite runs once for
+        # each project folder, so the first ones stop here.
+        Stop-Started
+        docker exec $container createdb --host 127.0.0.1 --username postgres veritier_screening
+        if ($LASTEXITCODE -ne 0) { throw 'The database of the second list was not created.' }
+        Start-App 'screening' 'veritier_screening' | Out-Null
+        pnpm run e2e --project=screening @workerOption
+        if ($LASTEXITCODE -ne 0) { throw 'The end-to-end tests of the second list failed.' }
     }
     finally { Pop-Location }
     $passed = $true
 }
 finally {
     $env:E2E_BASE_URL = $null
-    foreach ($process in $processes) {
-        if (-not $process.HasExited) { $process.Kill($true); $process.WaitForExit(10000) | Out-Null }
-    }
+    Stop-Started
     docker rm --force --volumes $container 2>$null | Out-Null
     if (-not $passed) {
         Get-ChildItem $logs | ForEach-Object { Write-Host "--- $($_.Name)"; Get-Content $_ -Tail 40 | Write-Host }

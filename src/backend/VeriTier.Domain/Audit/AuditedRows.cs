@@ -215,3 +215,32 @@ public sealed class AuditedReview
         };
     }
 }
+
+public sealed class AuditedComparison
+{
+    public required Guid CustomerFileId { get; init; }
+
+    public required Guid RiskAssessmentId { get; init; }
+
+    public required Guid ScreeningListId { get; init; }
+
+    public required Guid ComparedBy { get; init; }
+
+    public required DateTimeOffset ComparedAt { get; init; }
+
+    public required Digest Evidence { get; init; }
+
+    public static AuditedComparison From(FileComparison comparison)
+    {
+        ArgumentNullException.ThrowIfNull(comparison);
+        return new AuditedComparison
+        {
+            CustomerFileId = comparison.CustomerFileId,
+            RiskAssessmentId = comparison.RiskAssessmentId,
+            ScreeningListId = comparison.ScreeningListId,
+            ComparedBy = comparison.ComparedBy,
+            ComparedAt = comparison.ComparedAt,
+            Evidence = Digest.From(ComparisonEvidence.ComputeHash(comparison)),
+        };
+    }
+}

@@ -62,7 +62,7 @@ public sealed class SubmissionTests(PostgresFixture postgres) : IAsyncLifetime
             ],
             assessment["contributions"]!.AsArray().Select(row => $"{row!["factor"]} {row["value"]} {row["points"]}"));
         var run = assessment["run"]!;
-        Assert.Equal((1, 1, 0.88m), ((int)run["listNumber"]!, (int)run["ruleVersion"]!, (decimal)run["threshold"]!));
+        Assert.Equal((1, 2, 0.88m), ((int)run["listNumber"]!, (int)run["ruleVersion"]!, (decimal)run["threshold"]!));
         var hit = run["hits"]!.AsArray().Single()!;
         Assert.Equal("PEP-0033 Pep Velumeplo Oskustra Strong true true true", string.Join(' ',
             hit["reference"], hit["kind"], hit["name"], hit["strength"], hit["isMainName"]!.ToJsonString(),

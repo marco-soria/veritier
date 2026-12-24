@@ -90,6 +90,9 @@ public sealed record EditionAlreadyPublished(Guid ExistingId) : Failure;
 /// <summary>The source offers another edition than the one that the caller saw.</summary>
 public sealed record EditionChanged : Failure;
 
+/// <summary>Another list version is active than the one that the caller saw.</summary>
+public sealed record ListChanged : Failure;
+
 /// <summary>Another check of the audit trail is running.</summary>
 public sealed record CheckRunning : Failure;
 

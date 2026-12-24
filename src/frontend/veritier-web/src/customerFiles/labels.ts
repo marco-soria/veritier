@@ -30,6 +30,7 @@ export const labels = {
     Within90Days: 'Due in the next 90 days',
     Later: 'Later',
     InReview: 'In review',
+    NewHits: 'New hits',
   },
   reviewReason: {
     Due: 'The review is due',
@@ -85,6 +86,13 @@ export const labels = {
     PropertySale: 'Sale of property',
   },
   hitStrength: { Weak: 'Weak hit', Strong: 'Strong hit' },
+  // Since the approval of the file.
+  hitNovelty: {
+    Known: 'Known since the approval',
+    NewEntry: 'New entry: it was not on the list of the approval',
+    ChangedEntry: 'Changed entry: it is not as it was on the list of the approval',
+    UnchangedEntry: 'The same entry, which was no hit at the approval',
+  },
   dueDiligenceTier: { Simplified: 'Simplified', Standard: 'Standard', Enhanced: 'Enhanced' },
   riskFactor: {
     Occupation: 'Occupation',
@@ -122,6 +130,7 @@ export const labels = {
     CustomerFileRejected: 'Rejected',
     InformationRequested: 'Information requested',
     ReviewStarted: 'Review started',
+    ApprovedFileScreened: 'Compared with a new list',
   },
   auditCheckGroup: {
     StoredValues: 'Stored values',
@@ -130,6 +139,7 @@ export const labels = {
     Cases: 'Cases',
     Decisions: 'Decisions',
     Reviews: 'Reviews',
+    Comparisons: 'Comparisons with new lists',
     FileStates: 'State of the files',
     Preparers: 'Who prepared the files',
     FourEyes: 'Four eyes',
@@ -163,6 +173,9 @@ export const labels = {
     review_changed: 'A review is not as it was when it was started.',
     review_unmatched: 'No stored review fits this entry.',
     starter_differs: 'The person or the time of the start of a review is not the one in the trail.',
+    comparison_changed: 'A comparison with a list is not as it was when it was saved.',
+    comparison_unmatched: 'No stored comparison fits this entry.',
+    comparer_differs: 'The person or the time of a comparison is not the one in the trail.',
     file_missing: 'The file is in the trail, but it is not stored any more.',
     file_state_differs: 'The status of the file is not the last one in the trail.',
     next_review_differs: 'The next review date is not the one that the last decision gave.',

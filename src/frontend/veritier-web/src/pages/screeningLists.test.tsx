@@ -75,11 +75,26 @@ describe('publishing', () => {
 
     await userEvent.click(within(question).getByRole('button', { name: 'Yes, publish it' }));
 
-    expect(await screen.findByText('Edition 2026-12 was published as version 1.')).toHaveFocus();
+    const message = (await screen.findByText('Edition 2026-12 was published as version 1.')).parentElement;
+    expect(message).toHaveFocus();
+    // Nobody was approved before the first version.
+    expect(message).not.toHaveTextContent('compared');
     expect(await screen.findByRole('link', { name: 'Version 1' })).toBeVisible();
     expect(await screen.findByText(/It is published already/)).toBeVisible();
     expect(screen.queryByRole('button', { name: /Publish/ })).not.toBeInTheDocument();
     expect(posts(fetchMock)).toEqual([{ edition: '2026-12' }]);
+  });
+
+  it('says after a later version that the approved files were not compared yet', async () => {
+    state.publish = () => Response.json({ ...screeningList, number: 2 }, { status: 201 });
+    serve(state, 'Admin');
+    renderApp('/screening-lists', signedIn);
+
+    await userEvent.click(within(await openQuestion()).getByRole('button', { name: 'Yes, publish it' }));
+
+    const words = await screen.findByText(/The approved files were not compared with it yet\./);
+    expect(words.parentElement).toHaveFocus();
+    expect(within(words).getByRole('link', { name: 'Reviews' })).toHaveAttribute('href', '/reviews');
   });
 
   it('can be cancelled, and gives the focus back', async () => {

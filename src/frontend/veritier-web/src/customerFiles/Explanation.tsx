@@ -94,7 +94,13 @@ function Value({ item }: { item: Contribution }) {
   );
 }
 
-function HitRow({ hit }: { hit: Hit }) {
+interface HitRowProps {
+  hit: Hit;
+  /** What is new about it, when that is the question. */
+  novelty?: string;
+}
+
+export function HitRow({ hit, novelty }: HitRowProps) {
   const corroboration = [
     hit.sameDateOfBirth && 'the same date of birth',
     hit.sameNationality && 'the same nationality',
@@ -117,6 +123,7 @@ function HitRow({ hit }: { hit: Hit }) {
           ? `Corroborated by ${corroboration.join(' and ')}.`
           : 'Only the name matches: neither the date of birth nor the nationality corroborates it.'}
       </span>
+      {novelty && <strong className="sm:col-span-2">{labelFor('hitNovelty', novelty)}.</strong>}
     </li>
   );
 }

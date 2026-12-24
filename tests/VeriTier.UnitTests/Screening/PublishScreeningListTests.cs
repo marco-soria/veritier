@@ -12,21 +12,71 @@ namespace VeriTier.UnitTests.Screening;
 
 public sealed class PublishScreeningListTests(ITestOutputHelper output)
 {
-    // The released file. It never changes: a correction is a new edition with a hash of its own.
-    private const string EditionHash = "c308cd7bc14a23fb7e4b253e00b8dab622d78236ca540a7e89bedc9d5ba17008";
-
     private static readonly DateTimeOffset _now = new DateTimeOffset(2026, 12, 23, 10, 0, 0, TimeSpan.Zero).AddTicks(1_234_567);
     private static readonly Actor _admin = new(new Guid("00000000-0000-4000-8000-0000000000a3"), [Role.Admin]);
 
     private readonly CancellationToken _cancellationToken = TestContext.Current.CancellationToken;
     private readonly Store _store = new();
 
-    [Fact]
-    public async Task Edition_Released_NeverChanges()
+    /// <summary>A released file never changes: a correction is a new edition with a hash of its own.</summary>
+    [Theory]
+    [InlineData("2026-12", "c308cd7bc14a23fb7e4b253e00b8dab622d78236ca540a7e89bedc9d5ba17008")]
+    [InlineData("2026-12-24", "cb8d79eb52e74a0424f92a87ddc3f10b60e9473cb7ab16959daefad7e87b5f1b")]
+    public async Task Edition_Released_NeverChanges(string edition, string hash)
     {
-        await using var file = EmbeddedScreeningListSource.Open();
+        await using var file = EmbeddedScreeningListSource.Open(edition);
 
-        Assert.Equal(EditionHash, Convert.ToHexStringLower(await SHA256.HashDataAsync(file, _cancellationToken)));
+        Assert.Equal(hash, Convert.ToHexStringLower(await SHA256.HashDataAsync(file, _cancellationToken)));
+    }
+
+    [Fact]
+    public async Task GetEditions_Embedded_AreAllThereInTheOrderOfTheirDates()
+    {
+        var editions = await new EmbeddedScreeningListSource().GetEditionsAsync(_cancellationToken);
+
+        Assert.Equal(["2026-12", "2026-12-24"], editions.Select(edition => edition.Edition));
+        Assert.Equal(editions.OrderBy(edition => edition.Date), editions);
+        // No file was added without a place in the order.
+        Assert.Equal(
+            editions.Select(edition => $"{edition.Edition}.json").Order(),
+            typeof(EmbeddedScreeningListSource).Assembly.GetManifestResourceNames().Order());
+    }
+
+    /// <summary>What differs between the two (brief 15), and that the entries that the demo customers were planted from are still there.</summary>
+    [Fact]
+    public async Task GetEditions_TheNextOne_HasTheIntendedChanges()
+    {
+        await PublishAsync(new EmbeddedScreeningListSource(), "2026-12");
+        await PublishAsync(new EmbeddedScreeningListSource(), "2026-12-24");
+        var (before, after) = (ByReference(_store.Lists[0]), ByReference(_store.Lists[1]));
+
+        Assert.Equal((6, 12), (before.Keys.Except(after.Keys).Count(), after.Keys.Except(before.Keys).Count()));
+        var changed = before.Values.Where(entry => after.TryGetValue(entry.Reference, out var now) && !now.HasContentOf(entry)).ToArray();
+        Assert.Equal(6, changed.Length);
+        Assert.Contains(changed, entry => entry.Reference == "SAN-0019");
+        Assert.Equal(["UY"], after["SAN-0019"].Nationalities.Select(country => country.Code));
+        Assert.Equal((true, 0), (after["PEP-0081"].DateOfBirth is not null, after["PEP-0081"].Nationalities.Count));
+
+        static Dictionary<string, ScreeningEntry> ByReference(ScreeningListVersion list) => list.Entries.ToDictionary(entry => entry.Reference);
+    }
+
+    [Fact]
+    public async Task Publish_SeveralEditions_OffersTheOldestThatIsNotPublished()
+    {
+        var source = new FixedSource(Edition("2030-01"), Edition("2030-02"), Edition("2030-03"));
+        var get = new GetAvailableEdition(source, _store);
+
+        Assert.IsType<EditionChanged>((await PublishAsync(source, "2030-02")).Failure);
+        foreach (var edition in new[] { "2030-01", "2030-02", "2030-03" })
+        {
+            var available = await get.ExecuteAsync(_cancellationToken);
+            Assert.Equal((edition, false), (available.Edition, available.IsPublished));
+            Assert.Null((await PublishAsync(source, edition)).Failure);
+        }
+
+        var last = await get.ExecuteAsync(_cancellationToken);
+        Assert.Equal(("2030-03", true), (last.Edition, last.IsPublished));
+        Assert.Equal(new EditionAlreadyPublished(_store.Lists[0].Id), (await PublishAsync(source, "2030-01")).Failure);
     }
 
     [Fact]
@@ -146,12 +196,14 @@ public sealed class PublishScreeningListTests(ITestOutputHelper output)
             Assert.DoesNotContain("Zorvan", carrier.ToString()!, StringComparison.Ordinal));
     }
 
-    private static FixedSource Source(string edition = "2030-01", SourceEntry? more = null) => new(new SourceEdition
+    private static FixedSource Source(string edition = "2030-01", SourceEntry? more = null) => new(Edition(edition, more));
+
+    private static SourceEdition Edition(string edition, SourceEntry? more = null) => new()
     {
         Edition = edition,
         Date = new DateOnly(2030, 1, 1),
         Entries = more is null ? [Entry("A-1", "Zorvan Quillmar", "PE")] : [Entry("A-1", "Zorvan Quillmar", "PE"), more],
-    });
+    };
 
     private static SourceEntry Entry(string reference, string name, string nationality) => new()
     {
@@ -171,9 +223,10 @@ public sealed class PublishScreeningListTests(ITestOutputHelper output)
         public override DateTimeOffset GetUtcNow() => _now;
     }
 
-    private sealed class FixedSource(SourceEdition edition) : IScreeningListSource
+    private sealed class FixedSource(params SourceEdition[] editions) : IScreeningListSource
     {
-        public Task<SourceEdition> GetEditionAsync(CancellationToken cancellationToken) => Task.FromResult(edition);
+        public Task<IReadOnlyList<SourceEdition>> GetEditionsAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<SourceEdition>>(editions);
     }
 
     /// <summary>Both command ports in memory. What the database adds is tested on PostgreSQL.</summary>
@@ -196,6 +249,10 @@ public sealed class PublishScreeningListTests(ITestOutputHelper output)
             Task.FromResult(Lists.Find(list => list.Id == id));
 
         public void Add(ScreeningListVersion list) => Lists.Add(list);
+
+        public Task<CommitOutcome> CommitIfAsync(
+            Func<CancellationToken, Task<bool>> condition, AuditFact fact, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
 
         public Task<CommitOutcome> CommitAsync(AuditFact fact, CancellationToken cancellationToken, params AuditFact[] more)
         {

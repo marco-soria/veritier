@@ -325,3 +325,22 @@ This file is append-only, and CI checks it: the version on the base branch must 
 | --- | --- | --- |
 | VT-R-034 | Preparers add up over the years, so few people may be left to decide on an old file | The confirmation says it before the start, and the page says why somebody is refused. Another reviewer account; `docs/runbooks/release.md` |
 | VT-R-035 | Nobody is told that a review is due or overdue | The queue starts with the earliest date. Reminders are out of scope |
+
+## 2026-12-24, Brief #15
+
+| ID | Decision | Notes |
+| --- | --- | --- |
+| VT-D-151 | Approved files are compared with a new list by an analyst or a reviewer, in requests of 50 files, with a record and an audit entry for each file, also without news | ADR-0021; changes baseline sections 2 to 5 and 7. With 18,000 approved files: 0.47 s for one request (p95), 130 s for the whole run, and the audit lock is held for 6.4 ms by each commit (p95) |
+| VT-D-152 | A hit is new unless the approval was based on the same reference with the same content. The three kinds are a new entry, a changed one, and an unchanged one that was no hit, always against the list version of the approval | ADR-0021. A later comparison without new hits ends the alert, and so does the start of the review |
+| VT-D-153 | A comparison changes nothing in the file, and who runs it is not a preparer | ADR-0021; extends ADR-0004 |
+| VT-D-154 | New hits make `NewScreeningList` the only reason of a review, also from the due date on. Without them it is refused | Changes ADR-0020 and VT-D-145 |
+| VT-D-155 | A commit can have a condition, which reads the database again after the audit lock is taken. It closes the races between a comparison and the start of a review of one file | ADR-0021. The version of the file cannot do it, because a comparison does not change it. Every other commit works as before |
+| VT-D-156 | Matching rule version 2: between equal scores of the names of one entry the higher sorted text wins, then the first | ADR-0012; closes VT-R-025. No score changes, and none of the hits measured. Past runs keep version 1 |
+| VT-D-157 | The source has its editions in order, and the oldest one that is not published is offered. The seeder plans from the oldest published version | Changes ADR-0012 and ADR-0015. Edition `2026-12-24` has 246 entries: 6 of `2026-12` removed, 6 changed, 12 added |
+| VT-D-158 | Release `3d2ab1f7620987eb5891abdada7b3f1929c11cdb` is the oldest safe rollback once a comparison was saved. No review is started there of a file that had new hits | `docs/runbooks/release.md`. Run on 2026-12-24 on a database with comparisons. It does not show new hits and accepts `RequestedEarly` for such a file |
+
+| ID | Risk | Mitigation |
+| --- | --- | --- |
+| VT-R-036 | Nobody is told that a list was published and files wait for the comparison | "Reviews" and the message after publishing say it |
+| VT-R-037 | A file that was submitted before a publication is decided with hits of the earlier list, and "Decisions" does not say so | It counts as not compared once it is approved. The page of the file shows the list version of its screening |
+| VT-R-038 | A weak hit needs a whole review to be dismissed | The number of new hits is measured: 2 of the 180 submitted demo files with edition `2026-12-24` |

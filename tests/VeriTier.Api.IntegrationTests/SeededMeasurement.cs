@@ -1,8 +1,14 @@
+using System.Collections.Concurrent;
+using System.Data.Common;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using VeriTier.Adapters.Persistence;
 
 namespace VeriTier.Api.IntegrationTests;
 
@@ -96,6 +102,73 @@ public sealed class SeededMeasurement(PostgresFixture postgres, ITestOutputHelpe
             FROM customer_files AS file JOIN risk_assessments AS assessment ON assessment.customer_file_id = file.id
             WHERE file.status = 'InReview';
             """);
+    }
+
+    /// <summary>
+    /// The numbers of ADR-0021: every submitted file is approved, and all of them are compared with the next edition. "Reviews" sends
+    /// its two requests together, as the page does.
+    /// </summary>
+    [Fact(Explicit = true)]
+    public async Task HundredTimesTheSeededFiles_Comparison_TimesAndLock()
+    {
+        var connection = await postgres.CreateDatabaseAsync();
+        var locks = new LockTimes();
+        await using var factory = new ApiFactory(connection, settings: new() { ["RateLimiting:SignedInPerMinute"] = "1000000" })
+        {
+            ConfigureServices = services => services.ConfigureDbContext<VeriTierDbContext>(options => options.AddInterceptors(locks)),
+        };
+        factory.UseKestrel(0);
+        using var client = factory.CreateClient().WithToken(TestTokens.Create(roles: ["Analyst", "Admin"]));
+        await PublishAsync("2026-12");
+        Assert.Equal(0, await SeedCommand.RunAsync(factory.Services, dryRun: false, TextWriter.Null));
+        await CopySeededFilesAsync(connection);
+        await Database.ExecuteAsync(connection, "UPDATE customer_files SET status = 'Approved', next_review_on = '2028-01-01' WHERE tier IS NOT NULL");
+        await PublishAsync("2026-12-24");
+        await Database.ExecuteAsync(connection, "vacuum analyze");
+        await MeasurePageAsync("before");
+
+        locks.Times.Clear();
+        var requests = new List<double>();
+        var (compared, withNewHits, left) = (0, 0, -1);
+        var started = Stopwatch.GetTimestamp();
+        while (left != 0)
+        {
+            var sent = Stopwatch.GetTimestamp();
+            using var response = await client.PostAsJsonAsync("/api/v1/reviews/screening", new { listNumber = 2 }, _cancellationToken);
+            var answer = await response.Content.ReadFromJsonAsync<JsonElement>(_cancellationToken);
+            requests.Add(Stopwatch.GetElapsedTime(sent).TotalMilliseconds);
+            compared += answer.GetProperty("compared").GetInt32();
+            withNewHits += answer.GetProperty("withNewHits").GetInt32();
+            left = answer.GetProperty("left").GetInt32();
+        }
+
+        output.WriteLine($"whole run: {Stopwatch.GetElapsedTime(started).TotalSeconds:0.0} s, {compared} files, {withNewHits} with new hits");
+        Write("one request", [.. requests]);
+        Write("lock held by one commit", [.. locks.Times]);
+        await Database.ExecuteAsync(connection, "vacuum analyze");
+        await MeasurePageAsync("after");
+        await MeasureAsync("filter of new hits", 200, 1, _ => GetAsync("/api/v1/reviews?status=NewHits"), HttpStatusCode.OK);
+        await MeasureAsync("audit check", 5, 1, _ => client.PostAsync(new Uri("/api/v1/audit/check", UriKind.Relative), null, _cancellationToken), HttpStatusCode.OK);
+        NpgsqlConnection.ClearAllPools();
+
+        Task<HttpResponseMessage> GetAsync(string path) => client.GetAsync(new Uri(path, UriKind.Relative), _cancellationToken);
+        async Task PublishAsync(string edition)
+        {
+            using var published = await client.PostAsJsonAsync("/api/v1/screening-lists", new { edition }, _cancellationToken);
+            Assert.Equal(HttpStatusCode.Created, published.StatusCode);
+        }
+
+        async Task MeasurePageAsync(string when)
+        {
+            await MeasureAsync("warm-up", 30, 1, _ => GetAsync("/api/v1/reviews/screening"), HttpStatusCode.OK);
+            await MeasureAsync($"numbers alone, {when}", 200, 1, _ => GetAsync("/api/v1/reviews/screening"), HttpStatusCode.OK);
+            await MeasureAsync($"Reviews with its numbers, {when}", 200, 1, async _ =>
+            {
+                var list = GetAsync("/api/v1/reviews");
+                using var numbers = await GetAsync("/api/v1/reviews/screening");
+                return await list;
+            }, HttpStatusCode.OK);
+        }
     }
 
     /// <param name="change">SQL for what the api would need years for. After the copies.</param>
@@ -224,7 +297,42 @@ public sealed class SeededMeasurement(PostgresFixture postgres, ITestOutputHelpe
             times[index] = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
             Assert.Equal(expected, response.StatusCode);
         });
+        Write(what, times);
+    }
+
+    private void Write(string what, double[] times)
+    {
         Array.Sort(times);
-        output.WriteLine($"{what}: p50 {times[count / 2]:0.0} ms, p95 {times[count * 95 / 100]:0.0} ms, max {times[^1]:0.0} ms, n {count}");
+        output.WriteLine(
+            $"{what}: p50 {times[times.Length / 2]:0.0} ms, p95 {times[times.Length * 95 / 100]:0.0} ms, max {times[^1]:0.0} ms, n {times.Length}");
+    }
+
+    /// <summary>From the answer of <c>pg_advisory_xact_lock</c> to the end of its transaction.</summary>
+    private sealed class LockTimes : DbCommandInterceptor, IDbTransactionInterceptor
+    {
+        private readonly ConcurrentDictionary<DbConnection, long> _taken = [];
+
+        public ConcurrentBag<double> Times { get; } = [];
+
+        public override ValueTask<int> NonQueryExecutedAsync(
+            DbCommand command, CommandExecutedEventData eventData, int result, CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.Contains("pg_advisory_xact_lock", StringComparison.Ordinal))
+            {
+                _taken[command.Connection!] = Stopwatch.GetTimestamp();
+            }
+
+            return ValueTask.FromResult(result);
+        }
+
+        public Task TransactionCommittedAsync(DbTransaction transaction, TransactionEndEventData eventData, CancellationToken cancellationToken = default)
+        {
+            if (_taken.TryRemove(eventData.Context!.Database.GetDbConnection(), out var taken))
+            {
+                Times.Add(Stopwatch.GetElapsedTime(taken).TotalMilliseconds);
+            }
+
+            return Task.CompletedTask;
+        }
     }
 }

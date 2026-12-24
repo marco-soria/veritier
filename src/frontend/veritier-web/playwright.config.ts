@@ -18,6 +18,8 @@ export default defineConfig({
     { name: 'app', testDir: 'e2e/app', dependencies: ['list'] },
     // The same database after the seed command. No dependency: the list cannot be published again.
     { name: 'seeded', testDir: 'e2e/seeded' },
+    // A database of its own, because these publish the second list. scripts/e2e.ps1 makes it.
+    { name: 'screening', testDir: 'e2e/screening' },
     // The production container with a mocked Entra.
     { name: 'image', testDir: 'e2e/image' },
   ],

@@ -2,10 +2,11 @@ using VeriTier.Domain.Screening;
 
 namespace VeriTier.Application.Screening;
 
-/// <summary>Where the list comes from. It offers one edition at a time.</summary>
+/// <summary>Where the list comes from.</summary>
 public interface IScreeningListSource
 {
-    Task<SourceEdition> GetEditionAsync(CancellationToken cancellationToken);
+    /// <summary>Oldest first, and never empty.</summary>
+    Task<IReadOnlyList<SourceEdition>> GetEditionsAsync(CancellationToken cancellationToken);
 }
 
 /// <summary>Adds whole versions. They are saved by <see cref="IUnitOfWork"/> and never change.</summary>

@@ -19,6 +19,9 @@ public enum ReviewStatus
     Later,
 
     InReview,
+
+    /// <summary>Approved, and a comparison with a newer list found new hits. It says nothing about the date.</summary>
+    NewHits,
 }
 
 /// <summary>As the caller sent it. Null does not filter, and without an order the earliest date comes first.</summary>
@@ -133,13 +136,16 @@ public sealed class GetReviewOptions(IReviewQueries queries, TimeProvider clock)
             return new CustomerFileNotFound();
         }
 
+        // After the facts: a review that started in between gives none, and the command would refuse anyway.
+        var comparison = await queries.GetComparisonAsync(customerFileId, cancellationToken);
         var now = clock.GetUtcNow();
         return new ReviewOptions
         {
-            Option = ReviewRule.Evaluate(facts.Status, facts.Version, facts.NextReviewOn, facts.Version, actor, now),
+            Option = ReviewRule.Evaluate(facts.Status, facts.Version, facts.NextReviewOn, comparison?.Newest?.NewHits.Count ?? 0, facts.Version, actor, now),
             DaysUntilDue = facts.Status == CustomerFileStatus.Approved ? ReviewRule.DaysUntil(facts.NextReviewOn!.Value, now) : null,
             LeavesItToAnotherReviewer = ReviewRule.LeavesItToAnotherReviewer(facts.Tier, facts.HasConfirmedPep, actor),
             Current = facts.Current,
+            Comparison = comparison,
         };
     }
 }
@@ -154,4 +160,7 @@ public sealed class ReviewOptions
     public required bool LeavesItToAnotherReviewer { get; init; }
 
     public required CurrentReview? Current { get; init; }
+
+    /// <summary>Only for an approved file.</summary>
+    public required ListComparison? Comparison { get; init; }
 }

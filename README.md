@@ -12,13 +12,14 @@ trail in the same transaction. An admin publishes versions of a synthetic sancti
 screens it against the active list, scores it with a versioned risk policy and gives it a due-diligence tier, with
 every point, rule and hit stored. A hit or an Enhanced tier opens a review case, which ends dismissed or escalated
 once somebody has said what each hit is. Then a second person approves the file, rejects it or sends it back for
-information. One rule in Domain refuses whoever prepared the file or worked on its case. An approved file has the date of its next review: starting that review sends it through
-submission, screening, scoring and a decision by another person again. An admin checks the whole
+information. One rule in Domain refuses whoever prepared the file or worked on its case. An approved file has the date of its next
+review: starting that review sends it through submission, screening, scoring and a decision by another person again. When
+a new list is published, the approved files are compared with it, and one with new hits needs a review. An admin checks the whole
 trail against the rest of the database, and can keep its last hash outside the system to prove later that nothing
 was removed. Commands create 200 invented customers and open missing cases through the same use cases.
 
 The web app signs in with Entra External ID: analysts and reviewers list, open, create, edit and submit files, work
-on cases, decide and start reviews, everyone signed in finds files, cases, decisions and due reviews by name and filters, and reads the reasons for each
+on cases, decide, compare approved files with a new list and start reviews, everyone signed in finds files, cases, decisions and due reviews by name and filters, and reads the reasons for each
 tier, the lists, the risk policy and the history of each file, and it has a light and a dark theme. Both are in a
 generated Compose file, and every green commit on `main` publishes their tested images and deploys them to
 <https://veritier.marcosoria.dev>.

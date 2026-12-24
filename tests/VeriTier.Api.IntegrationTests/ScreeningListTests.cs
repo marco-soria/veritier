@@ -14,6 +14,7 @@ public sealed class ScreeningListTests(PostgresFixture postgres) : IAsyncLifetim
 {
     private const string Lists = "/api/v1/screening-lists";
     private const string Edition = "2026-12";
+    private const string NextEdition = "2026-12-24";
 
     private readonly CancellationToken _cancellationToken = TestContext.Current.CancellationToken;
     private string _database = null!;
@@ -46,7 +47,10 @@ public sealed class ScreeningListTests(PostgresFixture postgres) : IAsyncLifetim
         Assert.Equal($"[{answer.ToJsonString()}]", (await GetAsync(_admin, Lists)).ToJsonString());
         var page = await GetAsync(_admin, published.Headers.Location!.ToString());
         Assert.Equal(answer.ToJsonString(), page["list"]!.ToJsonString());
-        Assert.True((bool)(await GetAsync(_admin, $"{Lists}/available"))["isPublished"]!);
+        // The next one is offered at once, and the last one stays.
+        var next = await GetAsync(_admin, $"{Lists}/available");
+        Assert.Equal((NextEdition, "2026-12-24", 246, false), ((string?)next["edition"], (string?)next["date"],
+            (int)next["entryCount"]!, (bool)next["isPublished"]!));
         Assert.Equal("ScreeningListPublished:ScreeningListVersion:Published:" + answer["id"], await Database.ScalarAsync<string>(
             _database, "SELECT string_agg(concat_ws(':', action, entity_type, state_before, state_after, entity_id), ',') FROM audit_entries"));
         await AssertChainAsync(1);
@@ -56,7 +60,7 @@ public sealed class ScreeningListTests(PostgresFixture postgres) : IAsyncLifetim
     public async Task Publish_StoredVersion_LoadsAsItWasReleased()
     {
         await AssertStatusAsync(201, PublishAsync());
-        var source = await new EmbeddedScreeningListSource().GetEditionAsync(_cancellationToken);
+        var source = (await new EmbeddedScreeningListSource().GetEditionsAsync(_cancellationToken))[0];
 
         await using var scope = _factory.Services.CreateAsyncScope();
         var list = await scope.ServiceProvider.GetRequiredService<VeriTierDbContext>().ScreeningLists.AsNoTracking()
@@ -72,6 +76,21 @@ public sealed class ScreeningListTests(PostgresFixture postgres) : IAsyncLifetim
         static string Describe(
             string reference, string kind, string name, IEnumerable<string> others, string? date, IEnumerable<string> countries) =>
             $"{reference}|{kind}|{name}|{string.Join(';', others)}|{date}|{string.Join(';', countries)}";
+    }
+
+    [Fact]
+    public async Task Publish_EveryEdition_IsInTheirOrderAndTheLastOneStaysAvailable()
+    {
+        await ProblemAsync(await PublishAsync(NextEdition), HttpStatusCode.Conflict, "edition_changed");
+        await AssertStatusAsync(201, PublishAsync());
+        await AssertStatusAsync(201, PublishAsync(NextEdition));
+
+        var available = await GetAsync(_admin, $"{Lists}/available");
+        Assert.Equal((NextEdition, true), ((string?)available["edition"], (bool)available["isPublished"]!));
+        await ProblemAsync(await PublishAsync(), HttpStatusCode.Conflict, "edition_already_published");
+        await ProblemAsync(await PublishAsync(NextEdition), HttpStatusCode.Conflict, "edition_already_published");
+        Assert.Equal([2, 1], (await GetAsync(_admin, Lists)).AsArray().Select(list => (int)list!["number"]!));
+        await AssertRowsAsync(lists: 2, entries: 486, audit: 2);
     }
 
     [Theory]

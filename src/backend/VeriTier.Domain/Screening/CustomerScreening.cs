@@ -18,7 +18,7 @@ public sealed class ScreeningHit
 
     public required ScreeningEntryKind Kind { get; init; }
 
-    /// <summary>The name of the entry with the highest score.</summary>
+    /// <summary>The name of the entry with the highest score, and among those the highest sorted text.</summary>
     public required PersonName MatchedName { get; init; }
 
     /// <summary>0 for the entry's main name, then its other names from 1 on.</summary>
@@ -75,11 +75,12 @@ public static class CustomerScreening
 
     private static ScreeningHit Compare(PersonalDetails customer, NormalizedName name, ScreeningEntry entry)
     {
-        // MaxBy keeps the first of equal scores, so the main name wins a tie.
+        // Between equal scores the higher sorted text wins: an equal name must not lose to one that only has a part more
+        // (VT-R-025). MaxBy keeps the first of what is still equal, so then the main name wins.
         var (matched, index, score) = entry.OtherNames.Prepend(entry.Name)
             .Select((candidate, index) => (
                 Name: candidate, Index: index, Score: NameMatching.Compare(name, NormalizedName.From(candidate.Value))))
-            .MaxBy(candidate => candidate.Score.Value);
+            .MaxBy(candidate => (candidate.Score.Value, candidate.Score.SortedText));
         return new ScreeningHit
         {
             Reference = entry.Reference,
