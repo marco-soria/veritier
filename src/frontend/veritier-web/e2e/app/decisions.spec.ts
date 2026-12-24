@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import {
   check,
   findInList,
@@ -104,7 +104,10 @@ test('a file goes back, is corrected, submitted again and approved', async ({ pa
   await decide(page, 'Request information', 'Identity details');
   await confirm(page, 'Yes, send it back');
   await expect(page.getByText('You sent the file back to be corrected.')).toBeFocused();
-  await expect(page.getByText('More information was requested: identity details.')).toBeVisible();
+  const message = page.getByText('More information was requested: identity details.');
+  await expect(message).toBeVisible();
+  const top = async (target: Locator) => (await target.boundingBox())?.y ?? NaN;
+  expect(await top(message)).toBeLessThan(await top(page.getByRole('link', { name: 'Edit' })));
   await check(page);
 
   // The second analyst corrects it. The names stay, so there is a second case.
@@ -131,7 +134,10 @@ test('a file goes back, is corrected, submitted again and approved', async ({ pa
   await finishCase(request, address?.split('/').at(-1) ?? '', 'Unclear');
   await signInAs(page, 'Reviewer', `/customer-files/${fileId}`);
   await decision(page).getByRole('radio', { name: 'Approve' }).check();
-  await page.getByRole('checkbox', { name: /marked as unclear are other people/ }).check();
+  await expect(page.getByText('What the case found')).toBeVisible();
+  await page
+    .getByRole('checkbox', { name: 'I state that PEP-0004 and PEP-0067, marked as unclear, are other people.' })
+    .check();
   await decide(page, 'Approve');
   await confirm(page, 'Yes, approve it');
   await expect(page.getByText('You approved the file.')).toBeFocused();
@@ -144,6 +150,7 @@ test('a guest reads why there is no decision yet', async ({ page, request }) => 
   await signInAs(page, 'Guest', `/customer-files/${fileId}`);
 
   await expect(page.getByText(/Your account can only read/)).toBeVisible();
+  await expect(page.getByText(/^PEP-0004, politically exposed person: Another person/)).toBeVisible();
   await expect(decision(page)).toHaveCount(0);
   await check(page);
 });

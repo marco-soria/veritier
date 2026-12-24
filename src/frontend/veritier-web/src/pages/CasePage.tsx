@@ -5,6 +5,7 @@ import { getCase, type ReviewCase } from '../api/cases.ts';
 import type { GetAccessToken } from '../api/client.ts';
 import { useLoad } from '../api/useLoad.ts';
 import { Comparison } from '../cases/Comparison.tsx';
+import { Finding } from '../cases/Finding.tsx';
 import { FinishCase } from '../cases/FinishCase.tsx';
 import { StartCase } from '../cases/StartCase.tsx';
 import { hitsInWords } from '../cases/words.ts';
@@ -80,10 +81,7 @@ function Detail({ id }: { id: string }) {
                   <Comparison customer={reviewCase.customer} hit={hit} />
                   {hit.finding !== null && (
                     <p>
-                      Finding: <strong>{labelFor('hitFinding', hit.finding)}</strong>
-                      {hit.reason !== null &&
-                        `, because of a ${labelFor('falsePositiveReason', hit.reason).toLowerCase()}`}
-                      .
+                      Finding: <Finding hit={hit} />
                     </p>
                   )}
                 </div>

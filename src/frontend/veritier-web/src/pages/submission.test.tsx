@@ -156,6 +156,7 @@ describe('the explanation', () => {
       noCase(),
       new Response(null, { status: 500 }),
       ...decisionAnswers(),
+      noCase(),
       Response.json(assessment),
     );
     renderApp(`/customer-files/${fileId}`, signedIn);

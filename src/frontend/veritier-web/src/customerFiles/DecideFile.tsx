@@ -18,6 +18,8 @@ type Failure = ApiFailure | DecideFailure | { kind: 'incomplete'; missing: strin
 interface DecideFileProps {
   file: CustomerFile;
   options: DecisionOption[];
+  /** The references that the statement covers. */
+  unclear: string[];
   onDecided: (file: CustomerFile) => void;
   onLoadCurrent: () => void;
 }
@@ -26,7 +28,7 @@ interface DecideFileProps {
  * The decisions that the api says are possible, with the reasons and the statement that it asks for. The controls keep
  * their own values, so a failure leaves them as they are, and they are locked during the second step.
  */
-export function DecideFile({ file, options, onDecided, onLoadCurrent }: DecideFileProps) {
+export function DecideFile({ file, options, unclear, onDecided, onLoadCurrent }: DecideFileProps) {
   const { getAccessToken } = useAuthSession();
   const [kind, setKind] = useState('');
   const [reason, setReason] = useState('');
@@ -115,7 +117,7 @@ export function DecideFile({ file, options, onDecided, onLoadCurrent }: DecideFi
               autoComplete="off"
               className="size-5 shrink-0 accent-accent"
             />
-            I state that the hits marked as unclear are other people.
+            {statementAbout(unclear)}
           </label>
         )}
       </fieldset>
@@ -143,6 +145,11 @@ const textOf = (form: FormData, name: string) => {
   const value = form.get(name);
   return typeof value === 'string' ? value : '';
 };
+
+const listed = new Intl.ListFormat('en');
+
+const statementAbout = (references: string[]) =>
+  `I state that ${listed.format(references)}, marked as unclear, ${references.length === 1 ? 'is another person' : 'are other people'}.`;
 
 const confirms = new Map([
   ['Approve', 'Yes, approve it'],

@@ -12,7 +12,10 @@ import {
   possibleDecisions,
   refusedDecisions,
   renderApp,
+  reviewCase,
+  reviewCaseItem,
   sentBody,
+  startedCase,
   submittedFile,
   waitingFile,
 } from '../testSupport.tsx';
@@ -20,8 +23,8 @@ import {
 const signedIn = { state: 'signedIn' } as const;
 const problem = (status: number, body: object) => Response.json(body, { status });
 
-/** The requests before a decision: access, file, case, assessment, options and decisions. */
-const loads = 6;
+/** The requests before a decision: access, file, case, assessment, options, decisions and the case again. */
+const loads = 7;
 
 async function openFile(
   options: object[],
@@ -29,7 +32,8 @@ async function openFile(
     file = submittedFile,
     items = [],
     roles = ['Reviewer'],
-  }: { file?: object; items?: object[]; roles?: string[] } = {},
+    cases = file === submittedFile ? [noCase()] : [],
+  }: { file?: object; items?: object[]; roles?: string[]; cases?: Response[] } = {},
   ...responses: Parameters<typeof answers>
 ) {
   const fetchMock = answers(
@@ -38,6 +42,7 @@ async function openFile(
     noCase(),
     Response.json(assessment),
     ...decisionAnswers(options, items),
+    ...cases,
     ...responses,
   );
   renderApp(`/customer-files/${fileId}`, signedIn);
@@ -53,6 +58,26 @@ async function openFile(
   return { fetchMock, section: within(section) };
 }
 
+/** The answers for a finished case with these findings. */
+const finishedCase = (...findings: [reference: string, kind: string, finding: string, reason?: string][]) => [
+  Response.json({ ...reviewCaseItem, status: 'Escalated' }),
+  Response.json({
+    ...startedCase,
+    status: 'Escalated',
+    finishedAt: '2026-12-23T12:00:00+00:00',
+    hits: findings.map(([reference, kind, finding, reason = null]) => ({
+      ...reviewCase.hits[0],
+      reference,
+      kind,
+      finding,
+      reason,
+    })),
+  }),
+];
+
+const expectBefore = (one: Element, other: Element) => {
+  expect(one.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+};
 const choose = (name: string) => userEvent.click(screen.getByRole('radio', { name }));
 const decide = () => userEvent.click(screen.getByRole('button', { name: 'Decide' }));
 const after = (change: object, items: object[]) => [
@@ -129,22 +154,38 @@ describe('deciding', () => {
     expect(fetchMock).toHaveBeenCalledTimes(loads);
   });
 
+  it('names one entry in the statement', async () => {
+    await openFile([{ ...possibleDecisions[0], needsStatement: true }], {
+      cases: finishedCase(['PEP-0004', 'Pep', 'Unclear'], ['SAN-0001', 'Sanctions', 'FalsePositive', 'DifferentName']),
+    });
+    await choose('Approve');
+
+    expect(
+      screen.getByRole('checkbox', { name: 'I state that PEP-0004, marked as unclear, is another person.' }),
+    ).toBeVisible();
+  });
+
   it('needs the statement when the api asks for it', async () => {
     const [approve, ...others] = possibleDecisions;
     const { fetchMock } = await openFile(
       [{ ...approve, needsStatement: true }, ...others],
-      {},
+      { cases: finishedCase(['PEP-0004', 'Pep', 'Unclear'], ['PEP-0067', 'Pep', 'Unclear']) },
       ...after({ status: 'Approved' }, [{ ...pastDecision, kind: 'Approve', reason: null, statement: true }]),
     );
     await choose('Approve');
     await decide();
     expect(await screen.findByText('Confirm the statement about the unclear hits first.')).toBeVisible();
-    await userEvent.click(screen.getByRole('checkbox', { name: /marked as unclear are other people/ }));
+    await userEvent.click(
+      screen.getByRole('checkbox', {
+        name: 'I state that PEP-0004 and PEP-0067, marked as unclear, are other people.',
+      }),
+    );
     await decide();
     await userEvent.click(screen.getByRole('button', { name: 'Yes, approve it' }));
 
     expect(await screen.findByText(/^With the statement that the unclear hits/)).toBeVisible();
-    expect(sentBody(fetchMock, loads)).toEqual({ version: 4, kind: 'Approve', statement: true });
+    // One request more: the case itself.
+    expect(sentBody(fetchMock, loads + 1)).toEqual({ version: 4, kind: 'Approve', statement: true });
   });
 
   it('sends the file back, and then offers to correct it', async () => {
@@ -158,9 +199,9 @@ describe('deciding', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Yes, send it back' }));
 
     expect(await screen.findByText('You sent the file back to be corrected.')).toHaveFocus();
-    expect(await screen.findByText('More information was requested: identity details.')).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Edit' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Submit again' })).toBeVisible();
+    const message = await screen.findByText('More information was requested: identity details.');
+    expectBefore(message, screen.getByRole('link', { name: 'Edit' }));
+    expectBefore(message, screen.getByRole('button', { name: 'Submit again' }));
     expect(screen.getByText(/This is the tier of the earlier submission/)).toBeVisible();
   });
 
@@ -249,14 +290,17 @@ describe('not deciding', () => {
   });
 
   it('shows a guest what was asked for, without an action', async () => {
-    await openFile(refusedDecisions('not_submitted'), {
+    const { section } = await openFile(refusedDecisions('not_submitted'), {
       file: { ...submittedFile, status: 'InformationRequested' },
       items: [pastDecision, { ...pastDecision, reason: 'Document', decidedAt: '2026-12-22T12:00:00+00:00' }],
       roles: [],
     });
 
-    expect(screen.getByText('More information was requested: identity details.')).toBeVisible();
-    expect(screen.getAllByText('Information requested', { selector: 'strong' })).toHaveLength(2);
+    // Once, at the top. The section only has the list.
+    const message = screen.getByText('More information was requested: identity details.');
+    expectBefore(message, screen.getByRole('heading', { name: 'Review case' }));
+    expect(section.queryByText(/^More information/)).not.toBeInTheDocument();
+    expect(section.getAllByText('Information requested', { selector: 'strong' })).toHaveLength(2);
     expect(screen.queryByRole('link', { name: 'Edit' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Submit again' })).not.toBeInTheDocument();
   });
@@ -269,13 +313,67 @@ describe('not deciding', () => {
       Response.json(assessment),
       new Response(null, { status: 500 }),
       Response.json({ items: [] }),
+      noCase(),
       ...decisionAnswers(),
+      noCase(),
     );
     renderApp(`/customer-files/${fileId}`, signedIn);
 
     expect(await screen.findByText('The decision could not be loaded.')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText(/can only read/)).toBeVisible();
+  });
+});
+
+describe('what the case found', () => {
+  it('is a list for everybody, with what needs attention first', async () => {
+    const { section } = await openFile(refusedDecisions('read_only'), {
+      roles: [],
+      cases: finishedCase(
+        ['PEP-0001', 'Pep', 'FalsePositive', 'DifferentDateOfBirth'],
+        ['SAN-0002', 'Sanctions', 'ConfirmedMatch'],
+        ['PEP-0003', 'Pep', 'Unclear'],
+      ),
+    });
+
+    expect(section.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'PEP-0003, politically exposed person: Unclear.',
+      'SAN-0002, sanctions: The same person (confirmed match).',
+      'PEP-0001, politically exposed person: Another person (false positive), because of a different date of birth.',
+    ]);
+    expectBefore(section.getByText('What the case found'), section.getByText(/can only read/));
+  });
+
+  it('is above the form', async () => {
+    const { section } = await openFile(possibleDecisions, { cases: finishedCase(['PEP-0003', 'Pep', 'Unclear']) });
+
+    expectBefore(section.getByRole('listitem'), section.getByRole('form', { name: 'Decision' }));
+  });
+
+  it('is said when the case had no hits', async () => {
+    const { section } = await openFile(possibleDecisions, { cases: finishedCase() });
+
+    expect(section.getByText(/It had no hits/)).toBeVisible();
+    expect(section.queryByRole('list')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['without a case', () => [noCase()]],
+    ['with an open case', () => [Response.json(reviewCaseItem), Response.json(reviewCase)]],
+  ])('is not there for a file %s', async (_, cases) => {
+    const { section } = await openFile(refusedDecisions('read_only'), { cases: cases() });
+
+    expect(section.queryByText(/What the case found|no hits/)).not.toBeInTheDocument();
+    expect(section.queryByRole('list')).not.toBeInTheDocument();
+  });
+
+  it('has to be loaded before anybody decides', async () => {
+    const { section } = await openFile(possibleDecisions, {
+      cases: [Response.json(reviewCaseItem), new Response(null, { status: 500 })],
+    });
+
+    expect(section.getByText('The decision could not be loaded.')).toBeVisible();
+    expect(section.queryByRole('radio')).not.toBeInTheDocument();
   });
 });
 

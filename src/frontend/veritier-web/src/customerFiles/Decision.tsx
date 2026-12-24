@@ -1,8 +1,8 @@
-import { useCallback } from 'react';
-import type { GetAccessToken } from '../api/client.ts';
+import type { ReviewCaseHit } from '../api/cases.ts';
+import type { ApiFailure } from '../api/client.ts';
 import type { CustomerFile } from '../api/customerFiles.ts';
-import { getDecisionOptions, listDecisions, type DecisionOption, type PastDecision } from '../api/decisions.ts';
-import { useLoad } from '../api/useLoad.ts';
+import type { DecisionOption, PastDecision } from '../api/decisions.ts';
+import { Finding } from '../cases/Finding.tsx';
 import { LoadStatus } from '../components/LoadStatus.tsx';
 import { Time } from '../components/Time.tsx';
 import { Message } from '../components/ui/Message.tsx';
@@ -10,55 +10,48 @@ import { formatDate } from './dates.ts';
 import { DecideFile } from './DecideFile.tsx';
 import { refusalInWords, stateAfter } from './decisionWords.ts';
 import { labelFor } from './labels.ts';
+import type { DecisionFacts } from './useDecisionFacts.ts';
 
 interface DecisionProps {
   file: CustomerFile;
+  /** Null while loading. */
+  facts: DecisionFacts | ApiFailure | null;
+  onRetry: () => void;
   onDecided: (file: CustomerFile) => void;
   onLoadCurrent: () => void;
 }
 
-/** What the user can decide, or why not, and what was decided before. Give it a key: it loads once for a version. */
-export function Decision({ file, onDecided, onLoadCurrent }: DecisionProps) {
-  const load = useCallback(
-    async (getAccessToken: GetAccessToken, signal: AbortSignal) => {
-      const [options, decisions] = await Promise.all([
-        getDecisionOptions(file.id, getAccessToken, signal),
-        listDecisions(file.id, getAccessToken, signal),
-      ]);
-      if (options.kind !== 'ok') {
-        return options;
-      }
-
-      return decisions.kind === 'ok'
-        ? { kind: 'ok' as const, options: options.value, decisions: decisions.value }
-        : decisions;
-    },
-    [file.id],
-  );
-  const [result, reload] = useLoad(load);
-
+/** What was found, what the user can decide or why not, and what was decided before. */
+export function Decision({ file, facts, onRetry, onDecided, onLoadCurrent }: DecisionProps) {
   return (
     <section className="space-y-4">
       <h2>Decision</h2>
       <LoadStatus
-        result={result?.kind === 'notFound' ? { kind: 'error' } : result}
+        result={facts}
         loading="Loading the decision…"
         error="The decision could not be loaded."
-        onRetry={reload}
+        onRetry={onRetry}
       />
-      {result?.kind === 'ok' && (
+      {facts?.kind === 'ok' && (
         <>
           {file.status === 'Submitted' ? (
             <>
-              {reasonsWhyNot(result.options).map((reason) => (
+              {facts.hits && <Findings hits={facts.hits} />}
+              {reasonsWhyNot(facts.options).map((reason) => (
                 <p key={reason}>{reason}</p>
               ))}
-              <DecideFile file={file} options={result.options} onDecided={onDecided} onLoadCurrent={onLoadCurrent} />
+              <DecideFile
+                file={file}
+                options={facts.options}
+                unclear={(facts.hits ?? []).filter(({ finding }) => finding === 'Unclear').map((hit) => hit.reference)}
+                onDecided={onDecided}
+                onLoadCurrent={onLoadCurrent}
+              />
             </>
           ) : (
-            <StateInWords file={file} newest={result.decisions[0]} />
+            <StateInWords file={file} />
           )}
-          {result.decisions.length > 0 && <PastDecisions decisions={result.decisions} />}
+          {facts.decisions.length > 0 && <PastDecisions decisions={facts.decisions} />}
         </>
       )}
     </section>
@@ -70,18 +63,49 @@ const reasonsWhyNot = (options: DecisionOption[]) => [
   ...new Set(options.flatMap(({ refusal }) => (refusal === null ? [] : [refusalInWords(refusal)]))),
 ];
 
-function StateInWords({ file, newest }: { file: CustomerFile; newest: PastDecision | undefined }) {
+/** What needs the most attention first. A finding of a newer release comes before all. */
+const attention = ['Unclear', 'ConfirmedMatch', 'FalsePositive'];
+
+function Findings({ hits }: { hits: ReviewCaseHit[] }) {
+  if (hits.length === 0) {
+    return <p>The case is finished. It had no hits to say anything about.</p>;
+  }
+
+  const position = ({ finding }: ReviewCaseHit) => attention.indexOf(finding ?? '');
+  return (
+    <>
+      <h3 className="font-semibold">What the case found</h3>
+      <ul className="divide-y divide-line border-y border-line">
+        {hits
+          .toSorted((one, other) => position(one) - position(other))
+          .map((hit) => (
+            <li key={hit.reference} className="py-3">
+              <p>
+                {hit.reference}, {labelFor('screeningEntryKind', hit.kind).toLowerCase()}: <Finding hit={hit} />
+              </p>
+            </li>
+          ))}
+      </ul>
+    </>
+  );
+}
+
+/** Stands before "Edit" and "Submit again". The reason arrives with the decisions. */
+export function InformationRequested({ facts }: Pick<DecisionProps, 'facts'>) {
+  const reason = facts?.kind === 'ok' ? facts.decisions[0]?.reason : null;
+  return (
+    <Message>
+      <p className="font-semibold">
+        More information was requested{reason != null && `: ${labelFor('decisionReason', reason).toLowerCase()}`}.
+      </p>
+      <p>An analyst or a reviewer corrects the file and submits it again. Until then nobody can decide on it.</p>
+    </Message>
+  );
+}
+
+/** A request for information is at the top of the page. */
+function StateInWords({ file }: { file: CustomerFile }) {
   switch (file.status) {
-    case 'InformationRequested':
-      return (
-        <Message>
-          <p className="font-semibold">
-            More information was requested
-            {newest?.reason != null && `: ${labelFor('decisionReason', newest.reason).toLowerCase()}`}.
-          </p>
-          <p>An analyst or a reviewer corrects the file and submits it again. Until then nobody can decide on it.</p>
-        </Message>
-      );
     case 'Approved':
       return (
         <p>

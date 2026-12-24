@@ -9,16 +9,22 @@ import { buttonClass } from '../components/ui/Button.tsx';
 import { LoadStatus } from '../components/LoadStatus.tsx';
 import { Message } from '../components/ui/Message.tsx';
 import { Time } from '../components/Time.tsx';
-import { Decision } from '../customerFiles/Decision.tsx';
+import { Decision, InformationRequested } from '../customerFiles/Decision.tsx';
 import { Explanation } from '../customerFiles/Explanation.tsx';
 import { SubmitFile } from '../customerFiles/SubmitFile.tsx';
 import { formatDate } from '../customerFiles/dates.ts';
 import { countryName, labelFor } from '../customerFiles/labels.ts';
+import { useDecisionFacts } from '../customerFiles/useDecisionFacts.ts';
 import { PageHeading } from '../layout/PageHeading.tsx';
 
 export function CustomerFilePage() {
   const { id = '' } = useParams();
   return <Detail key={id} id={id} />;
+}
+
+interface Change {
+  file: CustomerFile;
+  isDecision: boolean;
 }
 
 function Detail({ id }: { id: string }) {
@@ -28,9 +34,8 @@ function Detail({ id }: { id: string }) {
   );
   const [result, reload] = useLoad(load);
   const isSaved = useSavedNotice();
-  const canPrepare = canPrepareFiles(useMyAccess());
   // The answer of the user's own step replaces what was loaded.
-  const [changed, setChanged] = useState<{ file: CustomerFile; isDecision: boolean } | null>(null);
+  const [changed, setChanged] = useState<Change | null>(null);
 
   if (result?.kind === 'notFound') {
     return <FileNotFound />;
@@ -52,53 +57,78 @@ function Detail({ id }: { id: string }) {
       />
       <div role="status">{file && isSaved && !changed && <Message>The file was saved.</Message>}</div>
       {file && (
-        <>
-          {canPrepare && isEditable(file) && (
-            <div className="space-y-4">
-              <p>
-                <Link to={`/customer-files/${file.id}/edit`} className={buttonClass('secondary')}>
-                  Edit
-                </Link>
-              </p>
-              <SubmitFile
-                file={file}
-                onSubmitted={(next) => {
-                  setChanged({ file: next, isDecision: false });
-                }}
-                onLoadCurrent={loadCurrent}
-              />
-            </div>
-          )}
-          {changed && <ChangedNotice key={file.version} {...changed} />}
-          {file.status !== 'Draft' && <CaseOfFile key={`case ${file.version.toString()}`} fileId={file.id} />}
-          {file.tier !== null && file.points !== null && (
-            <section className="space-y-4">
-              <h2>Due-diligence tier</h2>
-              <p className="text-xl font-bold">
-                {labelFor('dueDiligenceTier', file.tier)}, {file.points} points
-              </p>
-              {file.status === 'InformationRequested' && (
-                <p>This is the tier of the earlier submission. Submitting the file again calculates it again.</p>
-              )}
-              <Explanation key={file.version} fileId={file.id} />
-            </section>
-          )}
-          {file.status !== 'Draft' && (
-            <Decision
-              key={`decision ${file.version.toString()}`}
-              file={file}
-              onDecided={(next) => {
-                setChanged({ file: next, isDecision: true });
-              }}
-              onLoadCurrent={loadCurrent}
-            />
-          )}
-          <Fields file={file} />
-        </>
+        // Another version has another case, explanation and decision.
+        <Loaded
+          key={file.version}
+          file={file}
+          notice={changed && <ChangedNotice {...changed} />}
+          onChanged={setChanged}
+          onLoadCurrent={loadCurrent}
+        />
       )}
       <p>
         <Link to="/customer-files">All customer files</Link>
       </p>
+    </>
+  );
+}
+
+interface LoadedProps {
+  file: CustomerFile;
+  notice: ReactNode;
+  onChanged: (change: Change) => void;
+  onLoadCurrent: () => void;
+}
+
+function Loaded({ file, notice, onChanged, onLoadCurrent }: LoadedProps) {
+  const canPrepare = canPrepareFiles(useMyAccess());
+  const [facts, reloadFacts] = useDecisionFacts(file);
+
+  return (
+    <>
+      {notice}
+      {file.status === 'InformationRequested' && <InformationRequested facts={facts} />}
+      {canPrepare && isEditable(file) && (
+        <div className="space-y-4">
+          <p>
+            <Link to={`/customer-files/${file.id}/edit`} className={buttonClass('secondary')}>
+              Edit
+            </Link>
+          </p>
+          <SubmitFile
+            file={file}
+            onSubmitted={(next) => {
+              onChanged({ file: next, isDecision: false });
+            }}
+            onLoadCurrent={onLoadCurrent}
+          />
+        </div>
+      )}
+      {file.status !== 'Draft' && <CaseOfFile fileId={file.id} />}
+      {file.tier !== null && file.points !== null && (
+        <section className="space-y-4">
+          <h2>Due-diligence tier</h2>
+          <p className="text-xl font-bold">
+            {labelFor('dueDiligenceTier', file.tier)}, {file.points} points
+          </p>
+          {file.status === 'InformationRequested' && (
+            <p>This is the tier of the earlier submission. Submitting the file again calculates it again.</p>
+          )}
+          <Explanation fileId={file.id} />
+        </section>
+      )}
+      {file.status !== 'Draft' && (
+        <Decision
+          file={file}
+          facts={facts}
+          onRetry={reloadFacts}
+          onDecided={(next) => {
+            onChanged({ file: next, isDecision: true });
+          }}
+          onLoadCurrent={onLoadCurrent}
+        />
+      )}
+      <Fields file={file} />
     </>
   );
 }
@@ -110,7 +140,7 @@ const decided = new Map([
 ]);
 
 /** The buttons that had the focus are gone. */
-function ChangedNotice({ file, isDecision }: { file: CustomerFile; isDecision: boolean }) {
+function ChangedNotice({ file, isDecision }: Change) {
   const message = useRef<HTMLDivElement>(null);
   useEffect(() => {
     message.current?.focus();
