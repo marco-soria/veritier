@@ -6,6 +6,7 @@ import { getCustomerFile, isEditable, type CustomerFile } from '../api/customerF
 import { useLoad } from '../api/useLoad.ts';
 import { History } from '../audit/History.tsx';
 import { CaseOfFile } from '../cases/CaseOfFile.tsx';
+import { useCaseOfFile } from '../cases/useCaseOfFile.ts';
 import { buttonClass } from '../components/ui/Button.tsx';
 import { LoadStatus } from '../components/LoadStatus.tsx';
 import { Message } from '../components/ui/Message.tsx';
@@ -26,6 +27,8 @@ export function CustomerFilePage() {
 interface Change {
   file: CustomerFile;
   isDecision: boolean;
+  /** The version whose case and explanation the page shows. A decision changes neither of them. */
+  shownVersion: number;
 }
 
 function Detail({ id }: { id: string }) {
@@ -58,12 +61,18 @@ function Detail({ id }: { id: string }) {
       />
       <div role="status">{file && isSaved && !changed && <Message>The file was saved.</Message>}</div>
       {file && (
-        // Another version has another case, explanation and decision.
+        // Another submission has another case and explanation.
         <Loaded
-          key={file.version}
+          key={changed?.shownVersion ?? file.version}
           file={file}
-          notice={changed && <ChangedNotice {...changed} />}
-          onChanged={setChanged}
+          notice={changed && <ChangedNotice file={changed.file} isDecision={changed.isDecision} />}
+          onChanged={(next, isDecision) => {
+            setChanged({
+              file: next,
+              isDecision,
+              shownVersion: isDecision ? (changed?.shownVersion ?? file.version) : next.version,
+            });
+          }}
           onLoadCurrent={loadCurrent}
         />
       )}
@@ -77,13 +86,15 @@ function Detail({ id }: { id: string }) {
 interface LoadedProps {
   file: CustomerFile;
   notice: ReactNode;
-  onChanged: (change: Change) => void;
+  onChanged: (file: CustomerFile, isDecision: boolean) => void;
   onLoadCurrent: () => void;
 }
 
 function Loaded({ file, notice, onChanged, onLoadCurrent }: LoadedProps) {
   const canPrepare = canPrepareFiles(useMyAccess());
-  const [facts, reloadFacts] = useDecisionFacts(file);
+  const reviewCase = useCaseOfFile(file);
+  const [caseFacts, reloadCase] = reviewCase;
+  const [facts, reloadFacts] = useDecisionFacts(file, reviewCase);
 
   return (
     <>
@@ -99,13 +110,13 @@ function Loaded({ file, notice, onChanged, onLoadCurrent }: LoadedProps) {
           <SubmitFile
             file={file}
             onSubmitted={(next) => {
-              onChanged({ file: next, isDecision: false });
+              onChanged(next, false);
             }}
             onLoadCurrent={onLoadCurrent}
           />
         </div>
       )}
-      {file.status !== 'Draft' && <CaseOfFile fileId={file.id} />}
+      {file.status !== 'Draft' && <CaseOfFile result={caseFacts} onRetry={reloadCase} />}
       {file.tier !== null && file.points !== null && (
         <section className="space-y-4">
           <h2>Due-diligence tier</h2>
@@ -124,13 +135,13 @@ function Loaded({ file, notice, onChanged, onLoadCurrent }: LoadedProps) {
           facts={facts}
           onRetry={reloadFacts}
           onDecided={(next) => {
-            onChanged({ file: next, isDecision: true });
+            onChanged(next, true);
           }}
           onLoadCurrent={onLoadCurrent}
         />
       )}
       <Fields file={file} />
-      <History fileId={file.id} />
+      <History key={file.version} fileId={file.id} />
     </>
   );
 }
@@ -142,7 +153,7 @@ const decided = new Map([
 ]);
 
 /** The buttons that had the focus are gone. */
-function ChangedNotice({ file, isDecision }: Change) {
+function ChangedNotice({ file, isDecision }: Pick<Change, 'file' | 'isDecision'>) {
   const message = useRef<HTMLDivElement>(null);
   useEffect(() => {
     message.current?.focus();

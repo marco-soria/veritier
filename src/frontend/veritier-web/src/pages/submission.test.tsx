@@ -30,7 +30,7 @@ const confirm = () => userEvent.click(screen.getByRole('button', { name: 'Yes, s
 
 describe('submitting', () => {
   it('takes two steps, says that nobody can undo it, and shows the tier', async () => {
-    const { fetchMock, question } = await openDraft(Response.json(submittedFile), noCase(), Response.json(assessment));
+    const { fetchMock, question } = await openDraft(Response.json(submittedFile), Response.json(assessment), noCase());
     expect(question).toHaveFocus();
     expect(question).toHaveTextContent(
       'nobody can edit it or withdraw it, unless the decision is to request information.',
@@ -86,8 +86,8 @@ describe('submitting', () => {
     await openDraft(
       Response.json({ code }, { status: 409 }),
       Response.json(submittedFile),
-      noCase(),
       Response.json(assessment),
+      noCase(),
     );
     await confirm();
     await userEvent.click(await screen.findByRole('button', { name: 'Load the current version' }));
@@ -107,7 +107,7 @@ describe('submitting', () => {
 
 describe('the explanation', () => {
   const open = async (body: object) => {
-    answers(accessOf(), Response.json(submittedFile), noCase(), Response.json(body));
+    answers(accessOf(), Response.json(submittedFile), Response.json(body), noCase());
     renderApp(`/customer-files/${fileId}`, signedIn);
     return within(await screen.findByRole('table', { name: 'Points by factor' }));
   };
@@ -154,10 +154,9 @@ describe('the explanation', () => {
     answers(
       accessOf(),
       Response.json(submittedFile),
-      noCase(),
       new Response(null, { status: 500 }),
-      ...decisionAnswers(),
       noCase(),
+      ...decisionAnswers(),
       Response.json(assessment),
     );
     renderApp(`/customer-files/${fileId}`, signedIn);
@@ -196,7 +195,7 @@ it('the policy page shows bands, rules, factors and countries, marked as demo va
 
 describe('the case of a submitted file', () => {
   it('has its state in words and a link', async () => {
-    answers(accessOf(), Response.json(submittedFile), Response.json(reviewCaseItem), Response.json(assessment));
+    answers(accessOf(), Response.json(submittedFile), Response.json(assessment), Response.json(reviewCaseItem));
     renderApp(`/customer-files/${fileId}`, signedIn);
 
     const link = await screen.findByRole('link', { name: 'Open the case page' });
@@ -205,10 +204,10 @@ describe('the case of a submitted file', () => {
   });
 
   it('is said to be missing, and a draft does not mention it', async () => {
-    const fetchMock = answers(accessOf(), Response.json(submittedFile), noCase(), Response.json(assessment));
+    const fetchMock = answers(accessOf(), Response.json(submittedFile), Response.json(assessment), noCase());
     renderApp(`/customer-files/${fileId}`, signedIn);
     expect(await screen.findByText('This file has no case.')).toBeVisible();
-    expect(fetchMock.mock.calls[2]?.[0]).toBe(`/api/v1/customer-files/${fileId}/case`);
+    expect(fetchMock.mock.calls[3]?.[0]).toBe(`/api/v1/customer-files/${fileId}/case`);
 
     cleanup();
     answers(accessOf(), Response.json(customerFile));

@@ -4,7 +4,9 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   accessOf,
   answers,
+  answersWithHistory,
   assessment,
+  auditEntry,
   decisionAnswers,
   fileId,
   listPage,
@@ -24,8 +26,8 @@ import {
 const signedIn = { state: 'signedIn' } as const;
 const problem = (status: number, body: object) => Response.json(body, { status });
 
-/** The requests before a decision: access, file, case, assessment, options, decisions and the case again. */
-const loads = 7;
+/** The requests before a decision: access, file, assessment, case, options and decisions. The history is not counted. */
+const loads = 6;
 
 async function openFile(
   options: object[],
@@ -33,17 +35,17 @@ async function openFile(
     file = submittedFile,
     items = [],
     roles = ['Reviewer'],
-    cases = file === submittedFile ? [noCase()] : [],
+    cases: [caseItem, ...caseDetail] = [],
   }: { file?: object; items?: object[]; roles?: string[]; cases?: Response[] } = {},
   ...responses: Parameters<typeof answers>
 ) {
   const fetchMock = answers(
     accessOf(...roles),
     Response.json(file),
-    noCase(),
     Response.json(assessment),
+    caseItem ?? noCase(),
     ...decisionAnswers(options, items),
-    ...cases,
+    ...caseDetail,
     ...responses,
   );
   renderApp(`/customer-files/${fileId}`, signedIn);
@@ -81,10 +83,10 @@ const expectBefore = (one: Element, other: Element) => {
 };
 const choose = (name: string) => userEvent.click(screen.getByRole('radio', { name }));
 const decide = () => userEvent.click(screen.getByRole('button', { name: 'Decide' }));
+const changedFile = (change: object) => Response.json({ ...submittedFile, version: 5, ...change });
+/** The case and the assessment are not asked for again. */
 const after = (change: object, items: object[]) => [
-  Response.json({ ...submittedFile, version: 5, ...change }),
-  noCase(),
-  Response.json(assessment),
+  changedFile(change),
   ...decisionAnswers(refusedDecisions('not_submitted'), items),
 ];
 
@@ -243,7 +245,12 @@ describe('deciding', () => {
       possibleDecisions,
       {},
       problem(409, { code: 'stale_version' }),
-      ...after({ status: 'Rejected' }, [{ ...pastDecision, kind: 'Reject', reason: 'RiskTooHigh' }]),
+      changedFile({ status: 'Rejected' }),
+      Response.json(assessment),
+      noCase(),
+      ...decisionAnswers(refusedDecisions('not_submitted'), [
+        { ...pastDecision, kind: 'Reject', reason: 'RiskTooHigh' },
+      ]),
     );
     await choose('Approve');
     await decide();
@@ -310,13 +317,12 @@ describe('not deciding', () => {
     answers(
       accessOf(),
       Response.json(submittedFile),
-      noCase(),
       Response.json(assessment),
+      noCase(),
       new Response(null, { status: 500 }),
       Response.json({ items: [] }),
       noCase(),
       ...decisionAnswers(),
-      noCase(),
     );
     renderApp(`/customer-files/${fileId}`, signedIn);
 
@@ -360,7 +366,7 @@ describe('what the case found', () => {
 
   it.each([
     ['without a case', () => [noCase()]],
-    ['with an open case', () => [Response.json(reviewCaseItem), Response.json(reviewCase)]],
+    ['with an open case', () => [Response.json(reviewCaseItem)]],
   ])('is not there for a file %s', async (_, cases) => {
     const { section } = await openFile(refusedDecisions('read_only'), { cases: cases() });
 
@@ -370,11 +376,99 @@ describe('what the case found', () => {
 
   it('has to be loaded before anybody decides', async () => {
     const { section } = await openFile(possibleDecisions, {
-      cases: [Response.json(reviewCaseItem), new Response(null, { status: 500 })],
+      cases: [Response.json({ ...reviewCaseItem, status: 'Escalated' }), new Response(null, { status: 500 })],
     });
 
     expect(section.getByText('The decision could not be loaded.')).toBeVisible();
     expect(section.queryByRole('radio')).not.toBeInTheDocument();
+    // The state of the case is known.
+    expect(screen.getByRole('link', { name: 'Open the case page' })).toBeVisible();
+  });
+});
+
+it('nobody decides beside a case that was finished meanwhile, until its findings are there', async () => {
+  const [item, detail] = finishedCase(['PEP-0004', 'Pep', 'Unclear']);
+  answers(
+    accessOf('Reviewer'),
+    Response.json(submittedFile),
+    Response.json(assessment),
+    Response.json(reviewCaseItem),
+    ...decisionAnswers(possibleDecisions),
+    item ?? noCase(),
+    ...decisionAnswers(possibleDecisions),
+    detail ?? noCase(),
+  );
+  renderApp(`/customer-files/${fileId}`, signedIn);
+
+  expect(await screen.findByText('The decision could not be loaded.')).toBeVisible();
+  expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+  expect(await screen.findByText('What the case found')).toBeVisible();
+  expect(screen.getByRole('radio', { name: 'Approve' })).toBeVisible();
+});
+
+describe('the requests of a customer file', () => {
+  const file = `/api/v1/customer-files/${fileId}`;
+
+  it('are each made once, and after a decision only for what it changed', async () => {
+    const entry = { ...auditEntry, hash: null, action: 'CustomerFileSubmitted' };
+    const finished = finishedCase(['PEP-0004', 'Pep', 'FalsePositive', 'DifferentName']);
+    const fetchMock = answersWithHistory(
+      [
+        Response.json({ items: [entry], next: null }),
+        Response.json({
+          items: [entry, { ...entry, sequence: 9, action: 'CustomerFileApproved', by: 'You' }],
+          next: null,
+        }),
+      ],
+      accessOf('Reviewer'),
+      Response.json(submittedFile),
+      Response.json(assessment),
+      ...finished.slice(0, 1),
+      ...decisionAnswers(possibleDecisions),
+      ...finished.slice(1),
+      ...after({ status: 'Approved' }, [{ ...pastDecision, kind: 'Approve', reason: null, byYou: true }]),
+    );
+    const paths = () => fetchMock.mock.calls.map(([path]) => path);
+    renderApp(`/customer-files/${fileId}`, signedIn);
+    await screen.findByText('What the case found');
+
+    const atFirst = [
+      '/api/v1/me',
+      file,
+      `${file}/assessment`,
+      `${file}/case`,
+      `${file}/decision-options`,
+      `${file}/decisions`,
+      `/api/v1/cases/${reviewCaseItem.id}`,
+    ];
+    expect(paths()).toEqual(atFirst);
+    // Found again each time: it is another one after the decision.
+    const history = () => {
+      const section = screen.getByRole('heading', { name: 'History' }).closest('section');
+      return within(section ?? document.createElement('section')).queryAllByRole('listitem');
+    };
+    await vi.waitFor(() => {
+      expect(history()).toHaveLength(1);
+    });
+
+    await choose('Approve');
+    await decide();
+    await userEvent.click(screen.getByRole('button', { name: 'Yes, approve it' }));
+
+    await vi.waitFor(() => {
+      expect(history()).toHaveLength(2);
+    });
+    expect(history()[1]).toHaveTextContent(/^Approved by you/);
+    expect(await screen.findByText('Decisions on this file, the newest first')).toBeVisible();
+    expect(screen.getByRole('table', { name: 'Points by factor' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Open the case page' })).toBeVisible();
+    expect(paths().slice(atFirst.length)).toEqual([
+      `${file}/decisions`,
+      `${file}/decision-options`,
+      `${file}/decisions`,
+    ]);
   });
 });
 
