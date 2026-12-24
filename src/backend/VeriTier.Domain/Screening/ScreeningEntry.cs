@@ -40,6 +40,21 @@ public sealed class ScreeningEntry
             && text.All(letter => char.IsAsciiLetterUpper(letter) || char.IsAsciiDigit(letter) || letter == '-');
     }
 
+    /// <summary>
+    /// Everything that a person judges a hit by is the same: the kind, the names, the date of birth and the nationalities. The order
+    /// of the other names and of the nationalities says nothing.
+    /// </summary>
+    public bool HasContentOf(ScreeningEntry other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        return Kind == other.Kind
+            && Name.Value == other.Name.Value
+            && DateOfBirth == other.DateOfBirth
+            && OtherNames.Select(name => name.Value).ToHashSet(StringComparer.Ordinal).SetEquals(other.OtherNames.Select(name => name.Value))
+            && Nationalities.Select(country => country.Code).ToHashSet(StringComparer.Ordinal)
+                .SetEquals(other.Nationalities.Select(country => country.Code));
+    }
+
     /// <exception cref="InvalidOperationException">A rule is broken. The message has the reference at most, never a name.</exception>
     public static ScreeningEntry Create(
         string reference,

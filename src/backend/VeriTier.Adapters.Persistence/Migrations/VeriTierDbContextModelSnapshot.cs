@@ -359,6 +359,65 @@ namespace VeriTier.Adapters.Persistence.Migrations
                     b.ToTable("risk_assessments", (string)null);
                 });
 
+            modelBuilder.Entity("VeriTier.Domain.Screening.FileComparison", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("ComparedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("compared_at");
+
+                    b.Property<Guid>("ComparedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("compared_by");
+
+                    b.Property<Guid>("CustomerFileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_file_id");
+
+                    b.Property<int>("ListNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("list_number");
+
+                    b.Property<int>("NewHits")
+                        .HasColumnType("integer")
+                        .HasColumnName("new_hits");
+
+                    b.Property<Guid>("RiskAssessmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("risk_assessment_id");
+
+                    b.Property<int>("RuleVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("rule_version");
+
+                    b.Property<Guid>("ScreeningListId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("screening_list_id");
+
+                    b.Property<decimal>("Threshold")
+                        .HasPrecision(5, 4)
+                        .HasColumnType("numeric(5,4)")
+                        .HasColumnName("threshold");
+
+                    b.HasKey("Id")
+                        .HasName("pk_file_comparisons");
+
+                    b.HasIndex("CustomerFileId")
+                        .HasDatabaseName("ix_file_comparisons_customer_file_id");
+
+                    b.HasIndex("ScreeningListId")
+                        .HasDatabaseName("ix_file_comparisons_screening_list_id");
+
+                    b.HasIndex("RiskAssessmentId", "ScreeningListId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_file_comparisons_risk_assessment_id_screening_list_id");
+
+                    b.ToTable("file_comparisons", (string)null);
+                });
+
             modelBuilder.Entity("VeriTier.Domain.Screening.ScreeningListVersion", b =>
                 {
                     b.Property<Guid>("Id")
@@ -741,6 +800,81 @@ namespace VeriTier.Adapters.Persistence.Migrations
                         });
 
                     b.Navigation("Contributions");
+                });
+
+            modelBuilder.Entity("VeriTier.Domain.Screening.FileComparison", b =>
+                {
+                    b.HasOne("VeriTier.Domain.CustomerFiles.CustomerFile", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerFileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_file_comparisons_customer_files_customer_file_id");
+
+                    b.HasOne("VeriTier.Domain.RiskScoring.RiskAssessment", null)
+                        .WithMany()
+                        .HasForeignKey("RiskAssessmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_file_comparisons_risk_assessments_risk_assessment_id");
+
+                    b.HasOne("VeriTier.Domain.Screening.ScreeningListVersion", null)
+                        .WithMany()
+                        .HasForeignKey("ScreeningListId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_file_comparisons_screening_lists_screening_list_id");
+
+                    b.OwnsMany("VeriTier.Domain.Screening.ComparedHit", "Hits", b1 =>
+                        {
+                            b1.Property<Guid>("FileComparisonId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("file_comparison_id");
+
+                            b1.Property<string>("Reference")
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
+                                .HasColumnName("reference")
+                                .UseCollation("C");
+
+                            b1.Property<int>("NameIndex")
+                                .HasColumnType("integer")
+                                .HasColumnName("name_index");
+
+                            b1.Property<string>("Novelty")
+                                .IsRequired()
+                                .HasColumnType("text")
+                                .HasColumnName("novelty");
+
+                            b1.Property<bool>("SameDateOfBirth")
+                                .HasColumnType("boolean")
+                                .HasColumnName("same_date_of_birth");
+
+                            b1.Property<bool>("SameNationality")
+                                .HasColumnType("boolean")
+                                .HasColumnName("same_nationality");
+
+                            b1.Property<decimal>("SortedText")
+                                .HasPrecision(5, 4)
+                                .HasColumnType("numeric(5,4)")
+                                .HasColumnName("sorted_text");
+
+                            b1.Property<decimal>("TokenAlignment")
+                                .HasPrecision(5, 4)
+                                .HasColumnType("numeric(5,4)")
+                                .HasColumnName("token_alignment");
+
+                            b1.HasKey("FileComparisonId", "Reference")
+                                .HasName("pk_file_comparison_hits");
+
+                            b1.ToTable("file_comparison_hits", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("FileComparisonId")
+                                .HasConstraintName("fk_file_comparison_hits_file_comparisons_file_comparison_id");
+                        });
+
+                    b.Navigation("Hits");
                 });
 
             modelBuilder.Entity("VeriTier.Domain.Screening.ScreeningListVersion", b =>

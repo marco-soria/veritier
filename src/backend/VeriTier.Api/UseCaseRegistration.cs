@@ -1,6 +1,7 @@
 using VeriTier.Application;
 using VeriTier.Application.Audit;
 using VeriTier.Application.Cases;
+using VeriTier.Application.Comparisons;
 using VeriTier.Application.CustomerFiles;
 using VeriTier.Application.Decisions;
 using VeriTier.Application.Reviews;
@@ -36,6 +37,8 @@ internal static class UseCaseRegistration
             .AddScoped<ListReviewFiles>()
             .AddScoped<GetReviewOptions>()
             .AddScoped<StartFileReview>()
+            .AddScoped<GetComparisonStatus>()
+            .AddScoped<CompareApprovedFiles>()
             .AddScoped<GetFileTimeline>()
             .AddScoped<ListAuditEntries>()
             .AddSingleton<AuditCheckGate>()

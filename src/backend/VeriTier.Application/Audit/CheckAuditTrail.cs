@@ -93,7 +93,8 @@ public sealed class CheckAuditTrail(IAuditSnapshotSource source, AuditCheckGate 
                 Count(data.Assessments, AuditedRow.RiskAssessment),
                 Count(data.Cases, AuditedRow.ReviewCase),
                 Count(data.Decisions, AuditedRow.Decision),
-                Count(data.Reviews, AuditedRow.Review)),
+                Count(data.Reviews, AuditedRow.Review),
+                Count(data.Comparisons, AuditedRow.Comparison)),
             Groups = [.. result.Groups.Select(group => new AuditGroupItem(group.Group.ToString(), group.Failures, group.NotChecked))],
             FailureCount = result.Failures.Count,
             Failures =

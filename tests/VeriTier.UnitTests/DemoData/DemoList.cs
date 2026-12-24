@@ -78,6 +78,10 @@ internal static class DemoList
 
         public void Add(ScreeningListVersion list) => List = list;
 
+        public Task<CommitOutcome> CommitIfAsync(
+            Func<CancellationToken, Task<bool>> condition, AuditFact fact, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
         public Task<CommitOutcome> CommitAsync(AuditFact fact, CancellationToken cancellationToken, params AuditFact[] more) =>
             Task.FromResult(CommitOutcome.Saved);
     }

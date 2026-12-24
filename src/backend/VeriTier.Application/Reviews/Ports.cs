@@ -25,4 +25,7 @@ public interface IReviewQueries
     /// <summary>Null when there is no such file.</summary>
     /// <param name="userId">Who is asking, to say what they did. The answer has no user id.</param>
     Task<ReviewFacts?> GetFactsAsync(Guid customerFileId, Guid userId, CancellationToken cancellationToken);
+
+    /// <summary>Null when the file is not approved.</summary>
+    Task<ListComparison?> GetComparisonAsync(Guid customerFileId, CancellationToken cancellationToken);
 }

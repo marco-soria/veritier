@@ -197,6 +197,10 @@ public sealed class PublishScreeningListTests(ITestOutputHelper output)
 
         public void Add(ScreeningListVersion list) => Lists.Add(list);
 
+        public Task<CommitOutcome> CommitIfAsync(
+            Func<CancellationToken, Task<bool>> condition, AuditFact fact, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
         public Task<CommitOutcome> CommitAsync(AuditFact fact, CancellationToken cancellationToken, params AuditFact[] more)
         {
             Facts.AddRange([fact, .. more]);

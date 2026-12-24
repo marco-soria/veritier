@@ -97,7 +97,7 @@ test('problems of several groups are told in words', async ({ page }) => {
     route.fulfill({
       json: {
         ranAt: '2026-12-23T12:00:00+00:00',
-        counts: { entries: 15, files: 2, assessments: 3, cases: 2, decisions: 2, reviews: 0 },
+        counts: { entries: 15, files: 2, assessments: 3, cases: 2, decisions: 2, reviews: 0, comparisons: 0 },
         groups: [
           { group: 'StoredValues', failures: 1, notChecked: 0 },
           { group: 'Chain', failures: 1, notChecked: 0 },

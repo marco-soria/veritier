@@ -69,7 +69,8 @@
     "CustomerFileApproved",
     "CustomerFileRejected",
     "InformationRequested",
-    "ReviewStarted"
+    "ReviewStarted",
+    "ApprovedFileScreened"
   ],
   "auditCheckGroup": [
     "StoredValues",
@@ -78,6 +79,7 @@
     "Cases",
     "Decisions",
     "Reviews",
+    "Comparisons",
     "FileStates",
     "Preparers",
     "FourEyes",
@@ -119,7 +121,10 @@
     "four_eyes_broken",
     "four_eyes_unproven",
     "head_changed",
-    "head_missing"
+    "head_missing",
+    "comparison_changed",
+    "comparison_unmatched",
+    "comparer_differs"
   ],
   "fieldCodes": [
     "required",

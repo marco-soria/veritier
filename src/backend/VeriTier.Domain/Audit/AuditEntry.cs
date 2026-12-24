@@ -16,13 +16,16 @@ public enum AuditAction
     CustomerFileRejected,
     InformationRequested,
     ReviewStarted,
+
+    /// <summary>An approved file was compared with a newer list. It changes nothing in the file.</summary>
+    ApprovedFileScreened,
 }
 
 #pragma warning disable CA1819 // The bytes as PostgreSQL stores them.
 /// <summary>What happened, before it has a place in the chain. It never holds personal values.</summary>
 /// <param name="ListVersion">The number of the screening list version that the action used.</param>
 /// <param name="PolicyVersion">The version of the risk policy that the action used.</param>
-/// <param name="EvidenceHash">The hash of what the action saved elsewhere, as in <c>AssessmentEvidence</c> (ADR-0014), <c>ReviewCaseEvidence</c> (ADR-0016), <c>DecisionEvidence</c> (ADR-0017) and <c>ReviewEvidence</c> (ADR-0020).</param>
+/// <param name="EvidenceHash">The hash of what the action saved elsewhere, as in <c>AssessmentEvidence</c> (ADR-0014), <c>ReviewCaseEvidence</c> (ADR-0016), <c>DecisionEvidence</c> (ADR-0017), <c>ReviewEvidence</c> (ADR-0020) and <c>ComparisonEvidence</c> (ADR-0021).</param>
 public sealed record AuditFact(
     DateTimeOffset Time,
     Actor Actor,

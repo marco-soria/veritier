@@ -28,6 +28,7 @@ public sealed class AuditCheckTests
     private List<ReviewCase> _cases;
     private List<CustomerFileDecision> _decisions;
     private List<FileReview> _reviews = [];
+    private List<FileComparison> _comparisons = [];
     private List<AuditedFile> _files;
     private HashSet<Guid> _lists;
 
@@ -152,6 +153,57 @@ public sealed class AuditCheckTests
 
         Change(_files[0], nameof(AuditedFile.NextReviewOn), _decision.NextReviewOn);
         Assert.Equal("FileStates next_review_differs", Codes(Run()));
+    }
+
+    /// <summary>Whoever compared a file is no preparer of it, and it changes nothing that another group looks at.</summary>
+    [Theory]
+    [InlineData("nothing", "")]
+    [InlineData("count", "Comparisons comparison_changed,Comparisons comparison_unmatched")]
+    [InlineData("hit", "Comparisons comparison_changed,Comparisons comparison_unmatched")]
+    [InlineData("person", "Comparisons comparison_changed,Comparisons comparison_unmatched")]
+    [InlineData("time", "Comparisons comparison_changed,Comparisons comparison_unmatched")]
+    [InlineData("removed", "Comparisons comparison_unmatched")]
+    [InlineData("entry of somebody else", "Comparisons comparer_differs")]
+    [InlineData("list removed", "Assessments list_missing")]
+    [InlineData("four eyes", "")]
+    public void Run_OneChangeOfAComparison_GivesItsCodes(string change, string expected)
+    {
+        CompareFile();
+        switch (change)
+        {
+            case "nothing": break;
+            case "count": Change(_comparisons[0], nameof(FileComparison.NewHits), 0); break;
+            case "hit": Change(_comparisons[0].Hits.Single(), nameof(ComparedHit.Novelty), HitNovelty.Known); break;
+            case "person": Change(_comparisons[0], nameof(FileComparison.ComparedBy), _other); break;
+            case "time": Change(_comparisons[0], nameof(FileComparison.ComparedAt), DecisionScene.Now.AddSeconds(1)); break;
+            case "removed": _comparisons = []; break;
+            case "entry of somebody else": Change(_entries[6], nameof(StoredAuditEntry.ActorId), _other); Rebuild(); break;
+            case "list removed": _lists.Remove(_comparisons[0].ScreeningListId); break;
+            case "four eyes":
+                // The one who compared it decides on the next submission.
+                StartReviewBy(DecisionScene.Submitter);
+                SubmitAgain();
+                var decision = _scene.Decide(DecisionKind.Approve, actor: DecisionScene.Analyst).Value;
+                _decisions.Add(decision);
+                _files = [FileRow()];
+                Append(DecisionScene.Analyst, AuditAction.CustomerFileApproved, _scene.File.Id, "Submitted", "Approved", DecisionEvidence.ComputeHash(decision));
+                break;
+            default: throw new ArgumentOutOfRangeException(nameof(change));
+        }
+
+        Assert.Equal(expected, Codes(Run()));
+    }
+
+    [Fact]
+    public void Run_ComparisonLeftOut_IsCountedAndBlamesNoOtherRow()
+    {
+        CompareFile();
+        _unreadable.Add(new UnreadableRow(AuditedRow.Comparison, null, Take(ref _comparisons).Id, _scene.File.Id, IsLeftOut: true));
+
+        var result = Run();
+
+        Assert.Equal("StoredValues unreadable_value", Codes(result));
+        Assert.Equal("Comparisons 2", NotChecked(result));
     }
 
     [Fact]
@@ -479,16 +531,32 @@ public sealed class AuditCheckTests
         Cases = [.. _cases.Select(AuditedCase.From)],
         Decisions = [.. _decisions.Select(AuditedDecision.From)],
         Reviews = [.. _reviews.Select(AuditedReview.From)],
+        Comparisons = [.. _comparisons.Select(AuditedComparison.From)],
         ListIds = _lists,
         Unreadable = _unreadable,
     };
 
-    private void StartReview()
+    /// <summary>Entry 7 compares the approved file. The list has nobody like the customer.</summary>
+    private void CompareFile()
+    {
+        var list = ScreeningListVersion.Publish(
+            new Guid("00000000-0000-4000-8000-0000000000b2"), 8, "next", new DateOnly(2026, 12, 24),
+            [ScreeningEntry.Create("NEW-1", "Pep", "Zorvan Quillmar", [], null, [])], DecisionScene.Now);
+        var comparison = FileComparison.Compare(
+            Guid.NewGuid(), _scene.File, (_runs[0], _assessments[0], _scene.Basis.List!), list, DecisionScene.Analyst, DecisionScene.Now);
+        _comparisons = [comparison];
+        _lists.Add(list.Id);
+        Append(DecisionScene.Analyst, AuditAction.ApprovedFileScreened, _scene.File.Id, "Approved", "Approved", ComparisonEvidence.ComputeHash(comparison));
+    }
+
+    private void StartReview() => StartReviewBy(DecisionScene.Analyst);
+
+    private void StartReviewBy(Actor actor)
     {
         var review = FileReview.Start(
-            Guid.NewGuid(), _scene.File, _assessments[0].Id, _scene.File.Version, ReviewReason.RequestedEarly, DecisionScene.Analyst, DecisionScene.Now).Value;
+            Guid.NewGuid(), _scene.File, _assessments[0].Id, 0, _scene.File.Version, ReviewReason.RequestedEarly, actor, DecisionScene.Now).Value;
         _reviews = [review];
-        Append(DecisionScene.Analyst, AuditAction.ReviewStarted, _scene.File.Id, "Approved", "InReview", ReviewEvidence.ComputeHash(review));
+        Append(actor, AuditAction.ReviewStarted, _scene.File.Id, "Approved", "InReview", ReviewEvidence.ComputeHash(review));
         _files = [FileRow()];
     }
 

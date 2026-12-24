@@ -1,3 +1,4 @@
+using VeriTier.Application.RiskScoring;
 using VeriTier.Domain.CustomerFiles;
 using VeriTier.Domain.RiskScoring;
 
@@ -58,6 +59,34 @@ public sealed class ReviewFacts
 
     /// <summary>Null unless the file is in review.</summary>
     public required CurrentReview? Current { get; init; }
+}
+
+/// <summary>An approved file and the lists that are newer than its approval (ADR-0021).</summary>
+public sealed class ListComparison
+{
+    /// <summary>The active list version, when the file was not compared with it yet.</summary>
+    public required int? NotComparedWith { get; init; }
+
+    /// <summary>The newest one. Null when the file was never compared since its approval.</summary>
+    public required ComparisonDetails? Newest { get; init; }
+}
+
+public sealed class ComparisonDetails
+{
+    public required Guid ListId { get; init; }
+
+    public required int ListNumber { get; init; }
+
+    public required DateTimeOffset ComparedAt { get; init; }
+
+    /// <summary>Only those that are new since the approval. Strong ones first, then by score, then by reference.</summary>
+    public required IReadOnlyList<NewHitItem> NewHits { get; init; }
+}
+
+public sealed class NewHitItem : HitItem
+{
+    /// <summary>Never <c>Known</c>.</summary>
+    public required string Novelty { get; init; }
 }
 
 public sealed class CurrentReview

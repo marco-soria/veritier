@@ -366,7 +366,7 @@ export const auditGroups = [
 
 export const auditReport = {
   ranAt: '2026-12-23T12:00:00+00:00',
-  counts: { entries: 15, files: 2, assessments: 3, cases: 2, decisions: 1, reviews: 1 },
+  counts: { entries: 15, files: 2, assessments: 3, cases: 2, decisions: 1, reviews: 1, comparisons: 4 },
   groups: auditGroups,
   failureCount: 0,
   failures: [] as object[],
