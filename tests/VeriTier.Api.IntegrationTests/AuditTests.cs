@@ -369,8 +369,9 @@ public sealed class AuditTests(AuditScene scene) : IClassFixture<AuditScene>
             (await AuditScene.SendAsync(client, HttpMethod.Post, Check, null, trail)).ToJsonString(),
         ];
 
-        Assert.All(_users.Concat(["Quiladran", "Wexustra", "1990-02-03", "0001"]),
-            value => Assert.All(answers, answer => Assert.DoesNotContain(value, answer, StringComparison.OrdinalIgnoreCase)));
+        string[] values = [.. _users, "Quiladran", "Wexustra", "1990-02-03", AuditScene.Number[^4..]];
+        SearchedValue.AssertNotByChance(values);
+        Assert.All(values, value => Assert.All(answers, answer => Assert.DoesNotContain(value, answer, StringComparison.OrdinalIgnoreCase)));
     }
 
     private static async Task<Guid> NewestAsync(HttpClient client) =>

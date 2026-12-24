@@ -15,6 +15,7 @@ import {
   renderApp,
   reviewOptions,
   sentBody,
+  settled,
   submittedFile,
 } from '../testSupport.tsx';
 
@@ -51,6 +52,7 @@ describe('the page "Retention"', () => {
 
     expect(await screen.findByText(/Only an admin can erase/)).toBeVisible();
     expect(screen.queryByRole('link', { name: 'Retention' })).not.toBeInTheDocument();
+    await settled();
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
@@ -85,6 +87,7 @@ describe('the page "Retention"', () => {
 
     await click('Erase the 27 files that are due');
     expect(screen.getByRole('group', { name: 'Erase 27 files?' })).toHaveTextContent('Nothing brings it back.');
+    await settled();
     expect(posts(fetchMock)).toEqual([]);
     await click('Yes, erase them');
 
@@ -253,9 +256,8 @@ describe('the end of a relationship', () => {
     const fetchMock = answers(accessOf('Reviewer'), Response.json(approved), ...page());
     renderApp(`/customer-files/${fileId}`, signedIn);
     await userEvent.selectOptions(await screen.findByLabelText('Reason for ending the relationship'), 'We ended it');
-    await waitFor(() => {
-      expect(fetchMock.mock.calls.length).toBeGreaterThan(4);
-    });
+    // Every request of the page has its answer before the others get this one.
+    await settled();
     fetchMock.mockImplementation(() => Promise.resolve(Response.json({ code }, { status: httpStatus })));
     await click('End the relationship');
     await click('Yes, end it');

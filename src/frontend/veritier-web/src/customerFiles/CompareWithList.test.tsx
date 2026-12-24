@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { accessOf, renderApp, sentBody } from '../testSupport.tsx';
+import { accessOf, renderApp, sentBody, settled } from '../testSupport.tsx';
 
 const signedIn = { state: 'signedIn' } as const;
 type Answer = object | Response | Promise<Response>;
@@ -157,7 +157,7 @@ describe('the comparison with the active list', () => {
     await userEvent.click(within(screen.getByRole('navigation')).getByRole('link', { name: 'Customer files' }));
     await screen.findByRole('heading', { level: 1, name: 'Customer files' });
     answer(Response.json(progress(50, 0, 10)));
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await settled();
 
     expect(posts()).toHaveLength(1);
   });

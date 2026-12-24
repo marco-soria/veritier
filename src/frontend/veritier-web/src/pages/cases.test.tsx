@@ -12,6 +12,7 @@ import {
   reviewCase,
   reviewCaseItem,
   sentBody,
+  settled,
   startedCase,
 } from '../testSupport.tsx';
 
@@ -220,6 +221,10 @@ describe('the case', () => {
     expect(screen.getAllByText(/^Finding:/)).toHaveLength(2);
     expect(screen.getByText('Standard, 25 points')).toBeVisible();
     // The api explains the newest assessment, which is not the one of an earlier case.
+    if (requests === 3) {
+      expect(await screen.findByRole('table', { name: 'Points by factor' })).toBeVisible();
+    }
+    await settled();
     expect(fetchMock).toHaveBeenCalledTimes(requests);
   });
 
@@ -256,6 +261,7 @@ describe('starting', () => {
     expect(question).toHaveFocus();
     expect(question).toHaveTextContent('Whoever works on a case cannot decide on it later.');
     expect(question).not.toHaveTextContent('You are a reviewer');
+    await settled();
     expect(fetchMock).toHaveBeenCalledTimes(3);
     await userEvent.click(screen.getByRole('button', { name: 'Yes, start it' }));
 
@@ -378,6 +384,7 @@ describe('finishing', () => {
 
     expect((await screen.findByText(/Say what each hit is first/)).parentElement).toHaveFocus();
     expect(screen.queryByRole('group', { name: 'Finish this case?' })).not.toBeInTheDocument();
+    await settled();
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
@@ -420,6 +427,7 @@ describe('finishing', () => {
     await userEvent.dblClick(screen.getByRole('button', { name: 'Yes, send it to a reviewer' }));
 
     expect(screen.getByText('Finishing…')).toBeVisible();
+    await settled();
     expect(fetchMock).toHaveBeenCalledTimes(4);
     expect(sentBody(fetchMock, 3)).toEqual({ version: 2, findings: [] });
   });

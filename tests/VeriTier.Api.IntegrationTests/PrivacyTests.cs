@@ -521,7 +521,7 @@ public sealed class PrivacyTests(PostgresFixture postgres)
 
         Assert.Contains(output.Entries, entry => entry.Contains("The cleanup after an erasure did not finish (", StringComparison.Ordinal));
         Assert.Contains(output.Entries, entry => entry.StartsWith("trace:", StringComparison.Ordinal));
-        Assert.Empty(output.Leaks(["Quiladran", "Wexustra", "QK73194628", "1990-02-03", "E-7731"]));
+        Assert.Empty(output.Leaks(["Quiladran", "Wexustra", "QK73194628", "1990-02-03", "K-7731"]));
 
         void Capture(IServiceCollection services)
         {
@@ -648,10 +648,13 @@ public sealed class PrivacyTests(PostgresFixture postgres)
             return this;
         }
 
-        public string[] Leaks(string[] values) =>
-            [.. Entries.Where(entry => values.Any(value =>
+        public string[] Leaks(string[] values)
+        {
+            SearchedValue.AssertNotByChance(values);
+            return [.. Entries.Where(entry => values.Any(value =>
                 entry.Contains(value, StringComparison.OrdinalIgnoreCase)
                 || entry.Contains(Uri.EscapeDataString(value), StringComparison.OrdinalIgnoreCase)))];
+        }
 
         public ILogger CreateLogger(string categoryName) => new CapturingLogger(this, categoryName);
 

@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import closedLists from '../customerFiles/closedLists.json';
@@ -11,6 +11,7 @@ import {
   renderApp,
   reviewCaseItem,
   sentBody,
+  settled,
 } from '../testSupport.tsx';
 import { searchMessage, searchMessages } from './searchMessages.ts';
 
@@ -35,6 +36,7 @@ describe('the name', () => {
     const { fetchMock } = await searchFor(' testp zyx ', listPage([customerFile, { ...customerFile, id: idOf(2) }]));
     expect(name()).toHaveAttribute('autocomplete', 'off');
     expect(name()).toHaveAttribute('spellcheck', 'false');
+    await settled();
     expect(fetchMock).toHaveBeenCalledTimes(2);
     await userEvent.selectOptions(screen.getByLabelText('Tier'), 'Enhanced');
     await userEvent.selectOptions(screen.getByLabelText('Order'), 'Oldest first');
@@ -73,9 +75,8 @@ describe('the name', () => {
       listPage([customerFile]),
     );
     await apply();
-    await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledTimes(3);
-    });
+    await settled();
+    expect(fetchMock).toHaveBeenCalledTimes(3);
     await userEvent.click(await screen.findByRole('link', { name: 'Zyxwina Testperson' }));
     await screen.findByText('ends in 3456');
     await userEvent.click(screen.getByRole('link', { name: 'All customer files' }));
@@ -176,9 +177,8 @@ describe('the filters and the order', () => {
 
     expect(name()).toHaveAccessibleDescription('The start of any word of the name.');
     await userEvent.type(name(), 'zyx{Enter}');
-    await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledTimes(3);
-    });
+    await settled();
+    expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(sentBody(fetchMock, 2)).toEqual({ text: 'zyx', status: 'Open', tier: 'Standard', order: 'NewestFirst' });
     expect(screen.getByRole('button', { name: 'Apply' })).toHaveFocus();
 

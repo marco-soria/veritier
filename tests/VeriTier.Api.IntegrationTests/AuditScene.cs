@@ -18,6 +18,8 @@ public sealed class AuditScene(PostgresFixture postgres) : IAsyncLifetime
 {
     public const string Files = "/api/v1/customer-files";
     public const string Cases = "/api/v1/cases";
+    /// <summary>The document of <see cref="Twice"/>.</summary>
+    public const string Number = "ZZ00001K";
     public const string Preparer = "00000000-0000-4000-8000-0000000000c1";
     public const string Worker = "00000000-0000-4000-8000-0000000000c2";
     public const string Reviewer = "00000000-0000-4000-8000-0000000000c4";
@@ -44,7 +46,7 @@ public sealed class AuditScene(PostgresFixture postgres) : IAsyncLifetime
         using var admin = Client(factory, Admin, "Admin");
         await SendAsync(admin, HttpMethod.Post, "/api/v1/screening-lists", new { edition = "2026-12" }, 201);
 
-        Twice = (Guid)(await SendAsync(preparer, HttpMethod.Post, Files, Body("ZZ000001"), 201))["id"]!;
+        Twice = (Guid)(await SendAsync(preparer, HttpMethod.Post, Files, Body(Number), 201))["id"]!;
         await SendAsync(preparer, HttpMethod.Post, $"{Files}/{Twice}/submission", new { version = 1 }, 200);
         FirstCase = await FinishCaseAsync(worker, "Unclear");
         await SendAsync(reviewer, HttpMethod.Post, $"{Files}/{Twice}/decisions", new { version = 2, kind = "RequestInformation", reason = "Identity" }, 200);

@@ -18,6 +18,7 @@ import {
   reviewCase,
   reviewCaseItem,
   sentBody,
+  settled,
   startedCase,
   submittedFile,
   waitingFile,
@@ -107,6 +108,7 @@ describe('deciding', () => {
     expect(question).toHaveFocus();
     expect(question).toHaveTextContent('Its next review is on 23 December 2027. This cannot be undone.');
     expect(screen.getByRole('radio', { name: 'Approve' })).toBeDisabled();
+    await settled();
     expect(fetchMock).toHaveBeenCalledTimes(loads);
     await userEvent.click(screen.getByRole('button', { name: 'Yes, approve it' }));
 
@@ -154,6 +156,7 @@ describe('deciding', () => {
     await decide();
 
     expect((await screen.findByText('Choose a decision first.')).parentElement).toHaveFocus();
+    await settled();
     expect(fetchMock).toHaveBeenCalledTimes(loads);
   });
 
@@ -215,6 +218,7 @@ describe('deciding', () => {
     await userEvent.dblClick(screen.getByRole('button', { name: 'Yes, approve it' }));
 
     expect(screen.getByText('Saving the decision…')).toBeVisible();
+    await settled();
     expect(fetchMock).toHaveBeenCalledTimes(loads + 1);
   });
 
@@ -443,6 +447,7 @@ describe('the requests of a customer file', () => {
       `${file}/decisions`,
       `/api/v1/cases/${reviewCaseItem.id}`,
     ];
+    await settled();
     expect(paths()).toEqual(atFirst);
     // Found again each time: it is another one after the decision.
     const history = () => {
@@ -464,6 +469,7 @@ describe('the requests of a customer file', () => {
     expect(await screen.findByText('Decisions on this file, the newest first')).toBeVisible();
     expect(screen.getByRole('table', { name: 'Points by factor' })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Open the case page' })).toBeVisible();
+    await settled();
     expect(paths().slice(atFirst.length)).toEqual([
       `${file}/decisions`,
       `${file}/decision-options`,

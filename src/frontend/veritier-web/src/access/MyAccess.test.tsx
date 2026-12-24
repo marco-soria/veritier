@@ -1,7 +1,7 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { accessOf, answers, renderApp } from '../testSupport.tsx';
+import { accessOf, answers, renderApp, settled } from '../testSupport.tsx';
 
 const emptyList = () => Response.json({ items: [], next: null, total: 0 });
 
@@ -17,6 +17,7 @@ describe('the shared access', () => {
     await userEvent.click(screen.getByRole('link', { name: 'Customer files' }));
     await screen.findByText('There are no customer files yet.');
 
+    await settled();
     expect(fetchMock.mock.calls.filter(([path]) => path === '/api/v1/me')).toHaveLength(1);
   });
 

@@ -15,6 +15,7 @@ import {
   noCase,
   refusedDecisions,
   renderApp,
+  settled,
   submittedFile,
 } from '../testSupport.tsx';
 
@@ -99,6 +100,7 @@ describe('the filters', () => {
     expect(screen.queryByRole('button', { name: 'Clear' })).not.toBeInTheDocument();
 
     await userEvent.selectOptions(screen.getByLabelText('Tier'), 'Standard');
+    await settled();
     expect(fetchMock).toHaveBeenCalledTimes(2);
     await userEvent.click(screen.getByRole('button', { name: 'Apply' }));
     expect(
@@ -285,9 +287,8 @@ describe('the detail', () => {
     const fetchMock = answers(accessOf(), new Promise<Response>(() => undefined));
     renderApp(`/customer-files/${fileId}`, signedIn);
     await screen.findByText('Loading the customer file…');
-    await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledTimes(2);
-    });
+    await settled();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
 
     await userEvent.click(screen.getByRole('link', { name: 'Privacy notice' }));
 

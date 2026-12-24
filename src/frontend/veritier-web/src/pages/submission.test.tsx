@@ -14,6 +14,7 @@ import {
   reviewCaseItem,
   riskPolicy,
   sentBody,
+  settled,
   submittedFile,
 } from '../testSupport.tsx';
 
@@ -36,6 +37,7 @@ describe('submitting', () => {
       'nobody can edit it or withdraw it, unless the decision is to request information.',
     );
     expect(question).toHaveTextContent('Whoever submits a file cannot decide on it later.');
+    await settled();
     expect(fetchMock).toHaveBeenCalledTimes(2);
 
     await confirm();
@@ -53,6 +55,7 @@ describe('submitting', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
     expect(screen.getByRole('button', { name: 'Submit' })).toHaveFocus();
+    await settled();
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
@@ -61,6 +64,7 @@ describe('submitting', () => {
     await userEvent.dblClick(screen.getByRole('button', { name: 'Yes, submit it' }));
 
     expect(screen.getByText('Submitting…')).toBeVisible();
+    await settled();
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 

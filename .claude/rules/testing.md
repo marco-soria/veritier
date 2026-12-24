@@ -1,6 +1,7 @@
 ---
 paths:
   - "tests/**"
+  - "src/frontend/**/*.test.*"
 ---
 
 # Testing
@@ -11,6 +12,8 @@ paths:
 - To test a race, make the requests wait with `Database.RaceAsync`; do not rely on timing.
   `Database.WhileHeldAsync` holds one request at the audit lock while another runs to its end.
 - Use obviously synthetic values in test data and snapshots.
+- A value that a test looks for where it must not be has a letter after F, or is long: ids and hashes have any four digits by chance.
+  Check it with `SearchedValue.AssertNotByChance`.
 - Give every threshold a boundary table: just below, exactly at and just above. This covers the name-match score, the
   risk score bands and the 18+ check.
 - `AuditCheck.RunAsync` runs the check of the product (ADR-0018). Use it after a test that writes to the trail.
@@ -23,5 +26,7 @@ paths:
 - The active screening list is shared by a whole database. A test that publishes another edition belongs to the Playwright project
   `screening`, which has a database of its own.
 - An E2E test asserts on a locator with an assertion that retries, never on a value that it read once.
+- A Vitest test that counts requests, or says that there was none, first waits for what the last answer shows and then for `settled()`.
+  Never count inside `waitFor`: it accepts the count before a request too many.
 - Run `e2e.ps1` and `web-image-smoke.ps1` one after the other: both write to `test-results`.
 - An unknown path returns 401 to an anonymous caller, because the fallback policy covers it. Test 404 with a token.

@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { accessOf, answers, renderApp, screeningEntry, screeningList, sentBody } from '../testSupport.tsx';
+import { accessOf, answers, renderApp, screeningEntry, screeningList, sentBody, settled } from '../testSupport.tsx';
 
 const signedIn = { state: 'signedIn' } as const;
 const available = { edition: '2026-12', date: '2026-12-01', entryCount: 240, isPublished: false };
@@ -40,6 +40,7 @@ describe('the versions', () => {
     expect(second).not.toHaveTextContent('Active');
     expect(screen.queryByText('Available edition')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Publish/ })).not.toBeInTheDocument();
+    await settled();
     expect(fetchMock.mock.calls.some(([path]) => (path as string).endsWith('/available'))).toBe(false);
   });
 });
