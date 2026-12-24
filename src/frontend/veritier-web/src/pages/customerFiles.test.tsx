@@ -162,7 +162,11 @@ describe('the detail', () => {
     answers(accessOf(), Response.json({ code: 'customer_file_not_found' }, { status: 404 }));
     renderApp(`/customer-files/${fileId}`, signedIn);
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Customer file not found' })).toHaveFocus();
+    const heading = await screen.findByRole('heading', { level: 1, name: 'Customer file not found' });
+    // The focus moves in an effect, just after the heading appears.
+    await waitFor(() => {
+      expect(heading).toHaveFocus();
+    });
     expect(screen.getByRole('link', { name: 'All customer files' })).toHaveAttribute('href', '/customer-files');
   });
 
