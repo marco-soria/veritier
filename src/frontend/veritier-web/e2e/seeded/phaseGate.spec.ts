@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { check, signInAs } from '../app/support.ts';
+import { check, find, signInAs, start } from '../app/support.ts';
 
 // scripts/e2e.ps1 runs these after the other tests, on the same database, once it has run the seed command.
 
@@ -78,4 +78,45 @@ test('an analyst finds a planted file by its tier and submits a seeded draft; a 
   await signInAs(page, 'Guest', '/customer-files?tier=Enhanced');
   await page.locator(`a[href="/customer-files/${planted.id}"]`).click();
   await expect(hit).toContainText('Strong hit');
+});
+
+/** The exit gate of Phase 3. */
+test('an analyst finishes the case of an Enhanced file and is refused; a reviewer approves it; the check is clean', async ({
+  page,
+  request,
+}) => {
+  const { id } = await findPlanted(request);
+  const file = `/customer-files/${id}`;
+  await signInAs(page, 'Analyst', file);
+  await page.getByRole('link', { name: 'Open the case page' }).click();
+  await start(page);
+  await find(page, 'Unclear');
+  await page.getByRole('button', { name: 'Finish the case' }).click();
+  await page.getByRole('button', { name: 'Yes, send it to a reviewer' }).click();
+  await expect(page.getByText('The case was sent to a reviewer.')).toBeFocused();
+  await page.getByRole('link', { name: 'Customer file', exact: true }).click();
+  await expect(page.getByText(/You worked on a case of this file/)).toBeVisible();
+  await expect(page.getByRole('form', { name: 'Decision' })).toHaveCount(0);
+
+  await signInAs(page, 'Reviewer', file);
+  await page.getByRole('radio', { name: 'Approve' }).check();
+  await page.getByRole('checkbox', { name: /^I state that/ }).check();
+  await page.getByRole('button', { name: 'Decide' }).click();
+  await page.getByRole('button', { name: 'Yes, approve it' }).click();
+  await expect(page.getByText('You approved the file.')).toBeFocused();
+  const history = page.locator('section').filter({ has: page.getByRole('heading', { name: 'History' }) });
+  await expect(history.getByRole('listitem')).toContainText([
+    'Created by somebody else (Analyst)',
+    'Submitted by somebody else (Analyst)',
+    'Case opened by somebody else (Analyst)',
+    'Case started by somebody else (Analyst)',
+    'Case finished by somebody else (Analyst)',
+    'Approved by you (Reviewer)',
+  ]);
+  await check(page);
+
+  await signInAs(page, 'Admin', '/audit');
+  await page.getByRole('button', { name: 'Run the check' }).click();
+  await expect(page.getByText('Everything matches.')).toBeVisible();
+  await check(page);
 });
