@@ -17,7 +17,9 @@ does not migrate. `seed --dry-run` writes nothing. The api still starts without 
 scope per customer, and never a repository or the database. Only Api refers to it. `FindCustomerFileByDocument` is a
 use case that reads and has no endpoint.
 
-**The customers.** 200, in fixed groups, the same for the same list edition; a test pins their hash.
+**The customers.** 200, in fixed groups, the same for the same list edition; a test pins their hash. The plan is always made from
+the **oldest** published version, because it depends on every entry: with the next edition 39 of the 200 would be others, and a
+second run would add them (2026-12-24, Brief #15). Each file is still screened with the active list.
 - Names are made of invented syllables. The planted ones come from the synthetic list.
 - The age fits the occupation on every day of 2026: students 18 to 30, retired people 62 to 90, everybody else 22 to 67.
   A planted file of the same person keeps the date of birth of the entry and gets an occupation that fits it.
@@ -39,7 +41,9 @@ the plan in every field that can be read. Any other one belongs to somebody: it 
 - The seed is a second process in the container of the api, within its memory limit. The peak of both is in
   `docs/runbooks/demo-data.md`.
 - Seeding cannot be undone until Phase 4 can erase.
-- A change to the generator, or a newer list edition, changes the plan. A file that was already submitted is skipped; a
+- When the active version is not the one of the plan, a planted hit can be stronger than planned, because a later edition can know more
+  about an entry. With one version the check stays exact.
+- A change to the generator changes the plan. A newer list edition does not. A file that was already submitted is skipped; a
   seeded draft that no longer equals the plan is reported as somebody's.
 - The ages fit in 2026. In later years some students will be older than 30.
 

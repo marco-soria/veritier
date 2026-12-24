@@ -18,13 +18,17 @@ The list must also be replaceable by a vendor's (ADR-0001), and an old screening
 - Jaro–Winkler: prefix weight 0.1, up to 4 characters, only above a Jaro of 0.7. Half of an odd number of transposed
   characters keeps its fraction.
 - Scores and pairs are rounded to 4 decimals and then compared. The threshold is 0.88 and is stored with each version.
-- The rule has a version number in code, `NameMatching.RuleVersion`. Every change that can change a score raises it.
+- The rule has a version number in code, `NameMatching.RuleVersion`. Every change that can change a
+  score, or which name of an entry is kept, raises it.
+- **Version 2 (2026-12-24, Brief #15): an entry keeps its name with the highest score, and between equal scores the one with the higher
+  sorted text, then the first.** Version 1 kept the first of equal scores. So a main name with one part more won over another name
+  that was equal, and `DifferentName` was accepted (VT-R-025). No score changes, and past runs keep version 1.
 
 **Normalization.** Unicode compatibility decomposition without marks, lower case, a fixed table for letters that do not
 decompose, no apostrophes or invisible fillers, and honorifics removed at the start only.
 
-**Lists.** `IScreeningListSource` offers one edition. `VeriTier.Adapters.ScreeningLists` embeds a synthetic one, made by
-`scripts/new-screening-edition.ps1`; a test pins its SHA-256. Publishing copies it into a new version that no code changes.
+**Lists.** `IScreeningListSource` has its editions in order, and the oldest one that is not published is offered (ADR-0021).
+`VeriTier.Adapters.ScreeningLists` embeds synthetic ones, made by `scripts/new-screening-edition.ps1`; a test pins the SHA-256 of each. Publishing copies it into a new version that no code changes.
 The newest version is the active one. An edition that breaks a rule throws, without names in the message.
 
 | Customer | List | Sorted text | Alignment | Result |
@@ -66,6 +70,9 @@ words of the list. "Lost" counts matches of one person below the threshold, over
 
 **Known weakness.** An initial instead of a first name loses 107 of 240. No threshold solves it: 0.84 still loses 101. The
 answer would be a later change of the rule, with a new `RuleVersion`.
+
+**Rule version 2**, measured on 2026-12-24: it keeps another name in none of the 48,000 pairs of the demo data, and in 8 of the 2,400,000
+of `MatchingMeasurement`, all below the threshold. None of its 1,913 hits changes.
 
 ## Consequences
 - There are more weak hits to dismiss. That is the price of not missing one.

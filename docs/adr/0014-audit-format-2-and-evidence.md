@@ -1,6 +1,7 @@
 # ADR-0014: Audit format 2 and evidence
 
-- Status: Accepted; finished cases have evidence of their own in [ADR-0016](0016-review-cases.md),
+- Status: Accepted; finished cases have evidence of their own in [ADR-0016](0016-review-cases.md), comparisons with a new
+  list in [ADR-0021](0021-screening-approved-files-again.md),
   and the steps of the check are in [ADR-0018](0018-checking-the-audit-trail.md)
 - Date: 2026-12-23
 

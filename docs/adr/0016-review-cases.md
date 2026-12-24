@@ -58,10 +58,9 @@ reference, the finding and the reason. The state and the version are left out, b
 - Of the 200 demo files, 70 open a case: 40 with hits and 30 Enhanced without one. Of the 15 with only weak hits, 12 can be
   dismissed. One is Enhanced, and in two the name is equal and the entry has nothing else to compare.
 - A release before this one opens no cases. After a rollback, the command opens those that are missing.
-- **Known limit.** A run keeps the best name of an entry, and the main name wins a tie. If the main name only has one part
-  more than the customer's and another name of the same entry is equal, both score 1, the longer one is kept, and
-  `DifferentName` is accepted. No name in edition `2026-12` does this. The solution is a tie-break in favour of the equal
-  name, with a new `NameMatching.RuleVersion` (VT-R-025).
+- **A limit that is closed.** With matching rule version 1 the main name of an entry won a tie. If it only had one part more than the
+  customer's and another name of the entry was equal, the longer one was kept and `DifferentName` was accepted. No name in edition
+  `2026-12` does this. Version 2 prefers the equal name (ADR-0012, VT-R-025), so runs from 2026-12-24 on do not have this limit.
 
 ## Rejected options
 - **One case per hit:** the same person would be reviewed several times.

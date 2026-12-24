@@ -5,7 +5,7 @@ paths:
 
 # Persistence
 
-The reasons are in ADR-0002, ADR-0004, ADR-0019 and ADR-0020.
+The reasons are in ADR-0002, ADR-0004, ADR-0019, ADR-0020 and ADR-0021.
 
 - Command side: implement repository ports that load and save whole aggregates.
 - Query side: implement query ports with `AsNoTracking` and project straight to the read model.
@@ -23,6 +23,8 @@ The reasons are in ADR-0002, ADR-0004, ADR-0019 and ADR-0020.
 - A case is written only by its own transitions; its outcome and findings never change after the end (ADR-0016).
 - A decision never changes and is never deleted (ADR-0017). The decision, the file and the entry are saved together.
 - A started review never changes and is never deleted; one for each assessment, by a unique index (ADR-0020).
+- A comparison with a new list never changes and is never deleted; one for each assessment and list version, by a unique index. Which
+  files wait and which have new hits is only in `ApprovedFiles.cs` (ADR-0021).
 - A query port never loads an aggregate. Only two queries do, untracked: `decision-options`, through
   `IDecisionRepository.ReadBasisAsync` (ADR-0017), and the audit check, through `IAuditSnapshotSource` (ADR-0018).
 - `AuditSnapshotSource` finds unreadable values in SQL before it loads a row, because EF Core writes the value that it cannot

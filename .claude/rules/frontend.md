@@ -5,7 +5,7 @@ paths:
 
 # Frontend
 
-The reasons are in ADR-0007, ADR-0011, ADR-0019 and ADR-0020.
+The reasons are in ADR-0007, ADR-0011, ADR-0019, ADR-0020 and ADR-0021.
 
 - Import MSAL only in `src/auth/msalSession.tsx` and `src/redirect.ts`; ESLint checks it. Everything else uses
   `useAuthSession()`.
@@ -41,6 +41,8 @@ The reasons are in ADR-0007, ADR-0011, ADR-0019 and ADR-0020.
   rule; it owns the wording, in `src/customerFiles/decisionWords.ts`.
 - Whether a review can start, its reasons and the days until it is due come from `review-options`. The wording is in
   `src/customerFiles/reviewWords.ts`.
+- The comparison with a new list runs in `src/customerFiles/CompareWithList.tsx`. How many files are left comes from every answer. It stops
+  on any failure and when an answer made no progress, so it never loops without end.
 - The wording of audit actions, groups and failures is in `src/customerFiles/labels.ts`. Something unknown is "changed, or written by a
   newer release". "Everything matches." needs no failure **and** nothing left unchecked (ADR-0018).
 - "Sign out" and the theme button stay on the first line of the header at every width, and at 1280 px so do all links of an Admin.

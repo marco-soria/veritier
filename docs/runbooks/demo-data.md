@@ -6,7 +6,7 @@ Creates 200 invented customers in production, through the use cases of the api (
 
 ## Before
 1. The deploy of the release with this command ended with `RESULT: PASS (8/8)`.
-2. A screening list is published. The numbers below are for edition `2026-12`.
+2. A screening list is published. The numbers below are for edition `2026-12` alone; see [With a second edition](#with-a-second-edition).
 3. Run the `veritier` backup job by hand in Dokploy and wait until it ends.
 
 ## Dry run
@@ -60,6 +60,30 @@ exit code 0
 ```
 
 Only the time can differ. A second run shows 200 skipped, 0 created and 0 submitted, with the same tiers and hits.
+
+## With a second edition
+The seeder plans from the **oldest** published version, because the plan depends on every entry of the list. So the 200 customers are the
+same after another edition is published, and a second run adds nothing. When another version is active, it says so in its second line:
+
+```text
+Screening list version 1, edition 2026-12.
+The active list is version 2, edition 2026-12-24. The plan is of the oldest one.
+```
+
+New files are screened with the active version. Measured on 2026-12-24:
+
+| | `2026-12` alone | Seeded first, then `2026-12-24` published, second run | Both published, then seeded |
+| --- | --- | --- | --- |
+| Skipped | 0 | 200 | 0 |
+| Created, submitted | 200, 180 | 0, 0 | 200, 180 |
+| Simplified, Standard, Enhanced | 77, 47, 56 | 77, 47, 56 | 76, 47, 57 |
+| Files with a case | 70 | 70 | 71 |
+| Planted hits found | 40 of 40 | 40 of 40 | 40 of 40 |
+| Unplanned hits | 0 | 0 | 1 |
+
+- The unplanned hit is the customer at position 2, on `PEP-0081`. That entry was planted for the comparison of approved files (ADR-0021).
+- The customer at position 12 was planned with a weak hit on `SAN-0019`, and the second edition makes it a strong one. The seeder accepts a
+  hit that is stronger than planned only when the active version is not the one of the plan.
 
 ## After
 1. In the browser, filter the Enhanced files and open one, as an analyst and as a guest.

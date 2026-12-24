@@ -16,7 +16,7 @@ operated system. It complements the other two apps:
 ## 2. Actors and roles
 | Role | Can | Cannot |
 | --- | --- | --- |
-| Analyst | Create and edit customer files, run screening, work cases (say what each hit is; Domain dismisses or escalates), start a review of an approved file, decide on Simplified and Standard files whose case was not escalated: approve, reject or request information | Decide on an Enhanced file or an escalated case; decide on a file they prepared, whose review they started or whose case they worked |
+| Analyst | Create and edit customer files, run screening, work cases (say what each hit is; Domain dismisses or escalates), start a review of an approved file, compare the approved files with a new screening list, decide on Simplified and Standard files whose case was not escalated: approve, reject or request information | Decide on an Enhanced file or an escalated case; decide on a file they prepared, whose review they started or whose case they worked |
 | Reviewer | Everything an analyst can, plus decide on escalated cases and Enhanced files | Decide on a file they prepared, whose review they started or whose case they worked (four-eyes) |
 | Admin | Publish screening-list versions (the risk policy is code, ADR-0013), run retention, read the whole audit trail and check it (ADR-0018) | Change or delete audit entries (nobody can) |
 | Guest (signed in, no app role) | Read the seeded synthetic data and the history of each file | Change anything |
@@ -39,6 +39,8 @@ operated system. It complements the other two apps:
   is based on one assessment (ADR-0017).
 - **Periodic review**: the start of checking an approved file again, with a reason. It never changes (ADR-0020). Not a case, which
   is the work on the hits of a submission.
+- **Comparison**: an approved file matched against a newer screening list version, with what is new since its approval. It never
+  changes, and changes nothing in the file (ADR-0021).
 - **Audit entry**: who (user id + role), what (action, entity id, before/after state names, policy or list version),
   when (UTC). No personal values.
 
@@ -73,10 +75,11 @@ Screening
 - Names are normalized (case fold, diacritics removed, punctuation and honorifics stripped, tokens sorted) and
   compared in Domain, without a database extension. The higher of two scores counts: Jaro–Winkler over the sorted text,
   and the average of the best token pairs, where every pair needs 0.80 (ADR-0012). Threshold per list version: 0.88.
-- A list entry gives at most one hit, with its best name. The newest list version is the active one.
+- A list entry gives at most one hit, with its best name; between equal scores the one with the higher sorted text. The newest list version is the active one.
 - A hit is **strong** when the name score passes the threshold and date of birth or nationality also matches;
   **weak** when only the name matches. Any hit opens a case.
-- Each run stores the list version and the version of the matching rule it used. A new list version does not change past runs (re-screening is Phase 4).
+- Each run stores the list version and the version of the matching rule it used. A new list version does not change past runs.
+- The oldest edition of the source that is not published is offered, so every installation publishes them in the same order.
 
 Risk scoring
 - Deterministic weighted factors (occupation, volume band, source of funds, a volume that does not fit the occupation,
@@ -116,18 +119,27 @@ Decisions and four-eyes (ADR-0004, ADR-0017)
 Periodic reviews (ADR-0020)
 - A file is due when its next review date is today or earlier, in UTC. Nothing runs in the background: the queue compares dates.
 - An analyst or a reviewer starts the review. The reason is `Due` from the due date on, and `CircumstancesChanged` or
-  `RequestedEarly` before it. `NewScreeningList` is known and refused.
+  `RequestedEarly` before it. While the file has new hits it is `NewScreeningList`, and only that.
 - The file can then be edited, and is submitted again, also without a change, with a new run, assessment and decision.
 - The tier stays until the new submission and the date until the new decision. A review cannot be cancelled.
 - Whoever starts a review never decides on that file again. When a reviewer is needed and none is left, the way out is another
   account with the role Reviewer.
+
+Approved files and a new list (ADR-0021)
+- After a publication an analyst or a reviewer compares the approved files with the active list, 50 for each request. Every file gets a
+  record and an audit entry, also without news.
+- A hit is known only when it was a hit of the approval and its entry has the same content. Every other hit is new: a new entry, a
+  changed one, or an unchanged one that was no hit.
+- New hits ask for a review. A person starts it, or a later comparison without new hits ends the alert.
+- A comparison changes nothing in the file, and whoever runs it is not a preparer.
 
 Audit trail
 - Append-only table; triggers reject UPDATE, DELETE and TRUNCATE. Each entry stores the previous entry's SHA-256 and its
   own, both over the canonical form (hash chain, ADR-0010).
 - The entry of a submission has the list version, the policy version and a hash of the run and the assessment (ADR-0014).
   The entry of a finished case has a hash of the case and its findings (ADR-0016), the entry of a decision one of the
-  decision (ADR-0017) and the entry of a started review one of the review (ADR-0020).
+  decision (ADR-0017), the entry of a started review one of the review (ADR-0020) and the entry of a comparison one of the comparison
+  (ADR-0021).
 - An Admin checks the trail against the rest of the database, in one snapshot (ADR-0018). The result has the head, the last sequence
   and its hash. Kept outside the system, it proves later that no entry up to it was removed.
 - The check does not see a change of the personal or declared data of a file, of its times or its version, or of a published list.
@@ -152,7 +164,8 @@ Retention (Phase 4)
   The audit check on a database of 20,000 files that is in use: 246 MiB at most for one check, 418 MiB for checks without a pause
   (ADR-0018).
   With 20,000 files the first page of each list has a p95 of at most 62 ms without criteria and 130 ms with a name (ADR-0019).
-  The queue of reviews: 12 and 129 ms (ADR-0020).
+  The queue of reviews: 12 and 129 ms (ADR-0020), and 15 ms together with its numbers about the active list (ADR-0021).
+  Comparing 18,000 approved files: 130 s in requests of 0.5 s (p95), and each commit holds the audit lock for 6 ms (p95) (ADR-0021).
 - Customer data is not cached anywhere.
 - Rate limits on by default: 300 requests a minute for each signed-in user, from a measured session (ADR-0019), and 20 for each
   anonymous address; request size limits; ProblemDetails without personal values.
@@ -179,7 +192,7 @@ Retention (Phase 4)
 | 1 | Deployable walking skeleton: Briefs #01–#04, then first deploy (`add-app.md` Part B) | `verify-release` passes on `veritier.marcosoria.dev`; backup, freshness, restore drill and monitor done |
 | 2 | Onboarding + screening + risk scoring | A seeded file goes Draft → Submitted → assessed with tier and hits, all audited. Met on 2026-12-23: `PhaseGateTests` and `e2e/seeded/phaseGate.spec.ts` |
 | 3 | Cases, four-eyes decisions, audit timeline and hash-chain check | Reviewer approves an EDD file; self-approval refused (API + E2E). Met on 2026-12-23: `PhaseGateTests` and `e2e/seeded/phaseGate.spec.ts` |
-| 4 | Periodic review queue (done in Brief #14), re-screening on a new list version, retention and erasure | Erasure test proves personal fields are gone and the audit chain still verifies |
+| 4 | Periodic review queue (done in Brief #14), re-screening on a new list version (done in Brief #15), retention and erasure | Erasure test proves personal fields are gone and the audit chain still verifies |
 | 5 | Polish: README, videos, OpenAPI with Scalar in Development, what the user sees during a short loss of the database, release `v1.0.0`, interview notes | Release tagged; videos linked |
 
 ## 8. Phase 0 answers

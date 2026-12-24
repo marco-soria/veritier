@@ -17,7 +17,7 @@ The dependency rules are in `AGENTS.md`; the reasons are in ADR-0001 and ADR-000
 - Cut every stored time with `StoredTime.Cut`, so an answer equals the next read.
 - Pass an `AuditFact` to `IUnitOfWork.CommitAsync` for every change, and one more for each other aggregate that changes in
   the same commit (ADR-0010, ADR-0016).
-- A change that can change a name score raises `NameMatching.RuleVersion` and updates ADR-0012.
+- A change that can change a name score, or which name of an entry is kept, raises `NameMatching.RuleVersion` and updates ADR-0012.
 - A change to a weight, a band or a rule raises `RiskPolicy.Version` and updates ADR-0013.
 - A new field in an audit entry or in the evidence needs a new format version (ADR-0010, ADR-0014).
 - `AuditCheck` is the only copy of the steps of ADR-0018. A failure has a code, an id or a sequence, never a value. A step that cannot
@@ -35,4 +35,8 @@ The dependency rules are in `AGENTS.md`; the reasons are in ADR-0001 and ADR-000
   page may check less, never something else.
 - `ReviewRule` is the only place that says who can start a periodic review, when and with which reason (ADR-0020). Days are counted in
   UTC, with its `DaysUntil`.
+- `FileComparison` is the only place that says what is new about a hit, always against the list version of the approval (ADR-0021). A
+  comparison never changes the file and never makes a preparer.
+- When the version of an aggregate cannot show that something changed meanwhile, use `IUnitOfWork.CommitIfAsync`. Its condition reads
+  the database after the audit lock is taken (ADR-0021).
 - `CustomerFile.IsEditable` says whether a file can be edited and submitted, never `Status == Draft`.

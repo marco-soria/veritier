@@ -16,7 +16,9 @@ and times are never invented (ADR-0015), so a review must also be able to start 
 3. **A review is a record that never changes:** the file, the assessment that it reviews, the reason, the date on which it was due, who
    and when. There is one for each assessment at most.
 4. **The reason comes from a closed list.** From the due date on it is `Due`, and only that. Before it: `CircumstancesChanged` or
-   `RequestedEarly`. `NewScreeningList` is known by this release and refused, so that the release of Brief #15 can write it (VT-D-084).
+   `RequestedEarly`. `NewScreeningList` was known and refused at first, so that the release of Brief #15 could write it (VT-D-084).
+   **Since [ADR-0021](0021-screening-approved-files-again.md) it is the only reason while the newest comparison of the file has new hits,**
+   also from the due date on, and it is refused otherwise.
 5. **An analyst or a reviewer starts it, becomes a preparer and never decides on that file again,** also not after a later approval.
 6. **The tier stays until the new submission, and the date until the new decision.** The page says that they are from the earlier
    approval. Any decision ends the earlier date: an approval gives a new one, and a rejection and a request for information give none.
@@ -36,7 +38,7 @@ and times are never invented (ADR-0015), so a review must also be able to start 
 - It has approved files and files in review. **After a new submission or a request for information during a review, the file is not in it
   any more:** it is in "Decisions" or in "Customer files", and the page says so.
 - It searches, filters and counts as in ADR-0019. The filters are the tier and the status: `Overdue`, `Within90Days` (tomorrow to 90 days
-  from today), `Later` and `InReview`.
+  from today), `Later`, `InReview` and, since ADR-0021, `NewHits`, which says nothing about the date.
 - **The order is by due date,** so the cursor is a date and an id, `yyyy-MM-dd_<id>`. It is a position, as in ADR-0019: any date and id
   give an answer, and any other text is a 400.
 - The first page has `nextDueOn` only when no approved file with this name and tier is due.
