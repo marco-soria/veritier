@@ -42,6 +42,19 @@ Open <http://localhost:5173>. There are two kinds of sign-in, and the api and th
 
 The first start on an empty database logs one harmless EF Core error about the missing migrations history table.
 
+### Look at the api
+[`docs/api/openapi.json`](docs/api/openapi.json) describes every endpoint: who may call it, what it answers and the codes of its errors. The
+tests compare it with the real answers.
+
+In Development the api also shows it with Scalar, at <http://localhost:5217/scalar>. To send a request there you need a token. This copies
+one that is valid for an hour. The users are `analyst`, `analyst2`, `reviewer`, `admin` and `guest`:
+
+```powershell
+(Invoke-RestMethod http://localhost:5217/dev/token -Method Post -ContentType application/json -Body '{ "user": "analyst" }').accessToken | Set-Clipboard
+```
+
+Paste it as "Bearer Token" under "Authentication". It is gone after a reload. With Entra, `/dev/token` does not exist.
+
 ## Test it
 All but the unit tests need Docker.
 
@@ -57,6 +70,7 @@ pwsh scripts/compose-smoke.ps1     # both images in the published Compose file
 
 ## Documentation
 - [Baseline](docs/veritier-baseline.md): scope, domain rules and roadmap
+- [The api](docs/api/openapi.json) (OpenAPI 3.1)
 - [Architecture decision records](docs/adr/README.md)
 - [Decisions log](docs/decisions.md)
 - [Deployment conventions](docs/deployment-conventions.md)

@@ -27,7 +27,7 @@ only. Scope and domain rules: `docs/veritier-baseline.md`. Current state: the la
 - Synthetic screening lists: `src/backend/VeriTier.Adapters.ScreeningLists/Editions/`, made by
   `scripts/new-screening-edition.ps1`. A released edition never changes
 - `scripts/`, `deploy/compose/` (generated Compose file and `.env.example`)
-- `docs/adr/`, `docs/briefs/`, `docs/decisions.md`, `docs/deployment-conventions.md`, `docs/git-workflow.md`
+- `docs/adr/`, `docs/api/openapi.json` (generated), `docs/briefs/`, `docs/decisions.md`, `docs/deployment-conventions.md`, `docs/git-workflow.md`
 
 ## Commands
 - Build: `dotnet build`. Test: `dotnet test` (needs Docker). Format: `dotnet format --verify-no-changes`.
@@ -41,6 +41,8 @@ only. Scope and domain rules: `docs/veritier-baseline.md`. Current state: the la
   needs Docker.
 - Demo data: `dotnet VeriTier.Api.dll seed [--dry-run]`, see `docs/runbooks/demo-data.md`. Missing cases:
   `open-cases [--dry-run]`, see `docs/runbooks/open-cases.md`. Agents run neither in production.
+- After a change of an endpoint or an answer, write `docs/api/openapi.json` again:
+  `dotnet test --project tests/VeriTier.Api.IntegrationTests --explicit only --filter-method VeriTier.Api.IntegrationTests.ApiDescriptionTests.Write`
 - After an AppHost change: `pwsh scripts/compose-publish.ps1`, and commit the generated file.
 - New migration: `dotnet tool restore`, then
   `dotnet ef migrations add <Name> --project src/backend/VeriTier.Adapters.Persistence`.
