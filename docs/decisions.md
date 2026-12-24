@@ -307,3 +307,9 @@ This file is append-only, and CI checks it: the version on the base branch must 
 | --- | --- | --- |
 | VT-R-032 | Whoever can sign in can search the names of all customers | All data is synthetic, and guests already read every file. The limit slows down whoever opens every file, not whoever copies the lists |
 | VT-R-033 | A search reads every name, so its time grows with the files | Measured with 20,000 files: p95 of 130 ms at most. An index or a stored column only when a measurement asks for it |
+
+## 2026-12-24, Brief #14
+
+| ID | Decision | Notes |
+| --- | --- | --- |
+| VT-D-143 | The state `InReview` is known one release before it is written | Applies VT-D-084. Release `b6ed467` was measured on 2026-12-24 with such a file. The three lists, the detail, the history and the past decisions of the file are a 200, and the api sends the state as it is; no state of "Decisions" has the file. The page of each of its cases, `decision-options`, an edit, a submission and a decision are a 500, and `?status=InReview` is a 400. The audit check reports one `unreadable_value` and counts the tier copy, the state and the preparers of that file as not checked. By its code, its web app shows "Unknown" |

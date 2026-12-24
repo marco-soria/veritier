@@ -133,6 +133,7 @@ public sealed class UseCaseTests
     [InlineData(CustomerFileStatus.Submitted)]
     [InlineData(CustomerFileStatus.Approved)]
     [InlineData(CustomerFileStatus.Rejected)]
+    [InlineData(CustomerFileStatus.InReview)]
     public async Task Edit_NotEditable_IsRefusedAndChangesNothing(CustomerFileStatus status)
     {
         var first = (await CreateAsync(Input())).Value.Id;
