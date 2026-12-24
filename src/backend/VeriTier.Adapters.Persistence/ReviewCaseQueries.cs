@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using VeriTier.Application.Cases;
 using VeriTier.Domain.Cases;
+using VeriTier.Domain.CustomerFiles;
 using VeriTier.Domain.Screening;
 
 namespace VeriTier.Adapters.Persistence;
@@ -44,6 +45,9 @@ internal sealed class ReviewCaseQueries(VeriTierDbContext database) : IReviewCas
                 item.CustomerFileId,
                 item.Status,
                 item.Version,
+                FileStatus = file.Status,
+                IsEarlierSubmission = database.RiskAssessments.Any(
+                    other => other.CustomerFileId == item.CustomerFileId && other.Id > assessment.Id),
                 item.OpenedAt,
                 item.StartedAt,
                 StartedByYou = item.StartedBy == userId,
@@ -85,6 +89,8 @@ internal sealed class ReviewCaseQueries(VeriTierDbContext database) : IReviewCas
             CustomerFileId = found.CustomerFileId,
             Status = found.Status.ToString(),
             Version = found.Version,
+            FileStatus = found.FileStatus.ToString(),
+            IsEarlierSubmission = found.IsEarlierSubmission,
             OpenedAt = found.OpenedAt,
             StartedAt = found.StartedAt,
             StartedByYou = found.StartedByYou,
@@ -93,7 +99,9 @@ internal sealed class ReviewCaseQueries(VeriTierDbContext database) : IReviewCas
             Outcome = found.Outcome?.ToString(),
             Tier = found.Tier.ToString(),
             Points = found.Points,
-            Customer = found.Customer,
+            Customer = found.IsEarlierSubmission || found.FileStatus == CustomerFileStatus.InformationRequested
+                ? null
+                : found.Customer,
             Hits =
             [
                 .. hits
@@ -131,6 +139,7 @@ internal sealed class ReviewCaseQueries(VeriTierDbContext database) : IReviewCas
             Id = item.Id,
             CustomerFileId = item.CustomerFileId,
             Status = item.Status.ToString(),
+            FileStatus = file.Status.ToString(),
             GivenName = file.Person.GivenName.Value,
             FamilyName = file.Person.FamilyName.Value,
             Tier = assessment.Tier.ToString(),

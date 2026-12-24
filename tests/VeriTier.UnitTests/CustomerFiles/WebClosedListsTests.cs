@@ -3,6 +3,7 @@ using System.Text.Json;
 using VeriTier.Domain;
 using VeriTier.Domain.Cases;
 using VeriTier.Domain.CustomerFiles;
+using VeriTier.Domain.Decisions;
 using VeriTier.Domain.RiskScoring;
 using VeriTier.Domain.Screening;
 
@@ -19,6 +20,8 @@ public sealed class WebClosedListsTests
             ["reviewCaseStatus"] = Enum.GetNames<ReviewCaseStatus>(),
             ["hitFinding"] = Enum.GetNames<HitFinding>(),
             ["falsePositiveReason"] = Enum.GetNames<FalsePositiveReason>(),
+            ["decisionKind"] = Enum.GetNames<DecisionKind>(),
+            ["decisionReason"] = Enum.GetNames<DecisionReason>(),
             ["documentType"] = Enum.GetNames<DocumentType>(),
             ["occupation"] = Enum.GetNames<Occupation>(),
             ["expectedMonthlyVolumeUsd"] = Enum.GetNames<MonthlyVolume>(),

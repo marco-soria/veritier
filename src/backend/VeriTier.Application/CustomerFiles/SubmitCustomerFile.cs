@@ -11,7 +11,7 @@ using VeriTier.Domain.Screening;
 namespace VeriTier.Application.CustomerFiles;
 
 /// <summary>
-/// Screens a draft against the active list, scores it, submits it and opens a case when it needs one, all in one commit. The
+/// Screens a draft or a corrected file against the active list, scores it, submits it and opens a case when it needs one, all in one commit. The
 /// caller names the version they saw.
 /// </summary>
 public sealed class SubmitCustomerFile(

@@ -1,3 +1,4 @@
+using VeriTier.Domain.Decisions;
 using VeriTier.Domain.RiskScoring;
 
 namespace VeriTier.Domain.CustomerFiles;
@@ -17,7 +18,7 @@ public sealed class CustomerFile
 
     public CustomerFileStatus Status { get; private set; }
 
-    /// <summary>Goes up by one with every edit and with the submission. Both name the version their author saw.</summary>
+    /// <summary>Goes up by one with every edit, submission and decision. Each names the version its author saw.</summary>
     public int Version { get; private set; }
 
     public PersonalDetails Person { get; private set; } = null!;
@@ -30,7 +31,10 @@ public sealed class CustomerFile
 
     public DateTimeOffset UpdatedAt { get; private set; }
 
-    /// <summary>The current tier and its points. Null in a draft. The assessment explains them.</summary>
+    /// <summary>
+    /// The tier and the points of the newest submission, which the assessment explains. Null in a draft. They stay while the
+    /// file waits for information.
+    /// </summary>
     public DueDiligenceTier? Tier { get; private set; }
 
     public int? Points { get; private set; }
@@ -39,7 +43,10 @@ public sealed class CustomerFile
 
     public DateTimeOffset? SubmittedAt { get; private set; }
 
-    /// <summary>Everyone who created, edited or submitted the file. None of them may approve it (ADR-0004).</summary>
+    /// <summary>Only in an approved file.</summary>
+    public DateOnly? NextReviewOn { get; private set; }
+
+    /// <summary>Everyone who created, edited or submitted the file. None of them may decide on it (ADR-0004).</summary>
     public IReadOnlyCollection<Preparer> Preparers => _preparers;
 
     public static CustomerFile Create(
@@ -69,17 +76,17 @@ public sealed class CustomerFile
             ? Document
             : new InvalidFields(numberField, FieldCodes.Required);
 
-    /// <summary>Only a draft can be edited.</summary>
-    public bool IsEditable => Status == CustomerFileStatus.Draft;
+    /// <summary>Only a draft and a file that was sent back can be edited and submitted.</summary>
+    public bool IsEditable => Status is CustomerFileStatus.Draft or CustomerFileStatus.InformationRequested;
 
-    /// <summary>Replaces every field.</summary>
+    /// <summary>Replaces every field and keeps the state.</summary>
     /// <exception cref="InvalidOperationException">The file is not editable: the caller did not check it.</exception>
     public void Edit(
         PersonalDetails person, IdentityDocument document, DeclaredRiskData risk, Actor actor, DateTimeOffset now)
     {
         if (!IsEditable)
         {
-            throw new InvalidOperationException("Only a draft can be edited.");
+            throw new InvalidOperationException("The customer file cannot be edited in this state.");
         }
 
         Person = person;
@@ -90,14 +97,14 @@ public sealed class CustomerFile
         RecordPreparer(actor);
     }
 
-    /// <summary>Ends the draft with the tier of its assessment. Whoever submits becomes a preparer.</summary>
-    /// <exception cref="InvalidOperationException">The file is not a draft, or the assessment is of another file.</exception>
+    /// <summary>Hands the file over with the tier of its assessment. Whoever submits becomes a preparer.</summary>
+    /// <exception cref="InvalidOperationException">The file is not editable, or the assessment is of another file.</exception>
     public void Submit(RiskAssessment assessment, Actor actor, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(assessment);
         if (!IsEditable)
         {
-            throw new InvalidOperationException("Only a draft can be submitted.");
+            throw new InvalidOperationException("The customer file cannot be submitted in this state.");
         }
 
         if (assessment.CustomerFileId != Id)
@@ -113,6 +120,15 @@ public sealed class CustomerFile
         Version++;
         UpdatedAt = StoredTime.Cut(now);
         RecordPreparer(actor);
+    }
+
+    /// <summary>Only <see cref="CustomerFileDecision.Decide"/> calls it, after the rule.</summary>
+    internal void Decide(CustomerFileDecision decision)
+    {
+        Status = CustomerFileDecision.StatusAfter(decision.Kind);
+        NextReviewOn = decision.NextReviewOn;
+        Version++;
+        UpdatedAt = decision.DecidedAt;
     }
 
     private void RecordPreparer(Actor actor)

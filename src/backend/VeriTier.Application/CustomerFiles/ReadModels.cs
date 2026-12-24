@@ -42,6 +42,9 @@ public sealed class CustomerFileDetails
 
     public required int? Points { get; init; }
 
+    /// <summary>Only in an approved file.</summary>
+    public required DateOnly? NextReviewOn { get; init; }
+
     public required DateTimeOffset CreatedAt { get; init; }
 
     public required DateTimeOffset UpdatedAt { get; init; }
@@ -66,6 +69,7 @@ public sealed class CustomerFileDetails
         IsPoliticallyExposed = file.Risk.IsPoliticallyExposed,
         Tier = file.Tier?.ToString(),
         Points = file.Points,
+        NextReviewOn = file.NextReviewOn,
         CreatedAt = file.CreatedAt,
         UpdatedAt = file.UpdatedAt,
     };

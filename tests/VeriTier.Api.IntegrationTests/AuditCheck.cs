@@ -4,13 +4,21 @@ using VeriTier.Adapters.Persistence;
 using VeriTier.Domain.Audit;
 using VeriTier.Domain.Cases;
 using VeriTier.Domain.CustomerFiles;
+using VeriTier.Domain.Decisions;
 using VeriTier.Domain.RiskScoring;
 
 namespace VeriTier.Api.IntegrationTests;
 
-/// <summary>The whole check of ADR-0014 and ADR-0016 over a database.</summary>
+/// <summary>The whole check of ADR-0014, ADR-0016 and ADR-0017 over a database.</summary>
 internal static class AuditCheck
 {
+    private static readonly Dictionary<AuditAction, DecisionKind> _decisions = new()
+    {
+        [AuditAction.CustomerFileApproved] = DecisionKind.Approve,
+        [AuditAction.CustomerFileRejected] = DecisionKind.Reject,
+        [AuditAction.InformationRequested] = DecisionKind.RequestInformation,
+    };
+
     /// <returns>What does not verify, each with the id of its row. Empty when the database is intact.</returns>
     public static async Task<List<string>> RunAsync(IServiceProvider services)
     {
@@ -21,6 +29,7 @@ internal static class AuditCheck
         var runs = await database.ScreeningRuns.AsNoTracking().ToDictionaryAsync(run => run.Id, cancellationToken);
         var assessments = await database.RiskAssessments.AsNoTracking().ToListAsync(cancellationToken);
         var cases = await database.ReviewCases.AsNoTracking().ToListAsync(cancellationToken);
+        var decisions = await database.CustomerFileDecisions.AsNoTracking().ToListAsync(cancellationToken);
         var entries = await database.AuditEntries.AsNoTracking().OrderBy(entry => entry.Sequence).ToListAsync(cancellationToken);
         var problems = new List<string>();
 
@@ -42,7 +51,14 @@ internal static class AuditCheck
             "case",
             AuditAction.ReviewCaseFinished,
             cases.Where(item => item.FinishedAt is not null).Select(item => (item.Id, ReviewCaseEvidence.ComputeHash(item))));
+        foreach (var (action, kind) in _decisions)
+        {
+            Compare("decision", action, decisions.Where(item => item.Kind == kind)
+                .Select(item => (item.CustomerFileId, DecisionEvidence.ComputeHash(item))));
+        }
+
         foreach (var entry in entries.Where(entry => entry.EvidenceHash is not null
+            && !_decisions.ContainsKey(entry.Action)
             && entry.Action is not (AuditAction.CustomerFileSubmitted or AuditAction.ReviewCaseFinished)))
         {
             problems.Add($"unexpected evidence {entry.Sequence}");
@@ -54,7 +70,19 @@ internal static class AuditCheck
         {
             var assessment = newest.GetValueOrDefault(file.Id);
             Expect((file.Tier, file.Points) == (assessment?.Tier, assessment?.Points), $"copy {file.Id}");
-            Expect(file.Status == CustomerFileStatus.Draft == (assessment is null), $"submitted {file.Id}");
+        }
+
+        // The state and the next review of each file, against its newest decision and submission and its last entry.
+        var states = entries.Where(entry => entry.EntityType == nameof(CustomerFile)).ToLookup(entry => entry.EntityId);
+        foreach (var file in files)
+        {
+            var assessment = newest.GetValueOrDefault(file.Id);
+            var decision = decisions.SingleOrDefault(item => item.RiskAssessmentId == assessment?.Id);
+            var expected = assessment is null ? CustomerFileStatus.Draft
+                : decision is null ? CustomerFileStatus.Submitted
+                : CustomerFileDecision.StatusAfter(decision.Kind);
+            Expect(file.Status == expected && states[file.Id].LastOrDefault()?.StateAfter == file.Status.ToString(), $"file state {file.Id}");
+            Expect(file.NextReviewOn == decision?.NextReviewOn, $"next review {file.Id}");
         }
 
         // Every assessment that needs a case has one, and no other has.
@@ -79,7 +107,40 @@ internal static class AuditCheck
             Expect(finish?.StateAfter == item.Outcome?.ToString(), $"outcome {item.Id}");
         }
 
+        // Four-eyes, from the trail. An entry of a case has no file: the case names it, and the link counts only while the
+        // evidence of the submission or of the finished case covers it.
+        var filesOfAssessments = assessments
+            .Where(item => HasEvidence(AuditAction.CustomerFileSubmitted, item.CustomerFileId, AssessmentEvidence.ComputeHash(runs[item.ScreeningRunId], item)))
+            .ToDictionary(item => item.Id, item => item.CustomerFileId);
+        var filesOfCases = cases
+            .Where(item => filesOfAssessments.GetValueOrDefault(item.RiskAssessmentId) == item.CustomerFileId
+                && (item.FinishedAt is null || HasEvidence(AuditAction.ReviewCaseFinished, item.Id, ReviewCaseEvidence.ComputeHash(item))))
+            .ToDictionary(item => item.Id, item => item.CustomerFileId);
+        var involved = new HashSet<(Guid User, Guid File)>();
+        foreach (var entry in entries)
+        {
+            if (entry.Action is AuditAction.CustomerFileCreated or AuditAction.CustomerFileEdited or AuditAction.CustomerFileSubmitted)
+            {
+                involved.Add((entry.ActorId, entry.EntityId));
+            }
+            else if (entry.Action is AuditAction.ReviewCaseStarted or AuditAction.ReviewCaseFinished)
+            {
+                Expect(filesOfCases.ContainsKey(entry.EntityId), $"four-eyes without the file of case {entry.EntityId}");
+                involved.Add((entry.ActorId, filesOfCases.GetValueOrDefault(entry.EntityId)));
+            }
+            else if (_decisions.ContainsKey(entry.Action))
+            {
+                Expect(!involved.Contains((entry.ActorId, entry.EntityId)), $"four-eyes {entry.EntityId}");
+                Expect(
+                    decisions.Any(item => item.DecidedBy == entry.ActorId && item.DecidedAt == entry.Time && item.CustomerFileId == entry.EntityId),
+                    $"decider {entry.EntityId}");
+            }
+        }
+
         return problems;
+
+        bool HasEvidence(AuditAction action, Guid id, byte[] hash) =>
+            entries.Any(entry => entry.Action == action && entry.EntityId == id && entry.EvidenceHash?.SequenceEqual(hash) == true);
 
         void Compare(string what, AuditAction action, IEnumerable<(Guid Id, byte[] Hash)> stored)
         {

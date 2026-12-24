@@ -172,6 +172,10 @@ namespace VeriTier.Adapters.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<DateOnly?>("NextReviewOn")
+                        .HasColumnType("date")
+                        .HasColumnName("next_review_on");
+
                     b.Property<int?>("Points")
                         .HasColumnType("integer")
                         .HasColumnName("points");
@@ -206,6 +210,58 @@ namespace VeriTier.Adapters.Persistence.Migrations
                         .HasName("pk_customer_files");
 
                     b.ToTable("customer_files", (string)null);
+                });
+
+            modelBuilder.Entity("VeriTier.Domain.Decisions.CustomerFileDecision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CustomerFileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_file_id");
+
+                    b.Property<DateTimeOffset>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid>("DecidedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("kind");
+
+                    b.Property<DateOnly?>("NextReviewOn")
+                        .HasColumnType("date")
+                        .HasColumnName("next_review_on");
+
+                    b.Property<string>("Reason")
+                        .HasColumnType("text")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid>("RiskAssessmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("risk_assessment_id");
+
+                    b.Property<bool>("Statement")
+                        .HasColumnType("boolean")
+                        .HasColumnName("statement");
+
+                    b.HasKey("Id")
+                        .HasName("pk_customer_file_decisions");
+
+                    b.HasIndex("CustomerFileId")
+                        .HasDatabaseName("ix_customer_file_decisions_customer_file_id");
+
+                    b.HasIndex("RiskAssessmentId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_customer_file_decisions_risk_assessment_id");
+
+                    b.ToTable("customer_file_decisions", (string)null);
                 });
 
             modelBuilder.Entity("VeriTier.Domain.RiskScoring.RiskAssessment", b =>
@@ -546,6 +602,23 @@ namespace VeriTier.Adapters.Persistence.Migrations
 
                     b.Navigation("Risk")
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("VeriTier.Domain.Decisions.CustomerFileDecision", b =>
+                {
+                    b.HasOne("VeriTier.Domain.CustomerFiles.CustomerFile", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerFileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_customer_file_decisions_customer_files_customer_file_id");
+
+                    b.HasOne("VeriTier.Domain.RiskScoring.RiskAssessment", null)
+                        .WithMany()
+                        .HasForeignKey("RiskAssessmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_customer_file_decisions_risk_assessments_risk_assessment_id");
                 });
 
             modelBuilder.Entity("VeriTier.Domain.RiskScoring.RiskAssessment", b =>

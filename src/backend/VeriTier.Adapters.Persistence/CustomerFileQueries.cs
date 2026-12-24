@@ -27,6 +27,7 @@ internal sealed class CustomerFileQueries(VeriTierDbContext database) : ICustome
             IsPoliticallyExposed = file.Risk.IsPoliticallyExposed,
             Tier = file.Tier == null ? null : file.Tier.ToString(),
             Points = file.Points,
+            NextReviewOn = file.NextReviewOn,
             CreatedAt = file.CreatedAt,
             UpdatedAt = file.UpdatedAt,
         }).SingleOrDefaultAsync(cancellationToken);

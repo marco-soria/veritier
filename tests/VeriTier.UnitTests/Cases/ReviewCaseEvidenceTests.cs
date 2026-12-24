@@ -99,11 +99,11 @@ public sealed class ReviewCaseEvidenceTests
     }
 
     [Fact]
-    public void ComputeHash_StatusMovesOn_IsTheSame()
+    public void ComputeHash_StatusChanged_IsTheSame()
     {
         var before = ReviewCaseEvidence.ComputeHash(_case);
 
-        typeof(ReviewCase).GetProperty(nameof(ReviewCase.Status))!.SetValue(_case, ReviewCaseStatus.Approved);
+        typeof(ReviewCase).GetProperty(nameof(ReviewCase.Status))!.SetValue(_case, ReviewCaseStatus.Open);
 
         Assert.Equal(before, ReviewCaseEvidence.ComputeHash(_case));
     }

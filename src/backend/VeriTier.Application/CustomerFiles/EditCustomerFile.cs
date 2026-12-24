@@ -4,7 +4,7 @@ using VeriTier.Domain.CustomerFiles;
 
 namespace VeriTier.Application.CustomerFiles;
 
-/// <summary>Replaces every field of a draft. The caller names the version they saw.</summary>
+/// <summary>Replaces every field of a draft or of a file that waits for information. The caller names the version they saw.</summary>
 public sealed class EditCustomerFile(
     ICustomerFileRepository files, IUnitOfWork unitOfWork, DocumentHasher hasher, TimeProvider clock)
 {

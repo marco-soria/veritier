@@ -39,7 +39,7 @@ public sealed record CustomerFileNotFound : Failure;
 /// <summary>Somebody changed the customer file or the case since the caller read it.</summary>
 public sealed record StaleVersion : Failure;
 
-/// <summary>The customer file was submitted, so it cannot be edited.</summary>
+/// <summary>The customer file is neither a draft nor waiting for information, so it cannot be edited or submitted.</summary>
 public sealed record NotADraft : Failure;
 
 /// <summary>Nobody can be screened before a list is published.</summary>
@@ -56,6 +56,27 @@ public sealed record CaseNotOpen : Failure;
 
 /// <summary>Only a case in progress can be finished.</summary>
 public sealed record CaseNotInProgress : Failure;
+
+/// <summary>Only a submitted customer file can get a decision.</summary>
+public sealed record NotSubmitted : Failure;
+
+/// <summary>The newest assessment needs a case, and it is open, in progress or missing.</summary>
+public sealed record CaseNotFinished : Failure;
+
+/// <summary>Neither an analyst nor a reviewer.</summary>
+public sealed record ReadOnlyUser : Failure;
+
+/// <summary>The user created, edited or submitted the customer file.</summary>
+public sealed record PreparedByYou : Failure;
+
+/// <summary>The user started or finished a case of the customer file, of any submission.</summary>
+public sealed record WorkedByYou : Failure;
+
+/// <summary>The tier is Enhanced or the case was escalated.</summary>
+public sealed record NeedsReviewer : Failure;
+
+/// <summary>A confirmed sanctions match leaves only the rejection.</summary>
+public sealed record SanctionsMatch : Failure;
 
 public sealed record DuplicateDocument(Guid ExistingId) : Failure;
 

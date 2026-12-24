@@ -14,8 +14,6 @@ export const labels = {
     InProgress: 'In progress',
     Dismissed: 'Dismissed',
     Escalated: 'Sent to a reviewer',
-    Approved: 'Approved',
-    Rejected: 'Rejected',
   },
   hitFinding: {
     FalsePositive: 'Another person (false positive)',
@@ -26,6 +24,16 @@ export const labels = {
     DifferentName: 'Different name',
     DifferentDateOfBirth: 'Different date of birth',
     DifferentNationality: 'Different nationality',
+  },
+  decisionKind: { Approve: 'Approve', Reject: 'Reject', RequestInformation: 'Request information' },
+  decisionReason: {
+    ConfirmedSanctionsMatch: 'Confirmed match on a sanctions list',
+    RiskTooHigh: 'The risk is too high',
+    InformationNotReliable: 'The information is not reliable',
+    Identity: 'Identity details',
+    Document: 'Identity document',
+    Residence: 'Residence',
+    OccupationAndFunds: 'Occupation and funds',
   },
   documentType: { Passport: 'Passport', NationalId: 'National identity card', ResidencePermit: 'Residence permit' },
   occupation: {
@@ -129,12 +137,6 @@ export interface Option {
 /** In the order of Domain. */
 export const optionsFor = (list: ListName): Option[] =>
   closedLists[list].map((code) => ({ code, label: labelFor(list, code) }));
-
-/** This release writes only these states. The others are known for the next one (VT-D-084), so no filter offers them yet. */
-export const filterOptions = {
-  status: optionsFor('status').filter(({ code }) => ['Draft', 'Submitted'].includes(code)),
-  reviewCaseStatus: optionsFor('reviewCaseStatus').filter(({ code }) => !['Approved', 'Rejected'].includes(code)),
-};
 
 export const countryOptions: Option[] = closedLists.countries
   .map((code) => ({ code, label: countryName(code) }))
