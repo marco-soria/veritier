@@ -13,6 +13,8 @@ they prepared. This ADR takes the stricter reading.
 - Simplified and Standard files without open cases can be approved by another analyst or by a reviewer.
 - Enhanced files and escalated cases can be approved only by a reviewer who neither submitted the file nor worked its
   cases.
+- [ADR-0017](0017-decisions-and-four-eyes.md) extends this to the three decisions and to every case of the file, and has the
+  rule as it is enforced.
 - The check runs in Domain, not only in the UI or the authorization policy.
 - Audit entries are written in the same transaction as the change, protected by a trigger against UPDATE and DELETE,
   and chained with SHA-256.

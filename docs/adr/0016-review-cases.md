@@ -33,6 +33,7 @@ files without a case, and its audit trail cannot be corrected.
    name of a system user without roles. The exit codes are those of `seed` (ADR-0015).
 9. **This release knows the values that the next one writes** and never writes them (VT-D-084): file states
    `InformationRequested`, `Approved` and `Rejected`; case states `Approved` and `Rejected`.
+   [ADR-0017](0017-decisions-and-four-eyes.md) writes the first three and removes the two of the case.
 
 **Equal names are not a score of 1.** The score is the higher of two (ADR-0012). The token alignment is also 1 when one
 name only lacks a part, as "Zorvan Quillmar" and "Zorvan Quillmar Bestrane", and there the names do differ. The similarity
@@ -56,7 +57,7 @@ reference, the finding and the reason. The state and the version are left out, b
 8. For each case, compare the state with its last entry, and the opening, the starter, the finisher and the outcome with
    the entries of those actions.
 
-`AuditCheck` in the integration tests does all eight. The check that an Admin runs comes in Brief #12.
+ADR-0017 adds steps 9 to 11 for decisions, and `AuditCheck` in the integration tests does all of them. The check that an Admin runs comes in Brief #12.
 
 ## Consequences
 - Whoever starts or finishes a case cannot decide on it (`HasWorked`). A reviewer who starts one by mistake loses it, so

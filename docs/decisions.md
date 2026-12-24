@@ -242,3 +242,28 @@ This file is append-only, and CI checks it: the version on the base branch must 
 | VT-R-023 | A release before this one opens no cases, so a rollback can leave files without one | The command opens them and the check finds them; measured with `bfecb01`, `docs/runbooks/release.md` |
 | VT-R-024 | A reviewer who starts a case by mistake cannot decide on it | The page says so before starting |
 | VT-R-025 | When the main name of an entry has one part more than the customer's and another name of the entry is equal, the run keeps the main name and `DifferentName` is accepted | None of the 332 names in edition `2026-12` does this. The solution is a tie-break in favour of the equal name, with a new version of the matching rule; decide it before publishing another edition |
+
+## 2026-12-23, Brief #11
+
+| ID | Decision | Notes |
+| --- | --- | --- |
+| VT-D-110 | A decision belongs to the file, never changes and is based on one assessment, which has at most one | ADR-0017 |
+| VT-D-111 | One Domain rule says what a user can decide and why not; the command and the page use it. `decision-options` is the only query that loads aggregates, without tracking | ADR-0017; an exception to ADR-0002, named in `AGENTS.md` |
+| VT-D-112 | Preparers of the file and workers of any of its cases never decide on it, at any tier and with any role. A user who can only read has a refusal of their own, `read_only` | ADR-0017; extends ADR-0004 |
+| VT-D-113 | A confirmed sanctions match can only be rejected | Completes the rule of ADR-0013 |
+| VT-D-114 | A confirmed PEP match sets a review every 12 months and does not change the tier. The next review counts from the date of the approval in UTC | Refines baseline section 4; ADR-0017 |
+| VT-D-115 | An unclear finding needs a statement before an approval, stored as a boolean. The page names the entries that it covers | ADR-0017 |
+| VT-D-116 | There are no notes in the MVP | Closes the open point of ADR-0016; changes baseline section 4 |
+| VT-D-117 | The case has no states `Approved` and `Rejected` | Supersedes part of VT-D-108 |
+| VT-D-118 | A file can be corrected and submitted again after a request for information | Closes VT-R-017; changes baseline sections 3 and 4 |
+| VT-D-119 | The api sends no values of the customer with a case whose file waits for information or was submitted again | ADR-0017; the owner's decision. A notice alone could stand beside "Same" and two different dates |
+| VT-D-120 | Whoever decides sees the finding of every hit above the form, and a request for information stands above "Edit" and "Submit again" | ADR-0017; the owner's decision after the review |
+| VT-D-121 | Four-eyes is proven from the audit trail plus the link from a case to its file that the evidence covers | ADR-0017, step 11. It fails for a case that somebody worked on and that was moved to another file |
+| VT-D-122 | `969e4bd0147b1796b6a84fa0abe9aa66f0343a99` is the oldest safe rollback once a decision is written | `docs/runbooks/release.md`. Run on 2026-12-23 on a database with the three states |
+| VT-D-123 | The queue of decisions has no index of its own | Measured with the SQL of EF Core: at most 0.3 ms with 200 files and 1.4 ms with 20,000. Development machine; not a load test |
+| VT-D-124 | E2E tests do not borrow data from other files | They pass with 1, 2 and the default number of workers |
+
+| ID | Risk | Mitigation |
+| --- | --- | --- |
+| VT-R-026 | A decision made by mistake cannot be undone | Two steps that say what happens; a rejected customer needs an owner's decision in Phase 4 |
+| VT-R-027 | With one reviewer account, a file that this account prepared and that needs a reviewer cannot be decided | The page says why; the owner does not prepare files with it |

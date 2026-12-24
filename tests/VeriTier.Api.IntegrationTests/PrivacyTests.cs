@@ -247,6 +247,26 @@ public sealed class PrivacyTests(PostgresFixture postgres)
         }
 
         await SendAsync(admin, HttpMethod.Get, $"{cases}?status=Velumeplo", null, 400);
+
+        // The decisions: read, refused with a name where it does not belong, and one of each kind that sends back and approves.
+        using var reviewer = factory.CreateClient().WithToken(TestTokens.Create(
+            "00000000-0000-4000-8000-0000000000ab", roles: ["Reviewer"], extraClaims: PersonalClaims()));
+        await SendAsync(admin, HttpMethod.Get, $"{files}/waiting", null, 200);
+        await SendAsync(admin, HttpMethod.Get, $"{files}/waiting?tier=Velumeplo", null, 400);
+        await SendAsync(analyst, HttpMethod.Post, $"{files}/{strong}/decisions", "{ \"version\": 2, \"kind\": \"Approve\" }", 403);
+        await SendAsync(reviewer, HttpMethod.Post, $"{files}/{strong}/decisions",
+            "{ \"version\": 2, \"kind\": \"Velumeplo\", \"reason\": \"Oskustra\" }", 400);
+        await SendAsync(reviewer, HttpMethod.Post, $"{files}/{strong}/decisions", "{ \"statement\": \"Velumeplo\" }", 400);
+        await SendAsync(reviewer, HttpMethod.Post, $"{files}/{strong}/decisions",
+            "{ \"version\": 2, \"kind\": \"Approve\", \"statement\": true }", 200);
+        await SendAsync(reviewer, HttpMethod.Post, $"{files}/{weak}/decisions",
+            "{ \"version\": 2, \"kind\": \"RequestInformation\", \"reason\": \"Identity\" }", 200);
+        foreach (var id in new[] { strong, weak })
+        {
+            await SendAsync(reviewer, HttpMethod.Get, $"{files}/{id}/decision-options", null, 200);
+            await SendAsync(reviewer, HttpMethod.Get, $"{files}/{id}/decisions", null, 200);
+        }
+
         await using (var printed = new StringWriter())
         {
             Assert.Equal(0, await OpenCasesCommand.RunAsync(factory.Services, dryRun: false, printed));
@@ -263,7 +283,7 @@ public sealed class PrivacyTests(PostgresFixture postgres)
         Assert.Empty(output.Leaks(personal));
 
         // What explains the result, and the audit trail, hold no name, date of birth or document.
-        foreach (var table in new[] { "screening_runs", "screening_run_hits", "risk_assessments", "risk_contributions", "review_cases", "review_case_findings", "audit_entries" })
+        foreach (var table in new[] { "screening_runs", "screening_run_hits", "risk_assessments", "risk_contributions", "review_cases", "review_case_findings", "customer_file_decisions", "audit_entries" })
         {
             foreach (var value in personal.Append("ZZ000001"))
             {

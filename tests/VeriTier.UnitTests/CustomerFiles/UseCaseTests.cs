@@ -129,13 +129,16 @@ public sealed class UseCaseTests
         Assert.Equal(3, _store.Facts.Count);
     }
 
-    [Fact]
-    public async Task Edit_NotADraft_IsRefusedAndChangesNothing()
+    [Theory]
+    [InlineData(CustomerFileStatus.Submitted)]
+    [InlineData(CustomerFileStatus.Approved)]
+    [InlineData(CustomerFileStatus.Rejected)]
+    public async Task Edit_NotEditable_IsRefusedAndChangesNothing(CustomerFileStatus status)
     {
         var first = (await CreateAsync(Input())).Value.Id;
         await CreateAsync(Input(number: "ZZ999999"));
         var file = _store.Files[0];
-        typeof(CustomerFile).GetProperty(nameof(CustomerFile.Status))!.SetValue(file, CustomerFileStatus.Submitted);
+        typeof(CustomerFile).GetProperty(nameof(CustomerFile.Status))!.SetValue(file, status);
 
         Assert.IsType<StaleVersion>((await EditAsync(_other, first, Edit(2))).Failure);
         Assert.IsType<NotADraft>((await EditAsync(_other, first, Edit(1, givenName: "Yxwina"))).Failure);
@@ -147,6 +150,17 @@ public sealed class UseCaseTests
         Assert.Equal((1, "Zyxwina"), (file.Version, file.Person.GivenName.Value));
         Assert.Equal([_analyst.UserId], file.Preparers.Select(preparer => preparer.UserId));
         Assert.Equal(2, _store.Facts.Count);
+    }
+
+    [Fact]
+    public async Task Edit_InformationRequested_KeepsTheState()
+    {
+        var id = (await CreateAsync(Input())).Value.Id;
+        typeof(CustomerFile).GetProperty(nameof(CustomerFile.Status))!.SetValue(_store.Files[0], CustomerFileStatus.InformationRequested);
+
+        Assert.Equal("InformationRequested", (await EditAsync(_other, id, Edit(1))).Value.Status);
+
+        Assert.Equal(("InformationRequested", "InformationRequested"), (_store.Facts[^1].StateBefore, _store.Facts[^1].StateAfter));
     }
 
     [Theory]

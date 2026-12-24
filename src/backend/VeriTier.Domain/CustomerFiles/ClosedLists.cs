@@ -6,7 +6,7 @@ public enum CustomerFileStatus
     Draft,
     Submitted,
 
-    // Known since this release and written by the next one (VT-D-084).
+    /// <summary>Sent back to be corrected and submitted again.</summary>
     InformationRequested,
     Approved,
     Rejected,

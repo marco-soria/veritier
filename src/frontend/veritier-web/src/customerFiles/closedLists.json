@@ -1,8 +1,18 @@
 {
   "status": ["Draft", "Submitted", "InformationRequested", "Approved", "Rejected"],
-  "reviewCaseStatus": ["Open", "InProgress", "Dismissed", "Escalated", "Approved", "Rejected"],
+  "reviewCaseStatus": ["Open", "InProgress", "Dismissed", "Escalated"],
   "hitFinding": ["FalsePositive", "ConfirmedMatch", "Unclear"],
   "falsePositiveReason": ["DifferentName", "DifferentDateOfBirth", "DifferentNationality"],
+  "decisionKind": ["Approve", "Reject", "RequestInformation"],
+  "decisionReason": [
+    "ConfirmedSanctionsMatch",
+    "RiskTooHigh",
+    "InformationNotReliable",
+    "Identity",
+    "Document",
+    "Residence",
+    "OccupationAndFunds"
+  ],
   "documentType": ["Passport", "NationalId", "ResidencePermit"],
   "occupation": [
     "Salaried",

@@ -6,9 +6,9 @@ ADRs are binding. To change one, write a new ADR that supersedes it and set the 
 | ADR | Title | Status |
 | --- | --- | --- |
 | [0001](0001-hexagonal-architecture.md) | Hexagonal architecture in one monolith | Accepted |
-| [0002](0002-cqrs-with-ef-core-and-no-messaging.md) | CQRS at the port level with EF Core, and no messaging | Accepted |
+| [0002](0002-cqrs-with-ef-core-and-no-messaging.md) | CQRS at the port level with EF Core, and no messaging | Accepted; one exception in 0017 |
 | [0003](0003-deterministic-screening-and-risk-scoring.md) | Deterministic screening and risk scoring | Accepted; comparison rule replaced by 0012 |
-| [0004](0004-four-eyes-and-tamper-evident-audit.md) | Four-eyes control and tamper-evident audit | Accepted |
+| [0004](0004-four-eyes-and-tamper-evident-audit.md) | Four-eyes control and tamper-evident audit | Accepted; the rule in 0017 |
 | [0005](0005-identity-roles-and-demo-access.md) | Identity, roles and demo access | Accepted |
 | [0006](0006-deployment-shape-and-request-trust.md) | Deployment shape and request trust | Accepted |
 | [0007](0007-spa-sign-in-and-runtime-configuration.md) | SPA sign-in and runtime configuration | Accepted |
@@ -18,9 +18,10 @@ ADRs are binding. To change one, write a new ADR that supersedes it and set the 
 | [0011](0011-styling-and-themes.md) | Styling and themes | Accepted |
 | [0012](0012-name-matching-and-screening-lists.md) | Name matching and screening lists | Accepted |
 | [0013](0013-risk-policy-and-submission.md) | Risk policy and submission | Accepted |
-| [0014](0014-audit-format-2-and-evidence.md) | Audit format 2 and evidence | Accepted; evidence of cases in 0016 |
+| [0014](0014-audit-format-2-and-evidence.md) | Audit format 2 and evidence | Accepted; evidence of cases in 0016, of decisions in 0017 |
 | [0015](0015-demo-data.md) | Demo data | Accepted |
-| [0016](0016-review-cases.md) | Review cases | Accepted |
+| [0016](0016-review-cases.md) | Review cases | Accepted; decisions in 0017 |
+| [0017](0017-decisions-and-four-eyes.md) | Decisions and four-eyes | Accepted |
 
 ## Template
 Name the file `nnnn-short-title.md`, keep it to one page and add it to the index.

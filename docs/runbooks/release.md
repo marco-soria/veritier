@@ -59,6 +59,12 @@ A release before review cases opens none (ADR-0016). Release `bfecb01` was run o
 that had 70 cases: it starts, lists the files and submits one with a strong hit, without a case. After going back to a release
 with cases, run `open-cases` as in [open-cases.md](open-cases.md). In that measurement it opened exactly the missing one.
 
+A decision sets the current limit. Once one is written, roll back only to `969e4bd0147b1796b6a84fa0abe9aa66f0343a99` or a later
+release (ADR-0017). That release was run on 2026-12-23 on a database of the next one with an approved, a rejected and a
+sent-back file. It starts, lists and shows them, answers 409 to an edit and to a submission of each, and creates and submits
+other files. It cannot decide, and nobody can correct a file that was sent back until the newer release returns. The newer
+release then decided on a file that the older one had submitted.
+
 ## Variables of the Compose file
 They are set in Dokploy; `deploy/compose/.env.example` lists them all. A release that adds a required variable needs it
 there **before** the merge, because every green merge deploys and the api does not start without it.

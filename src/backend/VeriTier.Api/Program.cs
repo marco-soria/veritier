@@ -53,6 +53,7 @@ app.MapVersionEndpoint();
 app.MapMeEndpoint();
 app.MapCustomerFileEndpoints();
 app.MapReviewCaseEndpoints();
+app.MapDecisionEndpoints();
 app.MapScreeningListEndpoints();
 app.MapRiskPolicyEndpoint();
 app.MapDevelopmentSignIn();

@@ -36,7 +36,9 @@ describe('the queue', () => {
     renderApp('/cases', signedIn);
 
     const [first, second] = await screen.findAllByRole('listitem');
-    expect(first).toHaveTextContent(/Zyxwina Testperson.*Open.*2 weak hits.*Standard tier.*Opened 23 Dec 2026/);
+    expect(first).toHaveTextContent(
+      /Zyxwina Testperson.*Open.*File: submitted.*2 weak hits.*Standard tier.*Opened 23 Dec 2026/,
+    );
     expect(second).toHaveTextContent('1 strong hit');
     expect(screen.getByRole('link', { name: 'Cases' })).toHaveAttribute('aria-current', 'page');
     expect(within(screen.getByRole('main')).getAllByRole('link')[0]).toHaveAttribute('href', `/cases/${caseId}`);
@@ -153,6 +155,61 @@ describe('the case', () => {
       'Finding: Unclear.',
     ]);
     expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [
+      'of a file that waits for information',
+      { fileStatus: 'InformationRequested' },
+      /^More information was requested/,
+      3,
+    ],
+    ['of an earlier submission', { isEarlierSubmission: true }, /^This case belongs to an earlier submission/, 2],
+  ])('%s has the results without the customer', async (_, change, why, requests) => {
+    const [first, second] = reviewCase.hits;
+    const fetchMock = answers(
+      accessOf('Analyst'),
+      Response.json({
+        ...startedCase,
+        status: 'Escalated',
+        finishedAt: '2026-12-23T12:00:00+00:00',
+        customer: null,
+        ...change,
+        hits: [
+          { ...first, finding: 'FalsePositive', reason: 'DifferentDateOfBirth' },
+          { ...second, finding: 'Unclear' },
+        ],
+      }),
+      Response.json(assessment),
+    );
+    renderApp(`/cases/${caseId}`, signedIn);
+
+    expect(await screen.findByText(why)).toBeVisible();
+    expect(screen.getByRole('heading', { level: 1, name: 'Case' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Open the file with its current values' })).toHaveAttribute(
+      'href',
+      `/customer-files/${fileId}`,
+    );
+    const table = within(screen.getByRole('table', { name: 'The customer and SAN-0001' }));
+    expect(table.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['Value', 'List entry']);
+    expect(table.getByRole('row', { name: /^Name\s*Score 0\.9556 Zorvan Quillmar$/ })).toBeVisible();
+    expect(table.getByRole('row', { name: /^Date of birth\s*Different 6 May 1960$/ })).toBeVisible();
+    expect(table.getByRole('row', { name: /^Nationality\s*Same Chile, Peru$/ })).toBeVisible();
+    expect(screen.getAllByText('Cannot be compared')).toHaveLength(2);
+    expect(screen.getAllByText(/^Finding:/)).toHaveLength(2);
+    expect(screen.getByText('Standard, 25 points')).toBeVisible();
+    // The api explains the newest assessment, which is not the one of an earlier case.
+    expect(fetchMock).toHaveBeenCalledTimes(requests);
+  });
+
+  it.each([
+    [{ fileStatus: 'Submitted' }, /submitted\. The decision is on its page\.$/],
+    [{ fileStatus: 'Approved' }, /approved\.$/],
+    [{ fileStatus: 'Submitted', finishedAt: null }, /submitted\.$/],
+  ])('leads to the file with its state: %j', async (change, text) => {
+    await openCase({ ...startedCase, status: 'Dismissed', finishedAt: '2026-12-23T12:00:00+00:00', ...change }, []);
+
+    expect(screen.getByRole('link', { name: 'Customer file' }).parentElement).toHaveTextContent(text);
   });
 
   it('says that there is no such case', async () => {

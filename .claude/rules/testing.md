@@ -9,14 +9,16 @@ paths:
 - Run database tests on PostgreSQL through Testcontainers. Never use an in-memory provider.
 - Do not mock `DbContext`. Test the adapter against the database, or replace the port.
 - To test a race, make the requests wait with `Database.RaceAsync`; do not rely on timing.
+  `Database.WhileHeldAsync` holds one request at the audit lock while another runs to its end.
 - Use obviously synthetic values in test data and snapshots.
 - Give every threshold a boundary table: just below, exactly at and just above. This covers the name-match score, the
   risk score bands and the 18+ check.
-- `AuditCheck.RunAsync` does the whole check of ADR-0014 and ADR-0016. Use it after a test that writes to the trail.
+- `AuditCheck.RunAsync` does the whole check of ADR-0014, ADR-0016 and ADR-0017. Use it after a test that writes to the trail.
 - Start the Api with `ApiFactory`. Get a token from `TestTokens.Create` (Production, local signing key) or from
   `POST /dev/token` (Development).
 - A measurement is a `[Fact(Explicit = true)]` test: a normal run skips it. Its summary has the command.
 - An E2E test never waits for another file. What it needs comes from a project dependency in `playwright.config.ts` or from
   its own setup. `e2e.ps1 -Workers 1` shows an order that was luck.
+- An E2E test asserts on a locator with an assertion that retries, never on a value that it read once.
 - Run `e2e.ps1` and `web-image-smoke.ps1` one after the other: both write to `test-results`.
 - An unknown path returns 401 to an anonymous caller, because the fallback policy covers it. Test 404 with a token.

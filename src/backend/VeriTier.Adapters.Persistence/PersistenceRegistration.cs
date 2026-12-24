@@ -4,6 +4,7 @@ using Npgsql;
 using VeriTier.Application;
 using VeriTier.Application.Cases;
 using VeriTier.Application.CustomerFiles;
+using VeriTier.Application.Decisions;
 using VeriTier.Application.RiskScoring;
 using VeriTier.Application.Screening;
 
@@ -37,6 +38,8 @@ public static class PersistenceRegistration
         services.AddScoped<IAssessmentQueries, AssessmentQueries>();
         services.AddScoped<IReviewCaseRepository, ReviewCaseRepository>();
         services.AddScoped<IReviewCaseQueries, ReviewCaseQueries>();
+        services.AddScoped<IDecisionRepository, DecisionRepository>();
+        services.AddScoped<IDecisionQueries, DecisionQueries>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddHealthChecks().AddDbContextCheck<VeriTierDbContext>("database");
         return services;

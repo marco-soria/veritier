@@ -13,6 +13,9 @@ public sealed class ReviewCaseListItem
 
     public required string Status { get; init; }
 
+    /// <summary>The state of the customer file, which has the decision.</summary>
+    public required string FileStatus { get; init; }
+
     public required string GivenName { get; init; }
 
     public required string FamilyName { get; init; }
@@ -48,6 +51,11 @@ public sealed class ReviewCaseDetails
 
     public required int Version { get; init; }
 
+    public required string FileStatus { get; init; }
+
+    /// <summary>The file was submitted again after this case, so another assessment is the current one.</summary>
+    public required bool IsEarlierSubmission { get; init; }
+
     public required DateTimeOffset OpenedAt { get; init; }
 
     public required DateTimeOffset? StartedAt { get; init; }
@@ -65,7 +73,11 @@ public sealed class ReviewCaseDetails
 
     public required int Points { get; init; }
 
-    public required ReviewCaseCustomer Customer { get; init; }
+    /// <summary>
+    /// Null when the file waits for information or was submitted again: its values may not be the ones that were screened, and
+    /// beside the results they would be wrong (ADR-0017).
+    /// </summary>
+    public required ReviewCaseCustomer? Customer { get; init; }
 
     /// <summary>Strong ones first, then by score, then by reference.</summary>
     public required IReadOnlyList<ReviewCaseHit> Hits { get; init; }

@@ -11,7 +11,7 @@ interface ComparisonProps {
   hit: ReviewCaseHit;
 }
 
-/** The customer and the entry side by side. The result is in words, beside the name of the value. */
+/** The customer and the entry side by side, or the entry alone when the api does not send the customer. The result is in words, beside the name of the value. */
 export function Comparison({ customer, hit }: ComparisonProps) {
   return (
     <>
@@ -22,7 +22,7 @@ export function Comparison({ customer, hit }: ComparisonProps) {
         <caption className="sr-only">The customer and {hit.reference}</caption>
         <thead>
           <tr className="text-ink-muted">
-            {['Value', 'Customer', 'List entry'].map((name) => (
+            {['Value', ...(customer ? ['Customer'] : []), 'List entry'].map((name) => (
               <th key={name} scope="col" className={`${cellClass} font-normal`}>
                 {name}
               </th>
@@ -33,7 +33,7 @@ export function Comparison({ customer, hit }: ComparisonProps) {
           <Row
             name="Name"
             result={`${hit.sameName ? 'Same, score' : 'Score'} ${hit.score.toFixed(4)}`}
-            customer={`${customer.givenName} ${customer.familyName}`}
+            customer={customer && `${customer.givenName} ${customer.familyName}`}
             entry={
               <>
                 {hit.name}
@@ -44,13 +44,13 @@ export function Comparison({ customer, hit }: ComparisonProps) {
           <Row
             name="Date of birth"
             result={resultOf(hit.dateOfBirth !== null, hit.sameDateOfBirth)}
-            customer={formatDate(customer.dateOfBirth)}
+            customer={customer && formatDate(customer.dateOfBirth)}
             entry={hit.dateOfBirth === null ? notOnTheList : formatDate(hit.dateOfBirth)}
           />
           <Row
             name="Nationality"
             result={resultOf(hit.nationalities.length > 0, hit.sameNationality)}
-            customer={countryName(customer.nationality)}
+            customer={customer && countryName(customer.nationality)}
             entry={hit.nationalities.length === 0 ? notOnTheList : hit.nationalities.map(countryName).join(', ')}
           />
         </tbody>
@@ -70,7 +70,7 @@ function Row({ name, result, customer, entry }: Record<'name' | 'result' | 'cust
         {name}
         <strong className="block">{result}</strong>
       </th>
-      <td className={cellClass}>{customer}</td>
+      {customer !== null && <td className={cellClass}>{customer}</td>}
       <td className={cellClass}>{entry}</td>
     </tr>
   );

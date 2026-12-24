@@ -188,7 +188,7 @@ public sealed class ReviewCaseTests(PostgresFixture postgres) : IAsyncLifetime
     [InlineData("DELETE FROM review_case_findings", "case without entry")]
     [InlineData("UPDATE review_cases SET outcome = 'Escalated'", "outcome")]
     [InlineData("UPDATE review_cases SET outcome = 'Escalated'", "case without entry")]
-    [InlineData("UPDATE review_cases SET status = 'Approved'", "state")]
+    [InlineData("UPDATE review_cases SET status = 'Escalated'", "state")]
     [InlineData($"UPDATE review_cases SET started_by = '{Reviewer}'", "starter")]
     [InlineData($"UPDATE review_cases SET finished_by = '{Reviewer}'", "finisher")]
     [InlineData("UPDATE review_cases SET opened_at = opened_at + interval '1 second'", "opening")]
@@ -244,9 +244,11 @@ public sealed class ReviewCaseTests(PostgresFixture postgres) : IAsyncLifetime
         Assert.Equal(new[] { first, second }, await IdsAsync(""));
         Assert.Equal(new[] { first }, await IdsAsync("?status=Open"));
         Assert.Equal(new[] { second }, await IdsAsync("?status=InProgress"));
-        Assert.Empty(await IdsAsync("?status=Approved"));
+        Assert.Empty(await IdsAsync("?status=Dismissed"));
         Assert.Equal(new[] { second }, await IdsAsync($"?after={first}"));
         Assert.Equal("status invalid", Errors(await SendAsync(_analyst, HttpMethod.Get, $"{Cases}?status=open", null, 400)));
+        // The decision belongs to the file (ADR-0017).
+        Assert.Equal("status invalid", Errors(await SendAsync(_analyst, HttpMethod.Get, $"{Cases}?status=Approved", null, 400)));
         Assert.Equal("case_not_found",
             (string?)(await SendAsync(_analyst, HttpMethod.Get, $"{Files}/{clean}/case", null, 404))["code"]);
         await SendAsync(_analyst, HttpMethod.Get, $"{Cases}/{clean}", null, 404);

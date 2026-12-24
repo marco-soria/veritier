@@ -13,13 +13,16 @@ public enum AuditAction
     ReviewCaseOpened,
     ReviewCaseStarted,
     ReviewCaseFinished,
+    CustomerFileApproved,
+    CustomerFileRejected,
+    InformationRequested,
 }
 
 #pragma warning disable CA1819 // The bytes as PostgreSQL stores them.
 /// <summary>What happened, before it has a place in the chain. It never holds personal values.</summary>
 /// <param name="ListVersion">The number of the screening list version that the action used.</param>
 /// <param name="PolicyVersion">The version of the risk policy that the action used.</param>
-/// <param name="EvidenceHash">The hash of what the action saved elsewhere, as in <c>AssessmentEvidence</c> (ADR-0014) and <c>ReviewCaseEvidence</c> (ADR-0016).</param>
+/// <param name="EvidenceHash">The hash of what the action saved elsewhere, as in <c>AssessmentEvidence</c> (ADR-0014), <c>ReviewCaseEvidence</c> (ADR-0016) and <c>DecisionEvidence</c> (ADR-0017).</param>
 public sealed record AuditFact(
     DateTimeOffset Time,
     Actor Actor,

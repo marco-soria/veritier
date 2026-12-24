@@ -39,6 +39,19 @@ export async function tabTo(target: Locator) {
   throw new Error('Tab never reached the control.');
 }
 
+/** The link of a file in the list. Other tests create files at the same time, so it can be on any page. */
+export async function findInList(page: Page, id: string): Promise<Locator> {
+  const link = page.locator(`a[href="/customer-files/${id}"]`);
+  const showMore = page.getByRole('button', { name: 'Show more' });
+  await expect(async () => {
+    if (!(await link.isVisible())) {
+      await showMore.click({ timeout: 1_000 });
+    }
+    await expect(link).toBeVisible({ timeout: 1_000 });
+  }).toPass();
+  return link;
+}
+
 let numbers = 0;
 
 /** Unique in the run's database, and obviously synthetic. */
@@ -59,11 +72,29 @@ export const syntheticFile = () => ({
   isPoliticallyExposed: false,
 });
 
+export async function headersOf(request: APIRequestContext, user: string) {
+  const answer = await request.post('/dev/token', { data: { user } });
+  const { accessToken } = (await answer.json()) as { accessToken: string };
+  return { Authorization: `Bearer ${accessToken}` };
+}
+
+/** The first analyst starts the case and finishes it with the same finding for every hit. */
+export async function finishCase(request: APIRequestContext, caseId: string, finding: string) {
+  const headers = await headersOf(request, 'analyst');
+  const path = `/api/v1/cases/${caseId}`;
+  expect((await request.post(`${path}/start`, { headers, data: { version: 1 } })).status()).toBe(200);
+  const { hits } = (await (await request.get(path, { headers })).json()) as { hits: { reference: string }[] };
+  const findings = hits.map(({ reference }) => ({
+    reference,
+    finding,
+    ...(finding === 'FalsePositive' && { reason: 'DifferentDateOfBirth' }),
+  }));
+  expect((await request.post(`${path}/findings`, { headers, data: { version: 2, findings } })).status()).toBe(200);
+}
+
 /** The second analyst, straight at the api. */
 export async function secondAnalyst(request: APIRequestContext) {
-  const answer = await request.post('/dev/token', { data: { user: 'analyst2' } });
-  const { accessToken } = (await answer.json()) as { accessToken: string };
-  const headers = { Authorization: `Bearer ${accessToken}` };
+  const headers = await headersOf(request, 'analyst2');
 
   const create = async (change: Partial<ReturnType<typeof syntheticFile>> = {}) => {
     const response = await request.post('/api/v1/customer-files', {

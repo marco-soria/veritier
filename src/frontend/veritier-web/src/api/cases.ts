@@ -1,6 +1,8 @@
 import {
+  isBoolean,
   isDate,
   isId,
+  isOptional,
   isRecord,
   isText,
   isTexts,
@@ -19,6 +21,8 @@ export interface ReviewCaseListItem {
   id: string;
   customerFileId: string;
   status: string;
+  /** Of the file, which has its own states. */
+  fileStatus: string;
   givenName: string;
   familyName: string;
   tier: string;
@@ -59,6 +63,9 @@ export interface ReviewCase {
   id: string;
   customerFileId: string;
   status: string;
+  fileStatus: string;
+  /** The file was submitted again after this case. */
+  isEarlierSubmission: boolean;
   version: number;
   openedAt: string;
   startedAt: string | null;
@@ -67,18 +74,17 @@ export interface ReviewCase {
   finishedByYou: boolean;
   tier: string;
   points: number;
-  customer: { givenName: string; familyName: string; dateOfBirth: string; nationality: string };
+  /** Null when the file may have other values now than the ones that were screened. */
+  customer: { givenName: string; familyName: string; dateOfBirth: string; nationality: string } | null;
   hits: ReviewCaseHit[];
 }
-
-const isBoolean = (value: unknown): value is boolean => typeof value === 'boolean';
-const isOptional = (value: unknown, check: (value: unknown) => boolean) => value === null || check(value);
 
 const isListItem = (body: unknown): body is ReviewCaseListItem =>
   isRecord(body) &&
   isId(body.id) &&
   isId(body.customerFileId) &&
   isText(body.status) &&
+  isText(body.fileStatus) &&
   isText(body.givenName) &&
   isText(body.familyName) &&
   isText(body.tier) &&
@@ -112,11 +118,20 @@ const isHit = (hit: unknown): hit is ReviewCaseHit =>
   isOptional(hit.finding, isText) &&
   isOptional(hit.reason, isText);
 
+const isCustomer = (body: unknown) =>
+  isRecord(body) &&
+  isText(body.givenName) &&
+  isText(body.familyName) &&
+  isDate(body.dateOfBirth) &&
+  isText(body.nationality);
+
 const isReviewCase = (body: unknown): body is ReviewCase =>
   isRecord(body) &&
   isId(body.id) &&
   isId(body.customerFileId) &&
   isText(body.status) &&
+  isText(body.fileStatus) &&
+  isBoolean(body.isEarlierSubmission) &&
   isWhole(body.version) &&
   isTime(body.openedAt) &&
   isOptional(body.startedAt, isTime) &&
@@ -125,11 +140,7 @@ const isReviewCase = (body: unknown): body is ReviewCase =>
   isBoolean(body.finishedByYou) &&
   isText(body.tier) &&
   isWhole(body.points) &&
-  isRecord(body.customer) &&
-  isText(body.customer.givenName) &&
-  isText(body.customer.familyName) &&
-  isDate(body.customer.dateOfBirth) &&
-  isText(body.customer.nationality) &&
+  isOptional(body.customer, isCustomer) &&
   Array.isArray(body.hits) &&
   body.hits.every(isHit);
 

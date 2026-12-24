@@ -14,7 +14,7 @@ internal static class Problems
         CustomerFileNotFound => Problem(StatusCodes.Status404NotFound, "The customer file does not exist.", "customer_file_not_found"),
         StaleVersion => Problem(
             StatusCodes.Status409Conflict, "It changed since it was read.", "stale_version"),
-        NotADraft => Problem(StatusCodes.Status409Conflict, "The customer file is not a draft.", "not_a_draft"),
+        NotADraft => Problem(StatusCodes.Status409Conflict, "The customer file cannot be changed in its state.", "not_a_draft"),
         NoScreeningList => Problem(
             StatusCodes.Status409Conflict, "No screening list is published yet.", "no_screening_list"),
         AssessmentNotFound => Problem(
@@ -23,6 +23,18 @@ internal static class Problems
         CaseNotOpen => Problem(StatusCodes.Status409Conflict, "The case is not open.", "case_not_open"),
         CaseNotInProgress => Problem(
             StatusCodes.Status409Conflict, "The case is not in progress.", "case_not_in_progress"),
+        NotSubmitted => Problem(
+            StatusCodes.Status409Conflict, "The customer file is not waiting for a decision.", "not_submitted"),
+        CaseNotFinished => Problem(
+            StatusCodes.Status409Conflict, "The case of the customer file is not finished.", "case_not_finished"),
+        ReadOnlyUser => Problem(StatusCodes.Status403Forbidden, "Only an analyst or a reviewer can decide.", "read_only"),
+        PreparedByYou => Problem(
+            StatusCodes.Status403Forbidden, "Whoever prepared the customer file cannot decide on it.", "prepared_by_you"),
+        WorkedByYou => Problem(
+            StatusCodes.Status403Forbidden, "Whoever worked on a case of the customer file cannot decide on it.", "worked_by_you"),
+        NeedsReviewer => Problem(StatusCodes.Status403Forbidden, "Only a reviewer can decide on this customer file.", "needs_reviewer"),
+        SanctionsMatch => Problem(
+            StatusCodes.Status409Conflict, "A confirmed sanctions match can only be rejected.", "sanctions_match"),
         DuplicateDocument duplicate => Problem(
             StatusCodes.Status409Conflict,
             "Another customer file has this document.",
@@ -39,6 +51,9 @@ internal static class Problems
             StatusCodes.Status409Conflict, "The available edition is another one.", "edition_changed"),
         _ => throw new InvalidOperationException($"No response for the failure {failure.GetType().Name}."),
     };
+
+    /// <summary>The same code for a query that explains a refusal.</summary>
+    public static string CodeOf(Failure failure) => (string)From(failure).ProblemDetails.Extensions["code"]!;
 
     private static ProblemHttpResult Problem(int status, string title, string code, params (string Key, object? Value)[] extensions) =>
         TypedResults.Problem(statusCode: status, title: title, extensions:

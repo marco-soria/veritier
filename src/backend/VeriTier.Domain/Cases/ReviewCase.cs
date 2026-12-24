@@ -11,13 +11,9 @@ public enum ReviewCaseStatus
     InProgress,
     Dismissed,
     Escalated,
-
-    // Known since this release and written by the next one (VT-D-084).
-    Approved,
-    Rejected,
 }
 
-/// <summary>How the work on a case ended. The status can move on after it; the outcome cannot.</summary>
+/// <summary>How the work on a case ended. The decision belongs to the file (ADR-0017).</summary>
 public enum ReviewOutcome
 {
     /// <summary>Nothing is left to decide.</summary>

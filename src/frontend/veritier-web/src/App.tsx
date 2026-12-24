@@ -7,6 +7,7 @@ import { CasePage } from './pages/CasePage.tsx';
 import { CasesPage } from './pages/CasesPage.tsx';
 import { CustomerFilePage } from './pages/CustomerFilePage.tsx';
 import { CustomerFilesPage } from './pages/CustomerFilesPage.tsx';
+import { DecisionsPage } from './pages/DecisionsPage.tsx';
 import { EditCustomerFilePage } from './pages/EditCustomerFilePage.tsx';
 import { HomePage } from './pages/HomePage.tsx';
 import { NewCustomerFilePage } from './pages/NewCustomerFilePage.tsx';
@@ -30,6 +31,7 @@ export function App() {
           <Route path="customer-files/:id" element={<CustomerFilePage />} />
           <Route path="cases" element={<CasesPage />} />
           <Route path="cases/:id" element={<CasePage />} />
+          <Route path="decisions" element={<DecisionsPage />} />
           <Route path="screening-lists" element={<ScreeningListsPage />} />
           <Route path="screening-lists/:id" element={<ScreeningListPage />} />
           <Route path="risk-policy" element={<RiskPolicyPage />} />

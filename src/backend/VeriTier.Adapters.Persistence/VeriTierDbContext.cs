@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using VeriTier.Domain.Audit;
 using VeriTier.Domain.Cases;
 using VeriTier.Domain.CustomerFiles;
+using VeriTier.Domain.Decisions;
 using VeriTier.Domain.RiskScoring;
 using VeriTier.Domain.Screening;
 
@@ -19,6 +20,8 @@ public sealed class VeriTierDbContext(DbContextOptions<VeriTierDbContext> option
     internal const string CaseAssessmentIndex = "ix_review_cases_risk_assessment_id";
     internal const string FindingsKey = "pk_review_case_findings";
 
+    internal const string DecisionAssessmentIndex = "ix_customer_file_decisions_risk_assessment_id";
+
     public DbSet<CustomerFile> CustomerFiles => Set<CustomerFile>();
 
     public DbSet<ScreeningListVersion> ScreeningLists => Set<ScreeningListVersion>();
@@ -28,6 +31,8 @@ public sealed class VeriTierDbContext(DbContextOptions<VeriTierDbContext> option
     public DbSet<RiskAssessment> RiskAssessments => Set<RiskAssessment>();
 
     public DbSet<ReviewCase> ReviewCases => Set<ReviewCase>();
+
+    public DbSet<CustomerFileDecision> CustomerFileDecisions => Set<CustomerFileDecision>();
 
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 
@@ -160,6 +165,18 @@ public sealed class VeriTierDbContext(DbContextOptions<VeriTierDbContext> option
                 finding.HasKey("ReviewCaseId", nameof(ReviewCaseFinding.Reference)).HasName(FindingsKey);
                 finding.Property(item => item.Reference).HasMaxLength(ScreeningEntry.MaxReferenceLength).UseCollation("C");
             });
+        });
+
+        modelBuilder.Entity<CustomerFileDecision>(decision =>
+        {
+            decision.ToTable("customer_file_decisions");
+            decision.Property(item => item.Id).ValueGeneratedNever();
+            decision.HasOne<CustomerFile>().WithMany().HasForeignKey(item => item.CustomerFileId)
+                .OnDelete(DeleteBehavior.Restrict);
+            decision.HasOne<RiskAssessment>().WithMany().HasForeignKey(item => item.RiskAssessmentId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // One decision for each submission.
+            decision.HasIndex(item => item.RiskAssessmentId).IsUnique().HasDatabaseName(DecisionAssessmentIndex);
         });
 
         modelBuilder.Entity<AuditEntry>(entry =>

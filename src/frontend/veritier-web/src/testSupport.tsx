@@ -68,6 +68,7 @@ export const customerFile = {
   expectedMonthlyVolumeUsd: 'Under1000',
   sourceOfFunds: 'Pension',
   isPoliticallyExposed: false,
+  nextReviewOn: null as string | null,
   tier: null,
   points: null,
   createdAt: '2026-12-20T10:00:00+00:00',
@@ -79,12 +80,58 @@ export const submittedFile = { ...customerFile, status: 'Submitted', version: 4,
 /** The answer for a file that no case was opened for. */
 export const noCase = () => Response.json({ code: 'case_not_found' }, { status: 404 });
 
+export const possibleDecisions = [
+  { kind: 'Approve', refusal: null, reasons: [], needsStatement: false, nextReviewOn: '2027-12-23' },
+  {
+    kind: 'Reject',
+    refusal: null,
+    reasons: ['RiskTooHigh', 'InformationNotReliable'],
+    needsStatement: false,
+    nextReviewOn: null,
+  },
+  {
+    kind: 'RequestInformation',
+    refusal: null,
+    reasons: ['Identity', 'Document'],
+    needsStatement: false,
+    nextReviewOn: null,
+  },
+];
+
+/** The same refusal for each decision. */
+export const refusedDecisions = (refusal: string) =>
+  possibleDecisions.map(({ kind }) => ({ kind, refusal, reasons: [], needsStatement: false, nextReviewOn: null }));
+
+/** The two answers of the section "Decision" of a file. */
+export const decisionAnswers = (options: object[] = refusedDecisions('read_only'), items: object[] = []) =>
+  [Response.json({ options }), Response.json({ items })] as const;
+
+export const pastDecision = {
+  kind: 'RequestInformation',
+  reason: 'Identity' as string | null,
+  statement: false,
+  decidedAt: '2026-12-23T12:00:00+00:00',
+  byYou: false,
+  nextReviewOn: null as string | null,
+};
+
+export const waitingFile = {
+  id: fileId,
+  givenName: 'Zyxwina',
+  familyName: 'Testperson',
+  tier: 'Enhanced',
+  points: 80,
+  submittedAt: '2026-12-23T10:00:00+00:00',
+  caseOutcome: 'Escalated' as string | null,
+};
+
 export const caseId = '01990000-0000-7000-8000-0000000000c1';
 
 export const reviewCaseItem = {
   id: caseId,
   customerFileId: fileId,
   status: 'Open',
+  fileStatus: 'Submitted',
   givenName: 'Zyxwina',
   familyName: 'Testperson',
   tier: 'Standard',
@@ -99,6 +146,8 @@ export const reviewCase = {
   id: caseId,
   customerFileId: fileId,
   status: 'Open',
+  fileStatus: 'Submitted',
+  isEarlierSubmission: false,
   version: 1,
   openedAt: '2026-12-23T10:00:00+00:00',
   startedAt: null as string | null,
@@ -108,7 +157,8 @@ export const reviewCase = {
   outcome: null as string | null,
   tier: 'Standard',
   points: 25,
-  customer: { givenName: 'Zyxwina', familyName: 'Testperson', dateOfBirth: '1990-02-03', nationality: 'PE' },
+  customer: { givenName: 'Zyxwina', familyName: 'Testperson', dateOfBirth: '1990-02-03', nationality: 'PE' } as
+    object | null,
   hits: [
     {
       reference: 'SAN-0001',

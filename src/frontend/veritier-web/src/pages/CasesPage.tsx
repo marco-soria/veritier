@@ -9,15 +9,16 @@ import { PagedList } from '../components/PagedList.tsx';
 import { Time } from '../components/Time.tsx';
 import { Button } from '../components/ui/Button.tsx';
 import { Select } from '../components/ui/Select.tsx';
-import { filterOptions, labelFor } from '../customerFiles/labels.ts';
+import { labelFor, optionsFor } from '../customerFiles/labels.ts';
 import { PageHeading } from '../layout/PageHeading.tsx';
 
 const all = 'All';
 const open = 'Open';
+const statuses = optionsFor('reviewCaseStatus');
 
 /** The queue starts with the open cases, so an address without a known status shows those. */
 const statusFrom = (code: string | null) =>
-  code === all ? all : (filterOptions.reviewCaseStatus.find((option) => option.code === code)?.code ?? open);
+  code === all ? all : (statuses.find((option) => option.code === code)?.code ?? open);
 
 export function CasesPage() {
   const [address, setAddress] = useSearchParams();
@@ -69,7 +70,7 @@ export function CasesPage() {
           key={status}
           name="status"
           label="Status"
-          options={filterOptions.reviewCaseStatus}
+          options={statuses}
           defaultValue={status === all ? '' : status}
           emptyLabel="All"
         />
@@ -111,7 +112,10 @@ function CaseRow({ item }: { item: ReviewCaseListItem }) {
       <Link to={`/cases/${item.id}`} className="min-w-0 wrap-break-word">
         {item.givenName} {item.familyName}
       </Link>
-      <span>{labelFor('reviewCaseStatus', item.status)}</span>
+      <span>
+        {labelFor('reviewCaseStatus', item.status)}
+        <span className="block text-ink-muted">File: {labelFor('status', item.fileStatus).toLowerCase()}</span>
+      </span>
       <span>
         {hitsInWords(item.strongHits, item.weakHits)}
         <strong className="block">{labelFor('dueDiligenceTier', item.tier)} tier</strong>

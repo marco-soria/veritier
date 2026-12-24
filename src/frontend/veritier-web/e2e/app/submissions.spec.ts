@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { check, newDocumentNumber, secondAnalyst, signInAs } from './support.ts';
+import { check, findInList, newDocumentNumber, secondAnalyst, signInAs } from './support.ts';
 
 const tier = (page: Page) => page.getByText(/^(Simplified|Standard|Enhanced), \d+ points$/);
 
@@ -41,7 +41,7 @@ test('a file on the list becomes Enhanced, explains why, and cannot be edited', 
   await check(page);
 
   await signInAs(page, 'Analyst', `/customer-files/${id}/edit`);
-  await expect(page.getByText(/not a draft any more/)).toBeVisible();
+  await expect(page.getByText(/submitted or decided/)).toBeVisible();
   await expect(page.getByRole('textbox')).toHaveCount(0);
 });
 
@@ -53,7 +53,7 @@ test('a clean file is Simplified, and a guest reads the result', async ({ page, 
   await expect(page.getByText(/^No hits\./)).toBeVisible();
 
   await signInAs(page, 'Guest', '/customer-files');
-  await page.locator(`a[href="/customer-files/${id}"]`).click();
+  await (await findInList(page, id)).click();
   await expect(tier(page)).toHaveText('Simplified, 5 points');
   await expect(page.getByRole('table', { name: 'Points by factor' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Submit' })).toHaveCount(0);

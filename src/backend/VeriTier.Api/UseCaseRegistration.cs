@@ -1,6 +1,7 @@
 using VeriTier.Application;
 using VeriTier.Application.Cases;
 using VeriTier.Application.CustomerFiles;
+using VeriTier.Application.Decisions;
 using VeriTier.Application.RiskScoring;
 using VeriTier.Application.Screening;
 
@@ -26,6 +27,10 @@ internal static class UseCaseRegistration
             .AddScoped<StartReviewCase>()
             .AddScoped<FinishReviewCase>()
             .AddScoped<OpenMissingCase>()
+            .AddScoped<ListWaitingFiles>()
+            .AddScoped<GetDecisionOptions>()
+            .AddScoped<ListDecisions>()
+            .AddScoped<DecideOnCustomerFile>()
             .AddScoped<GetAvailableEdition>()
             .AddScoped<PublishScreeningList>()
             .AddScoped<ListScreeningLists>()

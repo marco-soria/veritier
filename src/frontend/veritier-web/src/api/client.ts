@@ -77,6 +77,8 @@ export const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 export const isText = (value: unknown): value is string => typeof value === 'string';
 export const isTexts = (value: unknown): value is string[] => Array.isArray(value) && value.every(isText);
+export const isBoolean = (value: unknown): value is boolean => typeof value === 'boolean';
+export const isOptional = (value: unknown, check: (value: unknown) => boolean) => value === null || check(value);
 export const isWhole = (value: unknown): value is number => Number.isInteger(value);
 // Ids become part of addresses, and dates are formatted: both must be what they claim to be.
 export const isId = (value: unknown): value is string =>

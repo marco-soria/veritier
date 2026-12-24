@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import {
   check,
   expectNoViolations,
+  findInList,
   newDocumentNumber,
   secondAnalyst,
   signInAs,
@@ -149,14 +150,14 @@ test('the form works with the keyboard alone', async ({ page }) => {
 for (const identity of ['Guest', 'Admin']) {
   test(`${identity} reads and sees no way to write`, async ({ page, request }) => {
     const givenName = `Read${identity}`;
-    await (await secondAnalyst(request)).create({ givenName });
+    const id = await (await secondAnalyst(request)).create({ givenName });
 
     await signInAs(page, identity, '/customer-files');
-    await page.getByRole('link', { name: `${givenName} Testperson` }).click();
+    await (await findInList(page, id)).click();
     await expect(page.getByText('National identity card').or(page.getByText('Passport'))).toBeVisible();
     await expect(page.getByRole('link', { name: 'Edit' })).toHaveCount(0);
     await page.getByRole('link', { name: 'All customer files' }).click();
-    await expect(page.getByRole('link', { name: `${givenName} Testperson` })).toBeVisible();
+    await expect(await findInList(page, id)).toHaveText(`${givenName} Testperson`);
     await expect(page.getByRole('link', { name: 'New file' })).toHaveCount(0);
 
     await signInAs(page, identity, '/customer-files/new');
@@ -197,8 +198,14 @@ test('"Show more" shows each file once', async ({ page, request }) => {
   await expect(page.getByText('50 more files shown.')).toBeVisible();
   await expect(links).toHaveCount(100);
   await expect(showMore).toBeFocused();
-  await showMore.click();
-  await expect(page.getByText('These are all the files.')).toBeFocused();
+  // How many pages there are depends on the other tests.
+  const end = page.getByText('These are all the files.');
+  await expect(async () => {
+    if (await showMore.isVisible()) {
+      await showMore.click({ timeout: 1_000 });
+    }
+    await expect(end).toBeFocused({ timeout: 1_000 });
+  }).toPass();
 
   const shown = await links.evaluateAll((all) => all.map((link) => link.getAttribute('href')?.split('/').at(-1)));
   expect(new Set(shown).size).toBe(shown.length);
@@ -264,7 +271,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await signInAs(page, 'Analyst', '/customer-files');
       await expect(page.getByRole('main').getByRole('listitem').first()).toBeVisible();
       await check();
-      await page.locator(`a[href="/customer-files/${id}"]`).click();
+      await (await findInList(page, id)).click();
       await expect(page.getByText(/^ends in/)).toBeVisible();
       await check();
       await page.getByRole('link', { name: 'Edit' }).click();
