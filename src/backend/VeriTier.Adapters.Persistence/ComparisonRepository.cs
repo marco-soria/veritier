@@ -41,6 +41,6 @@ internal sealed class ComparisonQueries(VeriTierDbContext database) : ICompariso
             : new ComparisonStatus(
                 number,
                 await database.WaitingFor(number).CountAsync(cancellationToken),
-                await database.WithNewHits().CountAsync(cancellationToken));
+                await database.Alerts().CountAsync(cancellationToken));
     }
 }

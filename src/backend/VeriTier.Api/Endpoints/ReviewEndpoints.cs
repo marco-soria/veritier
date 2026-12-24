@@ -1,10 +1,11 @@
 using VeriTier.Api.Security;
+using VeriTier.Application.Comparisons;
 using VeriTier.Application.Reviews;
 using VeriTier.Domain;
 
 namespace VeriTier.Api.Endpoints;
 
-/// <summary>Periodic reviews of approved files. The cases of a submission are in <see cref="ReviewCaseEndpoints"/>.</summary>
+/// <summary>Reviews of approved files, and their comparison with a new list (ADR-0021). The cases of a submission are in <see cref="ReviewCaseEndpoints"/>.</summary>
 internal static class ReviewEndpoints
 {
     private const string Path = "/api/v1/reviews";
@@ -24,6 +25,18 @@ internal static class ReviewEndpoints
                 ReviewListInput input, ListReviewFiles list, CancellationToken cancellationToken) =>
             Answer(await list.ExecuteAsync(input, cancellationToken)))
             .RequireAuthorization(Policies.SignedIn)
+            .WithNoStore();
+
+        endpoints.MapGet(Path + "/screening", async (GetComparisonStatus get, CancellationToken cancellationToken) =>
+            TypedResults.Ok(await get.ExecuteAsync(cancellationToken)))
+            .RequireAuthorization(Policies.SignedIn)
+            .WithNoStore();
+
+        // Whoever can start a review can look for the files that need one. One request compares a few files, and the page repeats it.
+        endpoints.MapPost(Path + "/screening", async (
+                CompareInput input, HttpContext context, CompareApprovedFiles compare, CancellationToken cancellationToken) =>
+            Answer(await compare.ExecuteAsync(TokenClaims.ToActor(context.User), input, cancellationToken)))
+            .RequireAuthorization(Policies.StartReviews)
             .WithNoStore();
 
         endpoints.MapGet(CustomerFileEndpoints.Path + "/{id:guid}/review-options", async Task<IResult> (
@@ -47,13 +60,15 @@ internal static class ReviewEndpoints
 
     /// <param name="Refusal">The code that the command would answer. Null when the user can start a review.</param>
     private sealed record OptionsResponse(
-        string? Refusal, IReadOnlyList<string> Reasons, int? DaysUntilDue, bool LeavesItToAnotherReviewer, CurrentReview? Current)
+        string? Refusal, IReadOnlyList<string> Reasons, int? DaysUntilDue, bool LeavesItToAnotherReviewer, CurrentReview? Current,
+        ListComparison? Comparison)
     {
         public static OptionsResponse From(ReviewOptions options) => new(
             options.Option.Refusal is null ? null : Problems.CodeOf(options.Option.Refusal),
             [.. options.Option.Reasons.Select(reason => reason.ToString())],
             options.DaysUntilDue,
             options.LeavesItToAnotherReviewer,
-            options.Current);
+            options.Current,
+            options.Comparison);
     }
 }

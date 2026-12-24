@@ -200,7 +200,8 @@ public sealed class PrivacyTests(PostgresFixture postgres)
         using var admin = factory.CreateClient().WithToken(TestTokens.Create(roles: ["Admin"]));
         using var analyst = factory.CreateClient().WithToken(TestTokens.Create(roles: ["Analyst"], extraClaims: PersonalClaims()));
         // Invented names of the edition: a strong hit and a weak one through another name.
-        string[] personal = ["Velumeplo", "Oskustra", "Quiladran", "Quileriquist", "Wexustra", "1964-05-28", "1931-02-03"];
+        string[] personal = ["Velumeplo", "Oskustra", "Quiladran", "Quileriquist", "Wexustra", "1964-05-28", "1931-02-03",
+            "Blorihask", "Jaskihask", "1971-09-14"];
 
         var strong = await CreateAsync("Velumeplo", "Oskustra", "1964-05-28", "ZZ000001");
         var weak = await CreateAsync("Quiladran", "Wexustra-Besomiro", "1931-02-03", "ZZ000002");
@@ -267,6 +268,25 @@ public sealed class PrivacyTests(PostgresFixture postgres)
             await SendAsync(reviewer, HttpMethod.Get, $"{files}/{id}/decisions", null, 200);
         }
 
+        // Another approved one, which the next edition has a new entry for. The insert of its hit fails first.
+        const string screening = "/api/v1/reviews/screening";
+        var found = await CreateAsync("Blorihask", "Jaskihask", "1960-06-22", "ZZ000003");
+        await SendAsync(analyst, HttpMethod.Post, $"{files}/{found}/submission", "{ \"version\": 1 }", 200);
+        await SendAsync(reviewer, HttpMethod.Post, $"{files}/{found}/decisions", "{ \"version\": 2, \"kind\": \"Approve\" }", 200);
+        await SendAsync(admin, HttpMethod.Post, "/api/v1/screening-lists", "{ \"edition\": \"2026-12-24\" }", 201);
+        await SendAsync(analyst, HttpMethod.Post, screening, "{ \"listNumber\": \"Blorihask\" }", 400);
+        await SendAsync(analyst, HttpMethod.Post, screening, "{ \"listNumber\": 1 }", 409);
+        await Database.ExecuteAsync(
+            database, "ALTER TABLE file_comparison_hits ADD CONSTRAINT synthetic_failure CHECK (reference = 'NONE') NOT VALID");
+        await SendAsync(analyst, HttpMethod.Post, screening, "{ \"listNumber\": 2 }", 500);
+        await Database.ExecuteAsync(database, "ALTER TABLE file_comparison_hits DROP CONSTRAINT synthetic_failure");
+        await SendAsync(analyst, HttpMethod.Post, screening, "{ \"listNumber\": 2 }", 200);
+        await SendAsync(admin, HttpMethod.Get, screening, null, 200);
+        await SendAsync(admin, HttpMethod.Get, "/api/v1/reviews?status=NewHits", null, 200);
+        await SendAsync(analyst, HttpMethod.Get, $"{files}/{found}/review-options", null, 200);
+        await SendAsync(analyst, HttpMethod.Post, $"{files}/{found}/reviews", "{ \"version\": 3, \"reason\": \"Due\" }", 400);
+        await SendAsync(analyst, HttpMethod.Post, $"{files}/{found}/reviews", "{ \"version\": 3, \"reason\": \"NewScreeningList\" }", 200);
+
         // The review of the approved one, then edited and submitted again.
         await SendAsync(admin, HttpMethod.Get, "/api/v1/reviews", null, 200);
         await SendAsync(admin, HttpMethod.Get, "/api/v1/reviews?tier=Velumeplo&after=Oskustra", null, 400);
@@ -289,11 +309,13 @@ public sealed class PrivacyTests(PostgresFixture postgres)
             "SELECT concat_ws(',', bool_or(same_date_of_birth OR same_nationality), bool_or(NOT (same_date_of_birth OR same_nationality))) "
             + "FROM screening_run_hits"));
         Assert.Contains(output.Entries, entry => entry.Contains("INSERT INTO screening_run_hits", StringComparison.Ordinal));
+        Assert.Contains(output.Entries, entry => entry.Contains("INSERT INTO file_comparison_hits", StringComparison.Ordinal));
         Assert.Contains(output.Entries, entry => entry.StartsWith("trace:", StringComparison.Ordinal));
         Assert.Empty(output.Leaks(personal));
 
         // What explains the result, and the audit trail, hold no name, date of birth or document.
-        foreach (var table in new[] { "screening_runs", "screening_run_hits", "risk_assessments", "risk_contributions", "review_cases", "review_case_findings", "customer_file_decisions", "file_reviews", "audit_entries" })
+        foreach (var table in new[] { "screening_runs", "screening_run_hits", "risk_assessments", "risk_contributions", "review_cases", "review_case_findings", "customer_file_decisions", "file_reviews",
+            "file_comparisons", "file_comparison_hits", "audit_entries" })
         {
             foreach (var value in personal.Append("ZZ000001"))
             {

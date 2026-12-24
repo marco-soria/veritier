@@ -24,6 +24,9 @@ public sealed class ReviewFileItem
 
     /// <summary>Null unless the file is in review.</summary>
     public required DateTimeOffset? StartedAt { get; init; }
+
+    /// <summary>The number of the list version that new hits were found on. Null without any.</summary>
+    public required int? NewHitsOnList { get; init; }
 }
 
 /// <summary>One page of the queue.</summary>

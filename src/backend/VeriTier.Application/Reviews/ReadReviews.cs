@@ -19,6 +19,9 @@ public enum ReviewStatus
     Later,
 
     InReview,
+
+    /// <summary>Approved, and a comparison with a newer list found new hits. It says nothing about the date.</summary>
+    NewHits,
 }
 
 /// <summary>As the caller sent it. Null does not filter, and without an order the earliest date comes first.</summary>

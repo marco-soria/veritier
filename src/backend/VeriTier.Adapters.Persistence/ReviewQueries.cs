@@ -25,6 +25,7 @@ internal sealed class ReviewQueries(VeriTierDbContext database) : IReviewQueries
             ? files.OrderByDescending(file => file.NextReviewOn).ThenByDescending(file => file.Id)
             : files.OrderBy(file => file.NextReviewOn).ThenBy(file => file.Id);
         var today = criteria.Today;
+        var alerts = database.Alerts();
         return await files.Take(count).Select(file => new ReviewFileItem
         {
             Id = file.Id,
@@ -38,6 +39,9 @@ internal sealed class ReviewQueries(VeriTierDbContext database) : IReviewQueries
                 .Where(review => review.CustomerFileId == file.Id)
                 .OrderByDescending(review => review.Id)
                 .Select(review => (DateTimeOffset?)review.StartedAt)
+                .FirstOrDefault(),
+            NewHitsOnList = alerts.Where(comparison => comparison.CustomerFileId == file.Id)
+                .Select(comparison => (int?)comparison.ListNumber)
                 .FirstOrDefault(),
         }).ToListAsync(cancellationToken);
     }
@@ -158,6 +162,7 @@ internal sealed class ReviewQueries(VeriTierDbContext database) : IReviewQueries
         var files = Named(criteria);
         var today = criteria.Today;
         var soon = today.AddDays(ReviewCriteria.SoonDays);
+        var alerts = database.Alerts();
         // Both states always have the date of an approval.
         return criteria.Status switch
         {
@@ -166,6 +171,7 @@ internal sealed class ReviewQueries(VeriTierDbContext database) : IReviewQueries
             ReviewStatus.Within90Days => files.Where(
                 file => file.Status == CustomerFileStatus.Approved && file.NextReviewOn > today && file.NextReviewOn <= soon),
             ReviewStatus.Later => files.Where(file => file.Status == CustomerFileStatus.Approved && file.NextReviewOn > soon),
+            ReviewStatus.NewHits => files.Where(file => alerts.Any(comparison => comparison.CustomerFileId == file.Id)),
             ReviewStatus.InReview => files.Where(file => file.Status == CustomerFileStatus.InReview),
             _ => throw new InvalidOperationException($"No files for the status {criteria.Status}."),
         };

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using VeriTier.Domain.CustomerFiles;
 using VeriTier.Domain.RiskScoring;
+using VeriTier.Domain.Screening;
 
 namespace VeriTier.Adapters.Persistence;
 
@@ -30,10 +31,16 @@ internal static class ApprovedFiles
             && !database.FileComparisons.Any(comparison =>
                 comparison.RiskAssessmentId == item.Assessment.Id && comparison.ListNumber >= listNumber));
 
-    /// <summary>The newest comparison decides, so a later one without new hits ends the alert.</summary>
-    public static IQueryable<ApprovedFile> WithNewHits(this VeriTierDbContext database) =>
-        database.Approved().Where(item => database.FileComparisons.Any(comparison =>
-            comparison.RiskAssessmentId == item.Assessment.Id && comparison.NewHits > 0
+    /// <summary>
+    /// The comparisons that ask for a review, at most one for each file: the newest one of the newest assessment of an approved file,
+    /// when it has new hits. So a later comparison without new hits ends the alert, and so does the review.
+    /// </summary>
+    public static IQueryable<FileComparison> Alerts(this VeriTierDbContext database) =>
+        database.FileComparisons.AsNoTracking().Where(comparison =>
+            comparison.NewHits > 0
+            && database.CustomerFiles.Any(file => file.Id == comparison.CustomerFileId && file.Status == CustomerFileStatus.Approved)
             && !database.FileComparisons.Any(later =>
-                later.RiskAssessmentId == item.Assessment.Id && later.ListNumber > comparison.ListNumber)));
+                later.RiskAssessmentId == comparison.RiskAssessmentId && later.ListNumber > comparison.ListNumber)
+            && !database.RiskAssessments.Any(later =>
+                later.CustomerFileId == comparison.CustomerFileId && later.Id > comparison.RiskAssessmentId));
 }

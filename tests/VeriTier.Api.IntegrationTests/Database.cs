@@ -38,12 +38,26 @@ internal static class Database
         return await Task.WhenAll(running);
     }
 
+    /// <summary>
+    /// Both requests wait for the advisory lock, and PostgreSQL gives it to them in this order: what the second one read before is old
+    /// by then.
+    /// </summary>
+    public static async Task<(T First, T Second)> InOrderAsync<T>(
+        string connectionString, long lockKey, Func<Task<T>> first, Func<Task<T>> second)
+    {
+        await using var holder = await HoldAsync(connectionString, lockKey);
+        var one = await StartAsync(connectionString, [first]);
+        var two = await StartAsync(connectionString, [second], alreadyWaiting: 1);
+        await holder.DisposeAsync();
+        return (await one[0], await two[0]);
+    }
+
     /// <summary>Runs <paramref name="other"/> to its end while <paramref name="held"/> waits for the advisory lock.</summary>
     public static async Task<(T Held, T Other)> WhileHeldAsync<T>(
         string connectionString, long lockKey, Func<Task<T>> held, Func<Task<T>> other)
     {
         await using var holder = await HoldAsync(connectionString, lockKey);
-        var running = await StartAsync(connectionString, held);
+        var running = await StartAsync(connectionString, [held]);
         var answer = await other();
         Assert.False(running[0].IsCompleted);
         await holder.DisposeAsync();
@@ -59,12 +73,13 @@ internal static class Database
     }
 
     /// <summary>Returns once every request waits for the lock.</summary>
-    private static async Task<Task<T>[]> StartAsync<T>(string connectionString, params Func<Task<T>>[] requests)
+    private static async Task<Task<T>[]> StartAsync<T>(
+        string connectionString, Func<Task<T>>[] requests, int alreadyWaiting = 0)
     {
         var running = requests.Select(request => Task.Run(request, CancellationToken)).ToArray();
         while (await ScalarAsync<long>(connectionString,
             "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted "
-            + "AND database = (SELECT oid FROM pg_database WHERE datname = current_database())") < requests.Length)
+            + "AND database = (SELECT oid FROM pg_database WHERE datname = current_database())") < alreadyWaiting + requests.Length)
         {
             Assert.DoesNotContain(running, task => task.IsCompleted);
             await Task.Delay(50, CancellationToken);

@@ -30,6 +30,7 @@ export const labels = {
     Within90Days: 'Due in the next 90 days',
     Later: 'Later',
     InReview: 'In review',
+    NewHits: 'New hits',
   },
   reviewReason: {
     Due: 'The review is due',
