@@ -39,6 +39,7 @@ test('an admin erases what is due, and the changed file stays', async ({ page })
   await question.getByRole('button', { name: 'Yes, erase them' }).click();
   await expect(page.getByText(/^Erasing… \d+ files erased\. \d+ due\.$/)).toBeVisible();
   await expect.poll(() => requests).toBe(2);
+  await expect(page.getByText('7 days after the rejection', { exact: true })).toBeVisible();
   await check(page);
   goOn();
 

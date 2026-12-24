@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import {
   accessOf,
+  answerReviewOptions,
   answers,
   assessment,
   customerFile,
@@ -12,6 +13,7 @@ import {
   noCase,
   refusedDecisions,
   renderApp,
+  reviewOptions,
   sentBody,
   submittedFile,
 } from '../testSupport.tsx';
@@ -89,6 +91,8 @@ describe('the page "Retention"', () => {
     const words = await screen.findByText('Erasing… 24 files erased. 3 due.');
     expect(words.parentElement).toHaveFocus();
     expect(screen.queryByRole('button', { name: /^Erase/ })).not.toBeInTheDocument();
+    expect(screen.getByText('7 days after the rejection')).toBeVisible();
+    expect(screen.queryByText(/due now/)).not.toBeInTheDocument();
     answerSecond(Response.json(progress(2, { left: 1 })));
 
     const done = await screen.findByText('The run is complete. 26 files erased.');
@@ -103,6 +107,7 @@ describe('the page "Retention"', () => {
     expect(screen.getByRole('link', { name: 'Check the trail in Audit' })).toHaveAttribute('href', '/audit');
     expect(posts(fetchMock)).toEqual([{ after: null }, { after: 'cursor' }]);
     expect(await screen.findByRole('button', { name: 'Erase the file that is due' })).toBeVisible();
+    expect(screen.getByText('7 days after the rejection, 1 due now')).toBeVisible();
   });
 
   it('stops at a failure and can go on from the start', async () => {
@@ -194,8 +199,49 @@ describe('the end of a relationship', () => {
 
     expect(await screen.findByText('You ended the relationship with this customer.')).toHaveFocus();
     expect(posts(fetchMock)).toEqual([{ version: 4, reason: 'EndedByUs' }]);
-    expect(screen.getByText('We ended it.')).toBeVisible();
+    expect(screen.getByText('The relationship with the customer ended. We ended it.')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'End the relationship' })).not.toBeInTheDocument();
+  });
+
+  const hit = { ...(assessment.run.hits as object[])[0], novelty: 'NewEntry' };
+  const compared = (newHits: object[]) => ({
+    ...reviewOptions,
+    comparison: {
+      notComparedWith: null,
+      newest: { listId: secondId, listNumber: 2, comparedAt: '2026-12-24T10:00:00+00:00', newHits },
+    },
+  });
+
+  it.each([
+    [
+      'new hits',
+      'Approved',
+      compared([hit]),
+      /new hits on list version 2 that nobody reviewed\. The alert ends without/,
+    ],
+    ['a review', 'InReview', reviewOptions, /This file is in review\. The review ends without a decision\./],
+    ['no answer about them', 'Approved', {}, /It is not known now whether this file has new hits/],
+    ['no new hits', 'Approved', compared([]), null],
+    ['no comparison', 'Approved', reviewOptions, null],
+    ['a request for information', 'InformationRequested', reviewOptions, null],
+  ])('warns about %s and does not refuse', async (_, fileStatus, options, warning) => {
+    answerReviewOptions(options);
+    answers(accessOf('Analyst'), Response.json({ ...approved, status: fileStatus }), ...page());
+    renderApp(`/customer-files/${fileId}`, signedIn);
+    await userEvent.selectOptions(await screen.findByLabelText('Reason for ending the relationship'), 'We ended it');
+    await waitFor(() => {
+      expect(screen.queryByText('Loading the review…')).not.toBeInTheDocument();
+    });
+    await click('End the relationship');
+
+    const question = screen.getByRole('group', { name: 'End the relationship with this customer?' });
+    const warnings = /new hits|in review|without/;
+    if (warning) {
+      expect(question).toHaveTextContent(warning);
+    } else {
+      expect(question).not.toHaveTextContent(warnings);
+    }
+    expect(within(question).getByRole('button', { name: 'Yes, end it' })).toBeVisible();
   });
 
   it.each([

@@ -105,7 +105,7 @@ function Retention() {
         />
       )}
       {!isRunning && status && <Due status={status} onStart={() => void start(status.due)} />}
-      {status && <Policy status={status} />}
+      {status && <Policy status={status} hasNumbers={!isRunning} />}
     </>
   );
 }
@@ -176,7 +176,13 @@ const periods = new Map([
   ['DraftPeriodOver', { name: 'Drafts', from: 'after the last change' }],
 ]);
 
-function Policy({ status: { policyVersion, periods: all } }: { status: RetentionStatus }) {
+interface PolicyProps {
+  status: RetentionStatus;
+  /** Not during a run: they are from before it. */
+  hasNumbers: boolean;
+}
+
+function Policy({ status: { policyVersion, periods: all }, hasNumbers }: PolicyProps) {
   return (
     <section className="space-y-4">
       <h2>How long data is kept</h2>
@@ -188,7 +194,7 @@ function Policy({ status: { policyVersion, periods: all } }: { status: Retention
       </Message>
       <dl className="divide-y divide-line border-y border-line">
         {all.map((period) => (
-          <Period key={period.basis} period={period} />
+          <Period key={period.basis} period={period} hasNumber={hasNumbers} />
         ))}
       </dl>
       <p>
@@ -200,13 +206,14 @@ function Policy({ status: { policyVersion, periods: all } }: { status: Retention
   );
 }
 
-function Period({ period: { basis, days, due } }: { period: RetentionPeriod }) {
+function Period({ period: { basis, days, due }, hasNumber }: { period: RetentionPeriod; hasNumber: boolean }) {
   const words = periods.get(basis);
   return (
     <div className="gap-4 py-2 sm:grid sm:grid-cols-[1fr_2fr]">
       <dt className="text-ink-muted">{words?.name ?? 'Unknown'}</dt>
       <dd>
-        {days} days {words?.from}, {due} due now
+        {days} days {words?.from}
+        {hasNumber && `, ${due.toString()} due now`}
       </dd>
     </div>
   );

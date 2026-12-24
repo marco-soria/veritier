@@ -234,8 +234,8 @@ it('a closed file keeps its data, says that it is final and offers nothing', asy
   renderApp(`/customer-files/${fileId}`, signedIn);
 
   expect(await screen.findByRole('heading', { level: 1, name: 'Zyxwina Testperson' })).toBeVisible();
-  expect(await screen.findByText(/The relationship with the customer ended. This is final/)).toBeVisible();
-  expect(screen.getByText('The customer never answered.')).toBeVisible();
+  expect(await screen.findByText('This file is closed. This is final.')).toBeVisible();
+  expect(screen.getByText(/ended\. The customer never answered\.$/)).toBeVisible();
   expect(screen.getByText('2 January 2027').closest('p')).toHaveTextContent(
     /^The data of this customer can be erased from/,
   );

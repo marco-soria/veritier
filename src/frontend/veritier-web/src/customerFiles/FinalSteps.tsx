@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import type { ApiFailure, ApiResult, GetAccessToken } from '../api/client.ts';
 import type { CustomerFile, ErasedFile } from '../api/customerFiles.ts';
 import { endRelationship, eraseDraft, type FinalStepFailure } from '../api/retention.ts';
+import type { ReviewOptions } from '../api/reviews.ts';
 import { useAuthSession } from '../auth/AuthSession.ts';
 import { LoadStatus } from '../components/LoadStatus.tsx';
 import { TwoSteps } from '../components/TwoSteps.tsx';
@@ -22,23 +23,28 @@ interface StepProps<T> {
 export const canBeEnded = ({ status }: CustomerFile) =>
   ['Approved', 'InReview', 'InformationRequested'].includes(status);
 
-/** Of a closed or rejected file. */
-export function ErasableFrom({ file: { erasableOn, closing } }: { file: CustomerFile }) {
+/** Of a closed or rejected file, at the top of its page. */
+export function Final({ file: { status, erasableOn, closing } }: { file: CustomerFile }) {
   return (
-    <section className="space-y-4">
-      <h2>{closing ? 'End of the relationship' : 'Retention'}</h2>
-      {closing && <p>{labelFor('closureReason', closing.reason)}.</p>}
+    <Message>
+      <p className="font-semibold">This file is {status === 'Closed' ? 'closed' : 'rejected'}. This is final.</p>
+      {closing && <p>The relationship with the customer ended. {labelFor('closureReason', closing.reason)}.</p>}
       {erasableOn !== null && (
         <p>
           The data of this customer can be erased from <strong>{formatDate(erasableOn)}</strong> (UTC). Until then it is
           kept, and nobody can change it.
         </p>
       )}
-    </section>
+    </Message>
   );
 }
 
-export function EndRelationship({ file, onDone, onLoadCurrent }: StepProps<CustomerFile>) {
+interface EndRelationshipProps extends StepProps<CustomerFile> {
+  /** What is known about its review and its new hits. Null while loading. */
+  options: { kind: 'ok'; value: ReviewOptions } | ApiFailure | null;
+}
+
+export function EndRelationship({ file, options, onDone, onLoadCurrent }: EndRelationshipProps) {
   const [reason, setReason] = useState('');
   return (
     <section className="space-y-4">
@@ -77,11 +83,39 @@ export function EndRelationship({ file, onDone, onLoadCurrent }: StepProps<Custo
             End the relationship with this customer? <strong>This is final:</strong> nobody can open the file again,
             change it or decide on it. After the retention period an admin erases its data.
           </p>
+          <Unfinished file={file} options={options} />
           <p>Reason: {labelFor('closureReason', reason)}.</p>
         </FinalStep>
       </form>
     </section>
   );
+}
+
+/** What the end leaves without an answer. A warning and not a refusal: the relationship can end at any time. */
+function Unfinished({ file: { status }, options }: Pick<EndRelationshipProps, 'file' | 'options'>) {
+  if (status === 'InReview') {
+    return (
+      <p>
+        <strong>This file is in review.</strong> The review ends without a decision.
+      </p>
+    );
+  }
+
+  if (status !== 'Approved') {
+    return null;
+  }
+
+  if (options?.kind !== 'ok') {
+    return <p>It is not known now whether this file has new hits.</p>;
+  }
+
+  const newest = options.value.comparison?.newest;
+  return newest && newest.newHits.length > 0 ? (
+    <p>
+      <strong>This file has new hits on list version {newest.listNumber} that nobody reviewed.</strong> The alert ends
+      without a review.
+    </p>
+  ) : null;
 }
 
 /** For the admin. Nothing was decided on a draft, so it does not have to wait for a period. */

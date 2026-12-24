@@ -20,7 +20,7 @@ import { Message } from '../components/ui/Message.tsx';
 import { Time } from '../components/Time.tsx';
 import { Decision, InformationRequested } from '../customerFiles/Decision.tsx';
 import { Explanation } from '../customerFiles/Explanation.tsx';
-import { canBeEnded, EndRelationship, ErasableFrom, EraseDraft } from '../customerFiles/FinalSteps.tsx';
+import { canBeEnded, EndRelationship, EraseDraft, Final } from '../customerFiles/FinalSteps.tsx';
 import { InReview, NextReview } from '../customerFiles/Review.tsx';
 import { SubmitFile } from '../customerFiles/SubmitFile.tsx';
 import { formatDate } from '../customerFiles/dates.ts';
@@ -139,6 +139,7 @@ function Loaded({ file, notice, onChanged, onLoadCurrent }: LoadedProps) {
   return (
     <>
       {notice}
+      {(file.status === 'Closed' || file.status === 'Rejected') && <Final file={file} />}
       {file.status === 'InformationRequested' && <InformationRequested facts={facts} />}
       {file.status === 'InReview' && <InReview options={reviewOptions} onRetry={reloadReviewOptions} />}
       {file.status === 'Approved' && (
@@ -195,11 +196,11 @@ function Loaded({ file, notice, onChanged, onLoadCurrent }: LoadedProps) {
           onLoadCurrent={onLoadCurrent}
         />
       )}
-      {(file.status === 'Closed' || file.status === 'Rejected') && <ErasableFrom file={file} />}
       <Fields file={file} />
       {canPrepare && canBeEnded(file) && (
         <EndRelationship
           file={file}
+          options={reviewOptions}
           onDone={(next) => {
             onChanged(next, 'end');
           }}
