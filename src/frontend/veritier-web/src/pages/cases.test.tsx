@@ -7,6 +7,7 @@ import {
   assessment,
   caseId,
   fileId,
+  listPage,
   renderApp,
   reviewCase,
   reviewCaseItem,
@@ -15,7 +16,7 @@ import {
 } from '../testSupport.tsx';
 
 const signedIn = { state: 'signedIn' } as const;
-const page = (...items: object[]) => Response.json({ items, next: null });
+const page = (...items: object[]) => listPage(items);
 const problem = (status: number, body: object) => Response.json(body, { status });
 
 async function openCase(body: object, roles: string[], ...responses: Parameters<typeof answers>) {
@@ -42,52 +43,70 @@ describe('the queue', () => {
     expect(second).toHaveTextContent('1 strong hit');
     expect(screen.getByRole('link', { name: 'Cases' })).toHaveAttribute('aria-current', 'page');
     expect(within(screen.getByRole('main')).getAllByRole('link')[0]).toHaveAttribute('href', `/cases/${caseId}`);
-    expect(screen.getByText('2 cases shown, the oldest first.')).toHaveAttribute('role', 'status');
+    expect(screen.getByText('2 cases shown.')).toHaveAttribute('role', 'status');
     expect(screen.getByLabelText('Status')).toHaveDisplayValue('Open');
-    expect(pathsOf(fetchMock)).toEqual(['/api/v1/cases?status=Open']);
+    expect(pathsOf(fetchMock)).toEqual(['/api/v1/cases?status=Open&order=OldestFirst']);
   });
 
   it('filters on request, and says when there is nothing', async () => {
     const fetchMock = answers(accessOf(), page(), page(), page(), page());
     renderApp('/cases', signedIn);
-    expect(await screen.findByText('There are no cases with the status "Open".')).toBeVisible();
+    expect(await screen.findByText('There are no open cases.')).toBeVisible();
 
     const apply = async (label: string) => {
       await userEvent.selectOptions(screen.getByLabelText('Status'), label);
       await userEvent.click(screen.getByRole('button', { name: 'Apply' }));
     };
     await apply('Sent to a reviewer');
-    expect(await screen.findByText('There are no cases with the status "Sent to a reviewer".')).toBeVisible();
+    expect(
+      await screen.findByText('No cases match the status “Sent to a reviewer”. Clear the search to start again.'),
+    ).toBeVisible();
     await apply('All');
-    expect(await screen.findByText('There are no cases yet.')).toBeVisible();
+    expect(await screen.findByText('No cases match this search. Clear the search to start again.')).toBeVisible();
     await apply('Open');
-    await screen.findByText('There are no cases with the status "Open".');
+    await screen.findByText('There are no open cases.');
 
     expect(pathsOf(fetchMock)).toEqual([
-      '/api/v1/cases?status=Open',
-      '/api/v1/cases?status=Escalated',
-      '/api/v1/cases',
-      '/api/v1/cases?status=Open',
+      '/api/v1/cases?status=Open&order=OldestFirst',
+      '/api/v1/cases?status=Escalated&order=OldestFirst',
+      '/api/v1/cases?order=OldestFirst',
+      '/api/v1/cases?status=Open&order=OldestFirst',
     ]);
   });
 
   it.each([
-    ['?status=All', '/api/v1/cases', 'All'],
-    ['?status=InProgress', '/api/v1/cases?status=InProgress', 'In progress'],
-    ['?status=synthetic', '/api/v1/cases?status=Open', 'Open'],
+    ['?status=All', '/api/v1/cases?order=OldestFirst', 'All'],
+    ['?status=InProgress', '/api/v1/cases?status=InProgress&order=OldestFirst', 'In progress'],
+    ['?status=synthetic', '/api/v1/cases?status=Open&order=OldestFirst', 'Open'],
   ])('reads the address %s', async (query, path, label) => {
     const fetchMock = answers(accessOf(), page(reviewCaseItem));
     renderApp(`/cases${query}`, signedIn);
 
-    await screen.findByText(/^1 case shown/);
+    await screen.findByText('1 case shown.');
     expect(pathsOf(fetchMock)).toEqual([path]);
     expect(screen.getByLabelText('Status')).toHaveDisplayValue(label);
+  });
+
+  it('takes the tier and the hits, in the address too', async () => {
+    const fetchMock = answers(accessOf(), page(reviewCaseItem), page());
+    renderApp('/cases?tier=Standard&hits=OnlyWeak', signedIn);
+    await screen.findByText('1 case shown.');
+
+    await userEvent.selectOptions(screen.getByLabelText('Hits'), 'No hits');
+    await userEvent.click(screen.getByRole('button', { name: 'Apply' }));
+
+    const empty = 'No cases match the status “Open”, the tier “Standard”, and the hits “No hits”.';
+    expect(await screen.findByText(empty, { exact: false })).toBeVisible();
+    expect(pathsOf(fetchMock)).toEqual([
+      '/api/v1/cases?status=Open&tier=Standard&hits=OnlyWeak&order=OldestFirst',
+      '/api/v1/cases?status=Open&tier=Standard&hits=None&order=OldestFirst',
+    ]);
   });
 
   it('offers only states that this release writes', async () => {
     answers(accessOf(), page());
     renderApp('/cases', signedIn);
-    await screen.findByText(/^There are no cases/);
+    await screen.findByText(/^There are no open cases/);
 
     const options = within(screen.getByLabelText('Status')).getAllByRole('option');
     expect(options.map((option) => option.textContent)).toEqual([

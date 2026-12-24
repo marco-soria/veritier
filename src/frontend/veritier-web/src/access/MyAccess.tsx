@@ -1,7 +1,8 @@
-import { createContext, use, type ReactNode } from 'react';
+import { createContext, use, useMemo, useState, type ReactNode } from 'react';
 import { getMyAccess, type ApiResult, type MyAccess } from '../api/client.ts';
 import { useLoad } from '../api/useLoad.ts';
 import { useAuthSession } from '../auth/AuthSession.ts';
+import { SearchTextsContext, type SearchTexts } from '../lists/searchTexts.ts';
 
 interface AccessState {
   /** Null while loading. */
@@ -13,7 +14,8 @@ const AccessContext = createContext<AccessState | null>(null);
 
 /**
  * Loads the access once and shares it. The key ties it to one signed-in user: signing out or another user removes the
- * component, and with it the access, what the pages loaded, and any answer that is still on its way.
+ * component, and with it the access, what the pages loaded, the names that were searched, and any answer that is still on
+ * its way.
  */
 export function MyAccessProvider({ children }: { children: ReactNode }) {
   const { state, userKey } = useAuthSession();
@@ -22,7 +24,21 @@ export function MyAccessProvider({ children }: { children: ReactNode }) {
 
 function LoadedAccess({ children }: { children: ReactNode }) {
   const [result, reload] = useLoad(getMyAccess);
-  return <AccessContext value={{ result, reload }}>{children}</AccessContext>;
+  const [texts, setTexts] = useState<SearchTexts['texts']>({});
+  const searchTexts = useMemo<SearchTexts>(
+    () => ({
+      texts,
+      setText: (list, text) => {
+        setTexts((before) => ({ ...before, [list]: text }));
+      },
+    }),
+    [texts],
+  );
+  return (
+    <AccessContext value={{ result, reload }}>
+      <SearchTextsContext value={searchTexts}>{children}</SearchTextsContext>
+    </AccessContext>
+  );
 }
 
 export function useAccessState(): AccessState {

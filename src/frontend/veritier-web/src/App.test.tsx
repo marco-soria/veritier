@@ -55,7 +55,7 @@ describe('signed out', () => {
 
 describe('signed in', () => {
   it('starts at the customer files and marks the page in the navigation', async () => {
-    answers(Response.json({ roles: ['Analyst'], isGuest: false }), Response.json({ items: [], next: null }));
+    answers(Response.json({ roles: ['Analyst'], isGuest: false }), Response.json({ items: [], next: null, total: 0 }));
     renderApp('/', { state: 'signedIn' });
 
     expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Customer files');

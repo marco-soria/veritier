@@ -7,11 +7,11 @@ const problem = (status: number, body: object) => Response.json(body, { status }
 
 describe('listCases', () => {
   it('sends the status and the cursor', async () => {
-    const page = { items: [reviewCaseItem], next: caseId };
-    const fetchMock = answers(Response.json(page), Response.json({ items: [], next: null }));
+    const page = { items: [reviewCaseItem], next: caseId, total: 60 };
+    const fetchMock = answers(Response.json(page), Response.json({ items: [], next: null, total: null }));
 
     expect(await listCases(token)).toEqual({ kind: 'ok', value: page });
-    await listCases(token, undefined, caseId, 'Open');
+    await listCases(token, undefined, { filters: { status: 'Open' } }, caseId);
     expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([
       '/api/v1/cases',
       `/api/v1/cases?status=Open&after=${caseId}`,
@@ -19,12 +19,12 @@ describe('listCases', () => {
   });
 
   it.each(Object.keys(reviewCaseItem))('refuses an item without %s', async (field) => {
-    answers(Response.json({ items: [{ ...reviewCaseItem, [field]: undefined }], next: null }));
+    answers(Response.json({ items: [{ ...reviewCaseItem, [field]: undefined }], next: null, total: 1 }));
 
     expect(await listCases(token)).toEqual({ kind: 'error' });
   });
 
-  it.each([[null], [{ items: [] }], [{ items: {}, next: null }], [{ items: [], next: '../me' }]])(
+  it.each([[null], [{ items: [] }], [{ items: {}, next: null, total: 0 }], [{ items: [], next: '../me', total: 0 }]])(
     'refuses the shape %j',
     async (body) => {
       answers(Response.json(body));

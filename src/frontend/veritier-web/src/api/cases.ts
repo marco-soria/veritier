@@ -14,6 +14,7 @@ import {
   type NotFound,
 } from './client.ts';
 import { isFieldError, type FieldError } from './customerFiles.ts';
+import { listOf } from './lists.ts';
 
 const path = '/api/v1/cases';
 
@@ -30,12 +31,6 @@ export interface ReviewCaseListItem {
   strongHits: number;
   weakHits: number;
   openedAt: string;
-}
-
-export interface ReviewCasePage {
-  items: ReviewCaseListItem[];
-  /** The cursor of the next page; null on the last one. */
-  next: string | null;
 }
 
 /** A hit with what the list says about its entry. */
@@ -93,15 +88,6 @@ const isListItem = (body: unknown): body is ReviewCaseListItem =>
   isWhole(body.weakHits) &&
   isTime(body.openedAt);
 
-function parsePage(body: unknown): ReviewCasePage | null {
-  if (!isRecord(body)) {
-    return null;
-  }
-
-  const { items, next } = body;
-  return Array.isArray(items) && items.every(isListItem) && (next === null || isId(next)) ? { items, next } : null;
-}
-
 const isHit = (hit: unknown): hit is ReviewCaseHit =>
   isRecord(hit) &&
   isText(hit.reference) &&
@@ -147,16 +133,7 @@ const isReviewCase = (body: unknown): body is ReviewCase =>
 const readNotFound = (response: Response): Promise<NotFound | null> =>
   Promise.resolve(response.status === 404 ? { kind: 'notFound' } : null);
 
-/** Oldest first. Without a status every case comes. */
-export const listCases = (
-  getAccessToken: GetAccessToken,
-  signal?: AbortSignal,
-  after?: string,
-  status?: string,
-): Promise<ApiResult<ReviewCasePage>> => {
-  const search = new URLSearchParams({ ...(status && { status }), ...(after && { after }) }).toString();
-  return send({ path: search ? `${path}?${search}` : path, getAccessToken, signal, parse: parsePage });
-};
+export const listCases = listOf(path, isListItem);
 
 export const getCase = (
   id: string,

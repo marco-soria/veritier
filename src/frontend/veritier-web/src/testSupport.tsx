@@ -61,6 +61,10 @@ export function sentBody(fetchMock: ReturnType<typeof answers>, request: number)
   return typeof body === 'string' ? JSON.parse(body) : undefined;
 }
 
+/** The first page of a list. */
+export const listPage = (items: object[], next: string | null = null, total: number | null = items.length) =>
+  Response.json({ items, next, total });
+
 export const fileId = '01990000-0000-7000-8000-000000000001';
 
 /** Obviously synthetic. */
@@ -127,6 +131,7 @@ export const pastDecision = {
   nextReviewOn: null as string | null,
 };
 
+/** In the list of decisions. */
 export const waitingFile = {
   id: fileId,
   givenName: 'Zyxwina',
@@ -135,6 +140,7 @@ export const waitingFile = {
   points: 80,
   submittedAt: '2026-12-23T10:00:00+00:00',
   caseOutcome: 'Escalated' as string | null,
+  decision: null as object | null,
 };
 
 export const caseId = '01990000-0000-7000-8000-0000000000c1';

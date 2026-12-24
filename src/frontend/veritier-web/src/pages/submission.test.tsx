@@ -8,6 +8,7 @@ import {
   customerFile,
   decisionAnswers,
   fileId,
+  listPage,
   noCase,
   renderApp,
   reviewCaseItem,
@@ -169,7 +170,7 @@ describe('the explanation', () => {
 });
 
 it('the list shows the tier in words', async () => {
-  answers(accessOf(), Response.json({ items: [submittedFile, customerFile], next: null }));
+  answers(accessOf(), listPage([submittedFile, customerFile]));
   renderApp('/customer-files', signedIn);
 
   const [first, second] = await screen.findAllByRole('listitem');

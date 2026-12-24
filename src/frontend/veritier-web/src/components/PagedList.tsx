@@ -21,10 +21,12 @@ interface PagedListProps<T> {
   many: string;
   /** A list item with a key. */
   renderItem: (item: T) => ReactNode;
+  /** For a list that says itself how many are shown. */
+  onShown?: (count: number, hasMore: boolean) => void;
 }
 
 /** Shows the first page and adds the next ones on request. */
-export function PagedList<T>({ firstPage, loadPage, one, many, renderItem }: PagedListProps<T>) {
+export function PagedList<T>({ firstPage, loadPage, one, many, renderItem, onShown }: PagedListProps<T>) {
   const { getAccessToken } = useAuthSession();
   const [{ items, next }, setLoaded] = useState(firstPage);
   const [isLoading, setIsLoading] = useState(false);
@@ -66,6 +68,7 @@ export function PagedList<T>({ firstPage, loadPage, one, many, renderItem }: Pag
     if (result.kind === 'ok') {
       setLoaded({ items: [...items, ...result.value.items], next: result.value.next });
       setAdded(result.value.items.length);
+      onShown?.(items.length + result.value.items.length, result.value.next !== null);
     } else {
       setFailure(result.kind === 'notFound' ? { kind: 'error' } : result);
     }
@@ -74,8 +77,9 @@ export function PagedList<T>({ firstPage, loadPage, one, many, renderItem }: Pag
   return (
     <>
       <ul className="divide-y divide-line border-y border-line">{items.map(renderItem)}</ul>
-      <p role="status">
-        {isLoading && `Loading more ${many}…`}
+      <p role="status">{isLoading && `Loading more ${many}…`}</p>
+      {/* Announced here only when nothing else says it. */}
+      <p role={onShown ? undefined : 'status'}>
         {added > 0 && `${added.toString()} more ${added === 1 ? one : many} shown.`}
       </p>
       {failure && (

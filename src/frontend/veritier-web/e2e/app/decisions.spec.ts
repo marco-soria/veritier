@@ -57,7 +57,7 @@ test('a reviewer approves an Enhanced file from the queue', async ({ page, reque
   await expect(decision(page)).toHaveCount(0);
   await check(page);
   await page.getByRole('link', { name: 'Decisions' }).click();
-  await expect(page.getByText(/oldest submission first|No file waits/)).toBeVisible();
+  await expect(page.getByText(/files? shown\.$|No file waits/)).toBeVisible();
   await expect(page.locator(`a[href="/customer-files/${fileId}"]`)).toHaveCount(0);
 });
 

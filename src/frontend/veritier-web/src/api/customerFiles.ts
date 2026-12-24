@@ -11,6 +11,7 @@ import {
   type GetAccessToken,
   type NotFound,
 } from './client.ts';
+import { listOf } from './lists.ts';
 
 const path = '/api/v1/customer-files';
 
@@ -47,12 +48,6 @@ export interface CustomerFile extends CustomerFileListItem {
 export const isEditable = ({ status }: CustomerFile): boolean =>
   status === 'Draft' || status === 'InformationRequested';
 
-export interface CustomerFilePage {
-  items: CustomerFileListItem[];
-  /** The cursor of the next page; null on the last one. */
-  next: string | null;
-}
-
 const isListItem = (body: unknown): body is CustomerFileListItem =>
   isRecord(body) &&
   isId(body.id) &&
@@ -82,37 +77,7 @@ const isCustomerFile = (body: unknown): body is CustomerFile =>
 
 export const parseCustomerFile = (body: unknown) => (isCustomerFile(body) ? body : null);
 
-function parsePage(body: unknown): CustomerFilePage | null {
-  if (!isRecord(body)) {
-    return null;
-  }
-
-  const { items, next } = body;
-  return Array.isArray(items) && items.every(isListItem) && (next === null || isId(next)) ? { items, next } : null;
-}
-
-/** Codes of the closed lists. A missing one does not filter. */
-export interface CustomerFileFilters {
-  status?: string | undefined;
-  tier?: string | undefined;
-}
-
-/** Newest first. Pass the cursor of the last page for the one after it, with the same filters. */
-export const listCustomerFiles = (
-  getAccessToken: GetAccessToken,
-  signal?: AbortSignal,
-  after?: string,
-  { status, tier }: CustomerFileFilters = {},
-): Promise<ApiResult<CustomerFilePage>> => {
-  const query = new URLSearchParams();
-  for (const [name, value] of Object.entries({ status, tier, after })) {
-    if (value) {
-      query.set(name, value);
-    }
-  }
-  const search = query.toString();
-  return send({ path: search ? `${path}?${search}` : path, getAccessToken, signal, parse: parsePage });
-};
+export const listCustomerFiles = listOf(path, isListItem);
 
 export const getCustomerFile = (
   id: string,

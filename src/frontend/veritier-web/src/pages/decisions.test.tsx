@@ -7,6 +7,7 @@ import {
   assessment,
   decisionAnswers,
   fileId,
+  listPage,
   noCase,
   pastDecision,
   possibleDecisions,
@@ -378,7 +379,7 @@ describe('what the case found', () => {
 });
 
 describe('the queue', () => {
-  const page = (...items: object[]) => Response.json({ items, next: null });
+  const page = (...items: object[]) => listPage(items);
 
   it('shows the tier, the case and the submission, and filters in the address', async () => {
     const fetchMock = answers(
@@ -393,7 +394,7 @@ describe('the queue', () => {
       /Zyxwina Testperson.*Enhanced tier.*Case: sent to a reviewer.*Submitted 23 Dec 2026/,
     );
     expect(second).toHaveTextContent('No case');
-    expect(screen.getByText('2 files shown, the oldest submission first.')).toHaveAttribute('role', 'status');
+    expect(screen.getByText('2 files shown.')).toHaveAttribute('role', 'status');
     expect(screen.getByRole('link', { name: 'Decisions' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getAllByRole('link', { name: 'Zyxwina Testperson' })[0]).toHaveAttribute(
       'href',
@@ -402,11 +403,41 @@ describe('the queue', () => {
 
     await userEvent.selectOptions(screen.getByLabelText('Tier'), 'Standard');
     await userEvent.click(screen.getByRole('button', { name: 'Apply' }));
-    expect(await screen.findByText('No file with the tier "Standard" waits for a decision.')).toBeVisible();
+    expect(
+      await screen.findByText(
+        'No files match the state “Waiting for a decision” and the tier “Standard”. Clear the search to start again.',
+      ),
+    ).toBeVisible();
     expect(fetchMock.mock.calls.slice(1).map(([path]) => path)).toEqual([
-      '/api/v1/customer-files/waiting',
-      '/api/v1/customer-files/waiting?tier=Standard',
+      '/api/v1/decisions?state=Waiting&order=OldestFirst',
+      '/api/v1/decisions?state=Waiting&tier=Standard&order=OldestFirst',
     ]);
+  });
+
+  it('shows decided files with their decision, the newest first, without the filter of the waiting ones', async () => {
+    const approval = { ...pastDecision, kind: 'Approve', reason: null, byYou: true, nextReviewOn: '2027-12-23' };
+    const fetchMock = answers(
+      accessOf(),
+      page(waitingFile),
+      page(
+        { ...waitingFile, decision: approval },
+        { ...waitingFile, id: assessment.run.listId, decision: pastDecision },
+      ),
+    );
+    renderApp('/decisions?ending=Escalated', signedIn);
+    await screen.findByText('1 file shown.');
+    expect(screen.getByLabelText('Order')).toHaveDisplayValue('Oldest first');
+
+    await userEvent.selectOptions(screen.getByLabelText('State'), 'Approved');
+    await userEvent.click(screen.getByRole('button', { name: 'Apply' }));
+
+    await screen.findByText('2 files shown.');
+    const [first, second] = screen.getAllByRole('listitem');
+    expect(first).toHaveTextContent(/Approved.*Next review on 23 December 2027.*Decided 23 Dec 2026.*by you/);
+    expect(second).toHaveTextContent(/Information requested: identity details.*by somebody else/);
+    expect(screen.queryByLabelText('Case')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Order')).toHaveDisplayValue('Newest first');
+    expect(fetchMock.mock.lastCall?.[0]).toBe('/api/v1/decisions?state=Approved&order=NewestFirst');
   });
 
   it('says when nothing waits', async () => {

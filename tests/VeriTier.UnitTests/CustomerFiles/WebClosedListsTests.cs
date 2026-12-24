@@ -1,5 +1,7 @@
 using System.Reflection;
 using System.Text.Json;
+using VeriTier.Application.Cases;
+using VeriTier.Application.Decisions;
 using VeriTier.Domain;
 using VeriTier.Domain.Audit;
 using VeriTier.Domain.Cases;
@@ -19,6 +21,10 @@ public sealed class WebClosedListsTests
         {
             ["status"] = Enum.GetNames<CustomerFileStatus>(),
             ["reviewCaseStatus"] = Enum.GetNames<ReviewCaseStatus>(),
+            // Of the lists, in Application.
+            ["caseHits"] = Enum.GetNames<CaseHits>(),
+            ["caseEnding"] = Enum.GetNames<CaseEnding>(),
+            ["decisionState"] = Enum.GetNames<DecisionState>(),
             ["hitFinding"] = Enum.GetNames<HitFinding>(),
             ["falsePositiveReason"] = Enum.GetNames<FalsePositiveReason>(),
             ["decisionKind"] = Enum.GetNames<DecisionKind>(),

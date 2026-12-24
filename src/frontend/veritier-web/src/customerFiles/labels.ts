@@ -15,6 +15,14 @@ export const labels = {
     Dismissed: 'Dismissed',
     Escalated: 'Sent to a reviewer',
   },
+  caseHits: { Strong: 'Strong hit', OnlyWeak: 'Only weak hits', None: 'No hits' },
+  caseEnding: { NoCase: 'No case', Dismissed: 'Dismissed', Escalated: 'Sent to a reviewer' },
+  decisionState: {
+    Waiting: 'Waiting for a decision',
+    Approved: 'Approved',
+    Rejected: 'Rejected',
+    InformationRequested: 'Information requested',
+  },
   hitFinding: {
     FalsePositive: 'Another person (false positive)',
     ConfirmedMatch: 'The same person (confirmed match)',

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { answers, customerFile, fileId, sentBody, submittedFile } from '../testSupport.tsx';
+import { answers, customerFile, fileId, listPage, sentBody, submittedFile } from '../testSupport.tsx';
 import {
   createCustomerFile,
   editCustomerFile,
@@ -13,11 +13,12 @@ const item = customerFile;
 
 describe('listCustomerFiles', () => {
   it('asks for a page and returns it', async () => {
-    const page = { items: [item], next: fileId };
-    const fetchMock = answers(Response.json(page), Response.json({ items: [], next: null }));
+    const page = { items: [item], next: fileId, total: 60 };
+    const last = { items: [], next: null, total: null };
+    const fetchMock = answers(Response.json(page), Response.json(last));
 
     expect(await listCustomerFiles(token)).toEqual({ kind: 'ok', value: page });
-    expect(await listCustomerFiles(token, undefined, fileId)).toEqual({ kind: 'ok', value: { items: [], next: null } });
+    expect(await listCustomerFiles(token, undefined, {}, fileId)).toEqual({ kind: 'ok', value: last });
     expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([
       '/api/v1/customer-files',
       `/api/v1/customer-files?after=${fileId}`,
@@ -25,28 +26,59 @@ describe('listCustomerFiles', () => {
   });
 
   it('sends the filters with and without a cursor', async () => {
-    const empty = () => Response.json({ items: [], next: null });
+    const empty = () => listPage([]);
     const fetchMock = answers(empty(), empty());
 
-    await listCustomerFiles(token, undefined, undefined, { tier: 'Enhanced' });
-    await listCustomerFiles(token, undefined, fileId, { status: 'Submitted', tier: 'Enhanced' });
+    await listCustomerFiles(token, undefined, { filters: { tier: 'Enhanced', status: '' } });
+    await listCustomerFiles(token, undefined, { filters: { status: 'Submitted', tier: 'Enhanced' } }, fileId);
     expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([
       '/api/v1/customer-files?tier=Enhanced',
       `/api/v1/customer-files?status=Submitted&tier=Enhanced&after=${fileId}`,
     ]);
   });
 
+  it('sends a name in the body only, with everything else', async () => {
+    const fetchMock = answers(listPage([]), listPage([]));
+
+    await listCustomerFiles(token, undefined, { text: 'zyx' });
+    await listCustomerFiles(token, undefined, { text: 'zyx', filters: { tier: 'Enhanced' } }, fileId);
+    expect(fetchMock.mock.calls.map(([path, init]) => [path, init?.method])).toEqual([
+      ['/api/v1/customer-files/search', 'POST'],
+      ['/api/v1/customer-files/search', 'POST'],
+    ]);
+    expect(sentBody(fetchMock, 0)).toEqual({ text: 'zyx' });
+    expect(sentBody(fetchMock, 1)).toEqual({ text: 'zyx', tier: 'Enhanced', after: fileId });
+  });
+
+  it('gives the codes of a refused name, and nothing else of the answer', async () => {
+    answers(
+      Response.json(
+        { code: 'invalid_fields', errors: [{ field: 'text', code: 'too_short', value: 'z' }] },
+        { status: 400 },
+      ),
+      Response.json({ code: 'malformed_request' }, { status: 400 }),
+    );
+
+    expect(await listCustomerFiles(token, undefined, { text: 'z' })).toEqual({
+      kind: 'invalidFields',
+      errors: [{ field: 'text', code: 'too_short' }],
+    });
+    expect(await listCustomerFiles(token, undefined, { text: 'z' })).toEqual({ kind: 'error' });
+  });
+
   it.each([
     [null],
     [[]],
-    [{ items: [item] }],
-    [{ items: {}, next: null }],
-    [{ items: [item], next: '../me' }],
-    [{ items: [{ ...item, id: '../me' }], next: null }],
-    [{ items: [{ ...item, createdAt: 'yesterday' }], next: null }],
-    [{ items: [{ ...item, givenName: null }], next: null }],
-    [{ items: [{ ...item, tier: 3 }], next: null }],
-    [{ items: [{ ...item, points: '80' }], next: null }],
+    [{ items: [item], next: null }],
+    [{ items: [item], next: null, total: '1' }],
+    [{ items: [item], total: 1 }],
+    [{ items: {}, next: null, total: 1 }],
+    [{ items: [item], next: '../me', total: 1 }],
+    [{ items: [{ ...item, id: '../me' }], next: null, total: 1 }],
+    [{ items: [{ ...item, createdAt: 'yesterday' }], next: null, total: 1 }],
+    [{ items: [{ ...item, givenName: null }], next: null, total: 1 }],
+    [{ items: [{ ...item, tier: 3 }], next: null, total: 1 }],
+    [{ items: [{ ...item, points: '80' }], next: null, total: 1 }],
   ])('refuses the shape %j', async (body) => {
     answers(Response.json(body));
 
