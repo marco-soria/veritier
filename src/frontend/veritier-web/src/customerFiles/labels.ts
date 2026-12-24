@@ -132,7 +132,7 @@ export const labels = {
     case_opening_differs: 'The trail does not have the opening of the case as it is stored.',
     case_start_differs: 'The trail does not have the start of the case as it is stored.',
     case_end_differs: 'The trail does not have the end of the case as it is stored.',
-    case_outcome_differs: 'The outcome of the case does not follow from its findings.',
+    case_outcome_differs: 'The outcome of the case is not the one in the trail.',
     decision_changed: 'A decision is not as it was when it was taken.',
     decision_unmatched: 'No stored decision fits this entry.',
     decider_differs: 'The person or the time of a decision is not the one in the trail.',
@@ -142,7 +142,8 @@ export const labels = {
     preparers_differ: 'The people who prepared the file are not those in the trail.',
     submission_differs: 'The person or the time of the submission is not the one in the trail.',
     four_eyes_broken: 'Somebody decided on a file that they had prepared or worked on.',
-    four_eyes_unproven: 'It cannot be shown that this decision was taken by somebody else.',
+    four_eyes_unproven:
+      'It cannot be shown which file this case belonged to, so nobody can prove who was allowed to decide on it.',
     head_changed: 'The entry of the kept head is there, but it is not the same one.',
     head_missing: 'The entry of the kept head is not in the trail any more. Entries were removed.',
   },

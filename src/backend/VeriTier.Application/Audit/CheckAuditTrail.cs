@@ -97,7 +97,8 @@ public sealed class CheckAuditTrail(IAuditSnapshotSource source, AuditCheckGate 
             FailureCount = result.Failures.Count,
             Failures =
             [
-                .. result.Failures.Take(AuditCheckReport.MaxFailures).Select(failure => new AuditFailureItem(
+                // The kept head first, so that the limit never cuts what somebody asked about.
+                .. result.Failures.OrderByDescending(failure => failure.Group == AuditCheckGroup.Head).Take(AuditCheckReport.MaxFailures).Select(failure => new AuditFailureItem(
                     failure.Group.ToString(), failure.Code, failure.Sequence, failure.Subject?.ToString(), failure.SubjectId)),
             ],
             Head = data.Entries is [.., var last] ? new AuditHeadItem(last.Sequence, last.Hash.ToString()) : null,

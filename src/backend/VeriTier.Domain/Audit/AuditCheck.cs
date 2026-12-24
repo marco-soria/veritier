@@ -7,7 +7,8 @@ namespace VeriTier.Domain.Audit;
 
 /// <summary>
 /// Compares the audit trail with the rest of the database (ADR-0018). A row that a step needs and that is unreadable or
-/// missing makes the step count what it could not check: it never passes in silence, blames another row or throws.
+/// missing makes the step count what it could not check: it never passes in silence, blames another row or throws. Whenever
+/// a step counts one, some step has a failure.
 /// </summary>
 public sealed class AuditCheck
 {
@@ -521,9 +522,14 @@ public sealed class AuditCheck
     private void FindUnmatched(
         AuditCheckGroup group, Func<Guid, string> codeOf, AuditAction action, HashSet<(Guid, Digest)> matched, Func<Guid, bool> isUnusable)
     {
-        foreach (var entry in EntriesWith(action)
-            .Where(entry => !matched.Contains((entry.EntityId, entry.Evidence.GetValueOrDefault()))))
+        foreach (var entry in EntriesWith(action))
         {
+            // Evidence has ids, so a row accounts for one entry: a second one with the same evidence was copied.
+            if (matched.Remove((entry.EntityId, entry.Evidence.GetValueOrDefault())))
+            {
+                continue;
+            }
+
             if (isUnusable(entry.EntityId))
             {
                 NotChecked(group);

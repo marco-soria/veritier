@@ -1,3 +1,4 @@
+using VeriTier.Application.Audit;
 using VeriTier.Domain;
 using VeriTier.Domain.Audit;
 using VeriTier.Domain.Cases;
@@ -213,6 +214,97 @@ public sealed class AuditCheckTests
         Assert.Equal(expected, NotChecked(result));
     }
 
+    /// <summary>Whoever rebuilds the chain can add an entry that a stored row seems to confirm.</summary>
+    [Theory]
+    [InlineData(1, "Assessments assessment_missing")]
+    [InlineData(5, "Decisions decision_unmatched")]
+    public void Run_EntryCopied_IsFound(int index, string expected)
+    {
+        var entry = _entries[index];
+        _entries.Insert(index + 1, Stored(
+            0, entry.ActorId, entry.Action, entry.EntityType, entry.EntityId, entry.StateBefore, entry.StateAfter, entry.EvidenceHash,
+            new byte[32], new byte[32]));
+        for (var position = 0; position < _entries.Count; position++)
+        {
+            Change(_entries[position], nameof(StoredAuditEntry.Sequence), position + 1L);
+        }
+
+        Rebuild();
+
+        Assert.Equal(expected, Codes(Run()));
+    }
+
+    /// <summary>Every combination of rows that are there, missing or unreadable, with each entry in turn missing or not.</summary>
+    [Fact]
+    public void Run_RowsNotChecked_AlwaysComeWithAFailure()
+    {
+        AuditedRow[] kinds =
+            [AuditedRow.ScreeningRun, AuditedRow.RiskAssessment, AuditedRow.ReviewCase, AuditedRow.Decision, AuditedRow.CustomerFile];
+        var full = (_runs, _assessments, _cases, _decisions, _files);
+        var ids = new[] { _runs[0].Id, _assessments[0].Id, _cases[0].Id, _decisions[0].Id, _files[0].Id };
+        StoredAuditEntry[] entries = [.. _entries];
+        var withRowsNotChecked = 0;
+        for (var combination = 0; combination < 243 * (entries.Length + 1); combination++)
+        {
+            (_runs, _assessments, _cases, _decisions, _files) = full;
+            _unreadable.Clear();
+            _entries.Clear();
+            _entries.AddRange(entries.Where((_, index) => index != combination / 243));
+            var states = combination % 243;
+            for (var kind = 0; kind < kinds.Length; kind++, states /= 3)
+            {
+                if (states % 3 == 0)
+                {
+                    continue;
+                }
+
+                _ = kinds[kind] switch
+                {
+                    AuditedRow.ScreeningRun => Take(ref _runs).Id,
+                    AuditedRow.RiskAssessment => Take(ref _assessments).Id,
+                    AuditedRow.ReviewCase => Take(ref _cases).Id,
+                    AuditedRow.Decision => Take(ref _decisions).Id,
+                    _ => Take(ref _files).Id,
+                };
+                if (states % 3 == 2)
+                {
+                    _unreadable.Add(new UnreadableRow(kinds[kind], null, ids[kind], _scene.File.Id, IsLeftOut: true));
+                }
+            }
+
+            var result = Run();
+            if (result.Groups.Any(group => group.NotChecked > 0))
+            {
+                withRowsNotChecked++;
+                Assert.True(result.Failures.Count > 0, $"Combination {combination}: {NotChecked(result)}");
+            }
+        }
+
+        Assert.True(withRowsNotChecked > 1000);
+    }
+
+    /// <summary>The limit of the detailed list never cuts what somebody asked about.</summary>
+    [Fact]
+    public async Task Report_MoreFailuresThanTheLimit_StartsWithTheKeptHead()
+    {
+        _entries.Clear();
+        for (var sequence = 1; sequence <= AuditCheckReport.MaxFailures + 50; sequence++)
+        {
+            _entries.Add(Stored(sequence, _other, "FutureAction", "FutureThing", _other, null, "Future", null, new byte[32], new byte[32]));
+        }
+
+        (_runs, _assessments, _cases, _decisions, _files, _lists) = ([], [], [], [], [], []);
+        var check = new CheckAuditTrail(new Source(Snapshot()), new AuditCheckGate(), TimeProvider.System);
+
+        var report = (await check.ExecuteAsync(
+            new KeptHeadInput { Sequence = 9999, Hash = new string('a', 64) }, TestContext.Current.CancellationToken)).Value;
+
+        Assert.True(report.FailureCount > AuditCheckReport.MaxFailures);
+        Assert.Equal(AuditCheckReport.MaxFailures, report.Failures.Count);
+        Assert.Equal(("Head", "head_missing", 9999), (report.Failures[0].Group, report.Failures[0].Code, report.Failures[0].Sequence));
+        Assert.DoesNotContain("Head", report.Failures.Skip(1).Select(failure => failure.Group));
+    }
+
     [Fact]
     public void Run_KeptHead_MatchesChangedOrBeyondTheEnd()
     {
@@ -244,6 +336,11 @@ public sealed class AuditCheckTests
 
         Assert.Equal(isKept, Digest.From(bytes).ToString() == Convert.ToHexStringLower(bytes));
         Assert.NotEqual(default, Digest.From(bytes));
+    }
+
+    private sealed class Source(AuditSnapshot snapshot) : IAuditSnapshotSource
+    {
+        public Task<AuditSnapshot> ReadAsync(CancellationToken cancellationToken) => Task.FromResult(snapshot);
     }
 
     private AuditCheckResult Run(AuditHead? kept = null) => AuditCheck.Run(Snapshot(), kept, TestContext.Current.CancellationToken);

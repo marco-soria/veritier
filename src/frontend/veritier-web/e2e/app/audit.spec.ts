@@ -71,7 +71,11 @@ test('the admin checks the trail, keeps the head and checks again after a change
   await page.keyboard.press('Enter');
   await expect(page.getByText('The kept head still matches.')).toBeVisible();
   await expect(matches(page)).toBeVisible();
-  await expect(page.getByText(head)).toHaveCount(0);
+  // The list was loaded again: it has the last entry that the check counted. Other files write many at the same time.
+  const checked = await page.getByText(/^Checked .* entries,/).textContent();
+  const last = /: (\d+) entries/.exec(checked ?? '')?.[1] ?? '';
+  expect(Number(last)).toBeGreaterThan(Number.parseInt(head));
+  await expect(page.getByText(`Entry ${last}:`, { exact: true })).toBeVisible();
 
   await field.fill(head.replace(/^\d+/, '9999999'));
   await field.press('Enter');
@@ -115,6 +119,8 @@ test('problems of several groups are told in words', async ({ page }) => {
   await expect(page.getByText('The check found 3 problems.')).toBeVisible();
   await expect(page.getByText(/^1 problem\. 3 rows could not be checked/)).toBeVisible();
   await expect(page.getByText('Chain of entries, entry 8')).toBeVisible();
-  await expect(page.getByText(`Id ${id}`)).toHaveCount(1);
+  // Neither the file that may not open nor the case that is gone has a link.
+  await expect(page.getByText(`Id ${id}`)).toHaveCount(2);
+  await expect(page.getByRole('button', { name: 'Copy the head' })).toHaveCount(0);
   await check(page);
 });

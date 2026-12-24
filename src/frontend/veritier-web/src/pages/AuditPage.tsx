@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router';
 import { canReadAudit, useMyAccess } from '../access/MyAccess.tsx';
 import { listAuditEntries } from '../api/audit.ts';
@@ -11,14 +12,20 @@ import { PageHeading } from '../layout/PageHeading.tsx';
 /** The api decides; this only explains. */
 export function AuditPage() {
   const isAllowed = canReadAudit(useMyAccess());
+  const [checks, setChecks] = useState(0);
   return (
     <>
       <PageHeading>Audit</PageHeading>
       {isAllowed ? (
         <>
           <p>Every change writes an entry in the audit trail, which the application never changes or deletes.</p>
-          <Check />
-          <Trail />
+          <Check
+            onChecked={() => {
+              setChecks((number) => number + 1);
+            }}
+          />
+          {/* The key loads the list again after a check, which counts what was written since. */}
+          <Trail key={checks} />
         </>
       ) : (
         <>

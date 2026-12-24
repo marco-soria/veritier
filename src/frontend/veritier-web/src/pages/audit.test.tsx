@@ -18,9 +18,9 @@ import {
 const signedIn = { state: 'signedIn' } as const;
 const page = (items: object[], next: number | null = null) => Response.json({ items, next });
 
-/** The page of the Admin, with an empty trail. */
+/** The page of the Admin, with an empty trail that has an entry after a check. */
 async function openAudit(...responses: Parameters<typeof answers>) {
-  const fetchMock = answers(accessOf('Admin'), page([]), ...responses);
+  const fetchMock = answers(accessOf('Admin'), page([]), ...responses, page([{ ...auditEntry, sequence: 77 }]));
   renderApp('/audit', signedIn);
   await screen.findByText('There are no entries yet.');
   return fetchMock;
@@ -97,10 +97,41 @@ describe('the audit page', () => {
     expect(fetchMock.mock.lastCall?.[0]).toBe('/api/v1/audit/entries?after=15');
   });
 
+  it('loads the entries again after a check, and not after one that did not run', async () => {
+    const fetchMock = await openAudit(new Response(null, { status: 500 }), Response.json(auditReport));
+    await runCheck();
+    expect(await screen.findByText(/no usable answer/)).toBeVisible();
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+
+    await runCheck();
+    expect(await screen.findByText('Entry 77:')).toBeVisible();
+    expect(fetchMock.mock.lastCall?.[0]).toBe('/api/v1/audit/entries');
+  });
+
+  it('never says that everything matches while something was not checked, and offers no head', async () => {
+    await openAudit(
+      Response.json({
+        ...auditReport,
+        groups: [
+          { group: 'Cases', failures: 0, notChecked: 2 },
+          { group: 'Head', failures: 0, notChecked: 1 },
+        ],
+      }),
+    );
+    await runCheck();
+
+    expect(await screen.findByText('The check is not complete: 3 rows could not be checked.')).toBeVisible();
+    expect(screen.getByText(/^The kept head could not be compared/)).toBeVisible();
+    expect(screen.queryByText('Everything matches.')).not.toBeInTheDocument();
+    expect(screen.queryByText('The kept head still matches.')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Copy the head' })).not.toBeInTheDocument();
+  });
+
   it('says before a check what it does not prove', async () => {
     await openAudit();
 
     expect(screen.getByText(/personal details or the declared data/)).toBeVisible();
+    expect(screen.getByText(/creation and update times or the version/)).toBeVisible();
     expect(screen.getByText(/entries of a published screening list/)).toBeVisible();
     expect(screen.getByText(/only found with a kept head/)).toBeVisible();
     expect(screen.getByText(/write the whole trail again/)).toBeVisible();
@@ -141,7 +172,7 @@ describe('the audit page', () => {
           { group: 'FourEyes', failures: 0, notChecked: 2 },
         ],
         failures: [
-          { group: 'StoredValues', code: 'unreadable_value', sequence: 9, subject: null, subjectId: caseId },
+          { group: 'StoredValues', code: 'unreadable_value', sequence: 9, subject: 'ReviewCase', subjectId: caseId },
           failure,
           { ...failure, code: 'case_deleted' },
           { ...failure, code: 'text_of_the_server' },
@@ -159,10 +190,14 @@ describe('the audit page', () => {
     expect(screen.getByText('Stored values', { selector: 'strong' }).parentElement).toHaveTextContent(
       'Stored values, entry 9',
     );
-    // Not for the deleted case, nor for an entry of an unknown kind.
+    // Not for the deleted case, nor for the one that may not open.
     expect(screen.getAllByRole('link', { name: 'Open the case' })).toHaveLength(2);
     expect(screen.getAllByText(`Id ${caseId}`)).toHaveLength(2);
     expect(screen.queryByText(/text_of_the_server/)).not.toBeInTheDocument();
+    // The api returns the head, but it is not worth keeping.
+    expect(screen.getByText(/would confirm a trail that already has a problem/)).toBeVisible();
+    expect(screen.queryByText(new RegExp(auditReport.head.hash))).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Copy the head' })).not.toBeInTheDocument();
   });
 
   it.each([

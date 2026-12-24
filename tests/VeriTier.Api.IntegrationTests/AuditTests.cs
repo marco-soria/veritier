@@ -65,6 +65,10 @@ public sealed class AuditTests(AuditScene scene) : IClassFixture<AuditScene>
     [InlineData("INSERT INTO customer_file_preparers (customer_file_id, user_id) VALUES ({twice}, gen_random_uuid())", "preparers_differ")]
     [InlineData("UPDATE customer_files SET submitted_by = gen_random_uuid() WHERE id = {waiting}", "submission_differs")]
     [InlineData("UPDATE customer_files SET submitted_at = submitted_at + interval '1 day' WHERE id = {waiting}", "submission_differs")]
+    // What the check does not prove, as the page says.
+    [InlineData("UPDATE customer_files SET given_name = 'Zyxwina', date_of_birth = '1980-01-01', occupation = 'Student'", "")]
+    [InlineData("UPDATE customer_files SET version = version + 1, created_at = created_at - interval '1 day', updated_at = updated_at + interval '1 day'", "")]
+    [InlineData("UPDATE screening_entries SET date_of_birth = '1950-01-01'", "")]
     // Values that cannot be read.
     [InlineData("UPDATE customer_files SET status = 'Zyxwina' WHERE id = {waiting}", "unreadable_value | Assessments 1,FileStates 1,Preparers 1")]
     [InlineData("UPDATE customer_files SET occupation = 'Zyxwina', nationality = 'QQ' WHERE id = {waiting}", "unreadable_value")]
