@@ -9,7 +9,7 @@ const middle = async (target: Locator) => {
 
 // An admin has the most links.
 for (const [identity, links] of [
-  ['Admin', 7],
+  ['Admin', 8],
   ['Reviewer', 6],
 ] as const) {
   test(`the header of the ${identity} keeps its buttons on the first line`, async ({ page }) => {

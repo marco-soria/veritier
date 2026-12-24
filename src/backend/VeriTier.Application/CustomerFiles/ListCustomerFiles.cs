@@ -52,7 +52,7 @@ public sealed class ListCustomerFiles(ICustomerFileQueries queries)
             : await ListPage<CustomerFileListItem>.ReadAsync(
                 count => queries.ListAsync(criteria, count, cancellationToken),
                 () => queries.CountAsync(criteria, cancellationToken),
-                input.After,
-                file => file.Id);
+                input.After is null,
+                file => file.Id.ToString("D"));
     }
 }

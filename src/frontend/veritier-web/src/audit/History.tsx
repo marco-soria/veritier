@@ -7,7 +7,7 @@ import { PagedList } from '../components/PagedList.tsx';
 import { Entry } from './Entry.tsx';
 
 /** What happened to a file and to its cases, from the audit trail. */
-export function History({ fileId }: { fileId: string }) {
+export function History({ fileId, isErased = false }: { fileId: string; isErased?: boolean }) {
   const load = useCallback(
     (getAccessToken: GetAccessToken, signal: AbortSignal, after?: string) =>
       listTimeline(fileId, getAccessToken, signal, after),
@@ -35,7 +35,7 @@ export function History({ fileId }: { fileId: string }) {
               loadPage={load}
               one="entry"
               many="entries"
-              renderItem={(entry) => <Entry key={entry.sequence} entry={entry} />}
+              renderItem={(entry) => <Entry key={entry.sequence} entry={entry} hasCases={!isErased} />}
             />
           </>
         ))}

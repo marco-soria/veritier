@@ -39,4 +39,7 @@ The dependency rules are in `AGENTS.md`; the reasons are in ADR-0001 and ADR-000
   comparison never changes the file and never makes a preparer.
 - When the version of an aggregate cannot show that something changed meanwhile, use `IUnitOfWork.CommitIfAsync`. Its condition reads
   the database after the audit lock is taken (ADR-0021).
+- `ErasureRule` is the only place that says whether a file can be erased and on which basis, and `FileClosure` whether a relationship can end
+  (ADR-0022). A change to a period raises `RetentionPolicy.Version`.
+- The person, the document and the declared data of an erased file throw when they are read. Look at the state first.
 - `CustomerFile.IsEditable` says whether a file can be edited and submitted, never `Status == Draft`.

@@ -15,17 +15,25 @@ internal sealed class DecisionQueries(VeriTierDbContext database) : IDecisionQue
     {
         var files = Matching(criteria);
         var newestFirst = criteria.Order == ListOrder.NewestFirst;
-        if (criteria.After is { } after)
+        var byDecision = criteria.State != DecisionState.Waiting;
+        if (criteria.After is var (time, id))
         {
-            files = newestFirst
-                ? files.Where(row => (row.Decision == null ? row.Assessment.Id : row.Decision.Id) < after)
-                : files.Where(row => (row.Decision == null ? row.Assessment.Id : row.Decision.Id) > after);
+            files = (byDecision, newestFirst) switch
+            {
+                (true, true) => files.Where(row => row.Decision!.DecidedAt < time || (row.Decision.DecidedAt == time && row.File.Id < id)),
+                (true, false) => files.Where(row => row.Decision!.DecidedAt > time || (row.Decision.DecidedAt == time && row.File.Id > id)),
+                (false, true) => files.Where(row => row.File.SubmittedAt < time || (row.File.SubmittedAt == time && row.File.Id < id)),
+                (false, false) => files.Where(row => row.File.SubmittedAt > time || (row.File.SubmittedAt == time && row.File.Id > id)),
+            };
         }
 
-        // Ids sort by creation.
-        files = newestFirst
-            ? files.OrderByDescending(row => row.Decision == null ? row.Assessment.Id : row.Decision.Id)
-            : files.OrderBy(row => row.Decision == null ? row.Assessment.Id : row.Decision.Id);
+        files = (byDecision, newestFirst) switch
+        {
+            (true, true) => files.OrderByDescending(row => row.Decision!.DecidedAt).ThenByDescending(row => row.File.Id),
+            (true, false) => files.OrderBy(row => row.Decision!.DecidedAt).ThenBy(row => row.File.Id),
+            (false, true) => files.OrderByDescending(row => row.File.SubmittedAt).ThenByDescending(row => row.File.Id),
+            (false, false) => files.OrderBy(row => row.File.SubmittedAt).ThenBy(row => row.File.Id),
+        };
         return await files.Take(count).Select(row => new DecisionFileItem
         {
             Id = row.File.Id,
@@ -44,7 +52,6 @@ internal sealed class DecisionQueries(VeriTierDbContext database) : IDecisionQue
                 ByYou = row.Decision.DecidedBy == userId,
                 NextReviewOn = row.Decision.NextReviewOn,
             },
-            Cursor = row.Decision == null ? row.Assessment.Id : row.Decision.Id,
         }).ToListAsync(cancellationToken);
     }
 

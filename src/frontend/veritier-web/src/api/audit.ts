@@ -66,6 +66,8 @@ export interface AuditReport {
     decisions: number;
     reviews: number;
     comparisons: number;
+    closures: number;
+    erasures: number;
   };
   groups: AuditGroup[];
   failureCount: number;
@@ -105,9 +107,17 @@ function parsePage(body: unknown): AuditEntryPage | null {
 
 const isCounts = (body: unknown): body is AuditReport['counts'] =>
   isRecord(body) &&
-  [body.entries, body.files, body.assessments, body.cases, body.decisions, body.reviews, body.comparisons].every(
-    (count) => isWhole(count),
-  );
+  [
+    body.entries,
+    body.files,
+    body.assessments,
+    body.cases,
+    body.decisions,
+    body.reviews,
+    body.comparisons,
+    body.closures,
+    body.erasures,
+  ].every((count) => isWhole(count));
 
 const isGroup = (body: unknown): body is AuditGroup =>
   isRecord(body) && isText(body.group) && isWhole(body.failures) && isWhole(body.notChecked);

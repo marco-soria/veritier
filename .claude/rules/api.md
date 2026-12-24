@@ -5,7 +5,8 @@ paths:
 
 # Api
 
-The reasons are in ADR-0001, ADR-0005, ADR-0016, ADR-0017, ADR-0018, ADR-0019, ADR-0020 and ADR-0021.
+The reasons are in ADR-0001, ADR-0005, ADR-0016, ADR-0017, ADR-0018, ADR-0019, ADR-0020, ADR-0021 and
+ADR-0022.
 
 - An endpoint does three things: bind the request, call one use case, map the result to a response.
 - Return failures as ProblemDetails. Its title, detail and extensions never repeat a submitted value.
@@ -23,6 +24,8 @@ The reasons are in ADR-0001, ADR-0005, ADR-0016, ADR-0017, ADR-0018, ADR-0019, A
   `/api/v1/version` and, in Development, `/dev/token`; adding one means changing the list in `HostingTests`.
 - `SeedCommand.Parse` decides what an argument means. A new command or option is added there, with its exit code.
 - The values of a customer go with a case only while they are the ones that were screened (ADR-0017).
+- The id of a run, an assessment, a decision, a review, a comparison or a closing never leaves the api, also not in a cursor: it would open the
+  evidence of an erased file (ADR-0022). A test checks every answer.
 - User ids never leave the api. An answer says only whether **you** did something. The hash of an audit entry covers the user id, so
   only the whole trail of the Admin has it (ADR-0018).
 - Register use cases in `UseCaseRegistration.cs`.

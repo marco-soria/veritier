@@ -1,6 +1,6 @@
 # ADR-0021: Screening approved files again
 
-- Status: Accepted
+- Status: Accepted; the end of a relationship also ends an alert ([ADR-0022](0022-retention-and-erasure.md))
 - Date: 2026-12-24
 
 ## Context

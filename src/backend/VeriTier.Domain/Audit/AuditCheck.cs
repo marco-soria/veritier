@@ -1,6 +1,7 @@
 using VeriTier.Domain.Cases;
 using VeriTier.Domain.CustomerFiles;
 using VeriTier.Domain.Decisions;
+using VeriTier.Domain.Retention;
 using Codes = VeriTier.Domain.Audit.AuditFailureCodes;
 
 namespace VeriTier.Domain.Audit;
@@ -39,6 +40,12 @@ public sealed class AuditCheck
     private readonly HashSet<Guid> _filesWithoutAssessment = [];
     private readonly HashSet<Guid> _leftOutAssessments;
 
+    /// <summary>Files with the record or the entry of an erasure: their rows are gone. One without the other is a failure of its own.</summary>
+    private readonly HashSet<Guid> _erased;
+
+    /// <summary>The removed cases with their file, from the records.</summary>
+    private readonly Dictionary<Guid, AuditedErasure> _erasedCases = [];
+
     /// <summary>The evidence in the entries, by the action and what they are about.</summary>
     private readonly HashSet<(AuditAction Action, Guid Id, Digest Hash)> _evidence;
 
@@ -57,6 +64,16 @@ public sealed class AuditCheck
         _evidence = [.. data.Entries.Where(entry => entry is { Action: not null, Evidence: not null })
             .Select(entry => (entry.Action!.Value, entry.EntityId, entry.Evidence!.Value))];
         _leftOutAssessments = [.. _leftOut[AuditedRow.RiskAssessment].Select(row => row.CustomerFileId!.Value)];
+        _erased = [.. data.Erasures.Select(item => item.CustomerFileId), .. _leftOut[AuditedRow.Erasure].Select(row => row.CustomerFileId!.Value),
+            .. EntriesWith(AuditAction.CustomerFileErased).Select(entry => entry.EntityId)];
+        foreach (var erasure in data.Erasures)
+        {
+            foreach (var id in erasure.CaseIds)
+            {
+                _erasedCases.TryAdd(id, erasure);
+            }
+        }
+
         FindMissing();
     }
 
@@ -75,6 +92,8 @@ public sealed class AuditCheck
             (AuditCheckGroup.Decisions, check.CheckDecisions),
             (AuditCheckGroup.Reviews, check.CheckReviews),
             (AuditCheckGroup.Comparisons, check.CheckComparisons),
+            (AuditCheckGroup.Closures, check.CheckClosures),
+            (AuditCheckGroup.Erasures, check.CheckErasures),
             (AuditCheckGroup.FileStates, check.CheckFileStates),
             (AuditCheckGroup.Preparers, check.CheckPreparers),
             (AuditCheckGroup.FourEyes, check.CheckFourEyes),
@@ -114,7 +133,7 @@ public sealed class AuditCheck
         var rows = _data.Assessments.Select(item => item.CustomerFileId)
             .Concat(_leftOut[AuditedRow.RiskAssessment].Select(row => row.CustomerFileId!.Value)).CountBy(file => file).ToDictionary();
         var missing = EntriesWith(AuditAction.CustomerFileSubmitted).CountBy(entry => entry.EntityId)
-            .Where(item => item.Value > rows.GetValueOrDefault(item.Key)).Select(item => item.Key).ToHashSet();
+            .Where(item => item.Value > rows.GetValueOrDefault(item.Key) && !_erased.Contains(item.Key)).Select(item => item.Key).ToHashSet();
         _filesWithoutAssessment.UnionWith(missing);
         var named = _data.Cases.Select(item => (item.RiskAssessmentId, item.CustomerFileId))
             .Concat(_data.Decisions.Select(item => (item.RiskAssessmentId, item.CustomerFileId)))
@@ -122,7 +141,8 @@ public sealed class AuditCheck
             .Concat(_data.Comparisons.Select(item => (item.RiskAssessmentId, item.CustomerFileId)));
         foreach (var (assessment, file) in named.Where(item => !_assessments.ContainsKey(item.RiskAssessmentId)))
         {
-            if (_unusable.Add((AuditedRow.RiskAssessment, assessment)) && missing.Add(file))
+            // Of an erased file it is gone as it should be, and what names it is reported as a row that was left.
+            if (_unusable.Add((AuditedRow.RiskAssessment, assessment)) && !_erased.Contains(file) && missing.Add(file))
             {
                 Fail(group, Codes.AssessmentMissing, null, AuditSubject.CustomerFile, file);
             }
@@ -163,7 +183,7 @@ public sealed class AuditCheck
             }
 
             // After an entry that was left out, its hash is not known here: the link starts again.
-            if (entry.Sequence != expected || (expected == last + 1 && entry.PreviousHash != previous))
+            if (!_data.IsOfOneFile && (entry.Sequence != expected || (expected == last + 1 && entry.PreviousHash != previous)))
             {
                 Fail(group, Codes.ChainBroken, entry);
             }
@@ -175,7 +195,7 @@ public sealed class AuditCheck
 
             if (entry is { Evidence: not null, Action: { } action }
                 && action is not (AuditAction.CustomerFileSubmitted or AuditAction.ReviewCaseFinished or AuditAction.ReviewStarted
-                    or AuditAction.ApprovedFileScreened)
+                    or AuditAction.ApprovedFileScreened or AuditAction.CustomerFileClosed or AuditAction.CustomerFileErased)
                 && !_decisionKinds.ContainsKey(action))
             {
                 Fail(group, Codes.UnexpectedEvidence, entry);
@@ -223,6 +243,12 @@ public sealed class AuditCheck
         NotChecked(group, _leftOut[AuditedRow.CustomerFile].Count());
         foreach (var file in _data.Files)
         {
+            if (_erased.Contains(file.Id))
+            {
+                // CheckErasures looks at what is left.
+                continue;
+            }
+
             if (HasUnusable(AuditedRow.RiskAssessment, file.Id))
             {
                 NotChecked(group);
@@ -268,8 +294,15 @@ public sealed class AuditCheck
 
         FindUnmatched(group, _ => Codes.CaseEndUnmatched, AuditAction.ReviewCaseFinished, matched, id => IsUnusable(AuditedRow.ReviewCase, id));
         foreach (var id in _data.Entries.Where(entry => entry.Subject == AuditSubject.ReviewCase).Select(entry => entry.EntityId).Distinct()
-            .Where(id => !_cases.ContainsKey(id) && !IsUnusable(AuditedRow.ReviewCase, id)))
+            .Where(id => !_cases.ContainsKey(id) && !IsUnusable(AuditedRow.ReviewCase, id) && !_erasedCases.ContainsKey(id)))
         {
+            // It can be one of a record that nobody can read.
+            if (_leftOut[AuditedRow.Erasure].Any())
+            {
+                NotChecked(group);
+                continue;
+            }
+
             Fail(group, Codes.CaseDeleted, null, AuditSubject.ReviewCase, id);
         }
     }
@@ -413,6 +446,98 @@ public sealed class AuditCheck
         NotChecked(group, _data.Comparisons.Count(item => !_assessments.ContainsKey(item.RiskAssessmentId)));
     }
 
+    private void CheckClosures()
+    {
+        const AuditCheckGroup group = AuditCheckGroup.Closures;
+        NotChecked(group, _leftOut[AuditedRow.Closure].Count());
+        var byEvidence = new Dictionary<(Guid, Digest), AuditedClosure>();
+        var matched = new HashSet<(Guid, Digest)>();
+        foreach (var closure in _data.Closures)
+        {
+            byEvidence[(closure.CustomerFileId, closure.Evidence)] = closure;
+            Match(group, Codes.ClosureChanged, AuditAction.CustomerFileClosed, closure.CustomerFileId, closure.Evidence, matched, AuditSubject.CustomerFile);
+        }
+
+        FindUnmatched(group, _ => Codes.ClosureUnmatched, AuditAction.CustomerFileClosed, matched, file => HasUnusable(AuditedRow.Closure, file));
+
+        // The evidence names who and when, and so does the entry.
+        foreach (var entry in EntriesWith(AuditAction.CustomerFileClosed).Where(entry => entry.Evidence is not null))
+        {
+            if (byEvidence.TryGetValue((entry.EntityId, entry.Evidence!.Value), out var closure)
+                && (closure.ClosedBy, closure.ClosedAt) != (entry.ActorId, entry.Time))
+            {
+                Fail(group, Codes.CloserDiffers, entry);
+            }
+        }
+    }
+
+    /// <summary>What can still be proven about an erased file (ADR-0022). Its earlier evidence cannot be compared any more.</summary>
+    private void CheckErasures()
+    {
+        const AuditCheckGroup group = AuditCheckGroup.Erasures;
+        NotChecked(group, _leftOut[AuditedRow.Erasure].Count());
+        var records = _data.Erasures.ToDictionary(item => item.CustomerFileId);
+        var matched = new HashSet<(Guid, Digest)>();
+        foreach (var erasure in _data.Erasures)
+        {
+            var file = erasure.CustomerFileId;
+            Match(group, Codes.ErasureChanged, AuditAction.CustomerFileErased, file, erasure.Evidence, matched, AuditSubject.CustomerFile);
+            if (_withUnreadableEntry.Contains(file) || erasure.CaseIds.Any(_withUnreadableEntry.Contains))
+            {
+                NotChecked(group);
+                continue;
+            }
+
+            int Count(Func<AuditAction, bool> isCounted) => _entriesOf[file].Count(entry => entry.Action is { } action && isCounted(action));
+            Expect(
+                Count(action => action == AuditAction.CustomerFileSubmitted) == erasure.Assessments
+                    && Count(_decisionKinds.ContainsKey) == erasure.Decisions
+                    && Count(action => action == AuditAction.ReviewStarted) == erasure.Reviews
+                    && Count(action => action == AuditAction.ApprovedFileScreened) == erasure.Comparisons
+                    && erasure.CaseIds.All(id => _erasedCases[id] == erasure && _entriesOf[id].Any(entry => entry.Action == AuditAction.ReviewCaseOpened)),
+                group, Codes.ErasureCountsDiffer, AuditSubject.CustomerFile, file);
+        }
+
+        FindUnmatched(group, _ => Codes.ErasureUnmatched, AuditAction.CustomerFileErased, matched, file => HasUnusable(AuditedRow.Erasure, file));
+        foreach (var entry in EntriesWith(AuditAction.CustomerFileErased))
+        {
+            if (records.TryGetValue(entry.EntityId, out var erasure) && entry.Evidence == erasure.Evidence
+                && (erasure.ErasedBy, erasure.ErasedAt) != (entry.ActorId, entry.Time))
+            {
+                Fail(group, Codes.EraserDiffers, entry);
+            }
+        }
+
+        var withRows = _data.Assessments.Select(item => item.CustomerFileId)
+            .Concat(_data.Cases.Select(item => item.CustomerFileId))
+            .Concat(_data.Decisions.Select(item => item.CustomerFileId))
+            .Concat(_data.Reviews.Select(item => item.CustomerFileId))
+            .Concat(_data.Comparisons.Select(item => item.CustomerFileId))
+            .Concat(_data.Closures.Select(item => item.CustomerFileId))
+            .Concat(_data.ErasedFilesWithRuns)
+            .Concat(_data.Unreadable.Where(row => row.Row is not (AuditedRow.CustomerFile or AuditedRow.Erasure) && row.CustomerFileId is not null)
+                .Select(row => row.CustomerFileId!.Value))
+            .ToHashSet();
+        foreach (var file in _erased.Where(withRows.Contains))
+        {
+            Fail(group, Codes.ErasedRowsLeft, null, AuditSubject.CustomerFile, file);
+        }
+
+        foreach (var file in _data.Files)
+        {
+            if (_erased.Contains(file.Id))
+            {
+                Expect(
+                    !file.HasData && file is { Tier: null, Points: null, NextReviewOn: null },
+                    group, Codes.ErasedValuesLeft, AuditSubject.CustomerFile, file.Id);
+            }
+            else
+            {
+                Expect(file.HasData, group, Codes.ErasureMissing, AuditSubject.CustomerFile, file.Id);
+            }
+        }
+    }
+
     private void CheckFileStates()
     {
         const AuditCheckGroup group = AuditCheckGroup.FileStates;
@@ -422,12 +547,16 @@ public sealed class AuditCheck
         var lastDecisions = _data.Decisions.GroupBy(item => item.CustomerFileId)
             .ToDictionary(group => group.Key, group => group.MaxBy(item => item.RiskAssessmentId)!);
         var reviewed = _data.Reviews.Select(item => item.RiskAssessmentId).ToHashSet();
+        var closed = _data.Closures.Select(item => item.CustomerFileId).ToHashSet();
         foreach (var file in _data.Files)
         {
+            var isErased = _erased.Contains(file.Id);
             if (_withUnreadableEntry.Contains(file.Id)
-                || HasUnusable(AuditedRow.RiskAssessment, file.Id)
-                || HasUnusable(AuditedRow.Decision, file.Id)
-                || HasUnusable(AuditedRow.Review, file.Id))
+                || (!isErased
+                    && (HasUnusable(AuditedRow.Closure, file.Id)
+                        || HasUnusable(AuditedRow.RiskAssessment, file.Id)
+                        || HasUnusable(AuditedRow.Decision, file.Id)
+                        || HasUnusable(AuditedRow.Review, file.Id))))
             {
                 NotChecked(group);
                 continue;
@@ -439,11 +568,25 @@ public sealed class AuditCheck
                 : decision is null ? CustomerFileStatus.Submitted
                 : decision.Kind == DecisionKind.Approve && reviewed.Contains(newest.Id) ? CustomerFileStatus.InReview
                 : CustomerFileDecision.StatusAfter(decision.Kind);
+            if (closed.Contains(file.Id) && FileClosure.CanEndFrom(expected))
+            {
+                expected = CustomerFileStatus.Closed;
+            }
+
+            if (isErased)
+            {
+                expected = CustomerFileStatus.Erased;
+            }
+
             Expect(
                 file.Status == expected && _entriesOf[file.Id].LastOrDefault()?.StateAfter == file.Status.ToString(),
                 group, Codes.FileStateDiffers, AuditSubject.CustomerFile, file.Id);
             // A file that is submitted again after a review keeps the date of its approval until the next decision.
-            Expect(file.NextReviewOn == lastDecisions.GetValueOrDefault(file.Id)?.NextReviewOn, group, Codes.NextReviewDiffers, AuditSubject.CustomerFile, file.Id);
+            Expect(isErased || file.NextReviewOn == lastDecisions.GetValueOrDefault(file.Id)?.NextReviewOn, group, Codes.NextReviewDiffers, AuditSubject.CustomerFile, file.Id);
+            // Another time would start the period until the erasure on another day. A comparison does not change the file.
+            Expect(
+                _entriesOf[file.Id].LastOrDefault(entry => entry.Action != AuditAction.ApprovedFileScreened)?.Time == file.UpdatedAt,
+                group, Codes.UpdateTimeDiffers, AuditSubject.CustomerFile, file.Id);
         }
 
         var files = _data.Files.Select(file => file.Id).ToHashSet();
@@ -486,6 +629,11 @@ public sealed class AuditCheck
     {
         const AuditCheckGroup group = AuditCheckGroup.FourEyes;
         var filesOfCases = _data.Cases.Where(HasProvenFile).ToDictionary(item => item.Id, item => item.CustomerFileId);
+        foreach (var (id, erasure) in _erasedCases.Where(item => HasEvidence(AuditAction.CustomerFileErased, item.Value.CustomerFileId, item.Value.Evidence)))
+        {
+            filesOfCases.TryAdd(id, erasure.CustomerFileId);
+        }
+
         // Who worked there is not known.
         var uncertain = _data.Cases.Where(item => _withUnreadableEntry.Contains(item.Id)).Select(item => item.CustomerFileId)
             .Concat(_withUnreadableEntry).ToHashSet();
@@ -544,7 +692,7 @@ public sealed class AuditCheck
     {
         if (!_cases.TryGetValue(caseId, out var item))
         {
-            return !IsUnusable(AuditedRow.ReviewCase, caseId);
+            return !IsUnusable(AuditedRow.ReviewCase, caseId) && !_leftOut[AuditedRow.Erasure].Any();
         }
 
         return !_withUnreadableEntry.Contains(caseId)
@@ -603,7 +751,13 @@ public sealed class AuditCheck
                 continue;
             }
 
-            if (isUnusable(entry.EntityId))
+            // CheckErasures counts these. The entry of the erasure itself has its record.
+            if (action != AuditAction.CustomerFileErased && (_erased.Contains(entry.EntityId) || _erasedCases.ContainsKey(entry.EntityId)))
+            {
+                continue;
+            }
+
+            if (isUnusable(entry.EntityId) || (action == AuditAction.ReviewCaseFinished && _leftOut[AuditedRow.Erasure].Any() && !_cases.ContainsKey(entry.EntityId)))
             {
                 NotChecked(group);
             }

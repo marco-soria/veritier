@@ -350,3 +350,25 @@ This file is append-only, and CI checks it: the version on the base branch must 
 | ID | Decision | Notes |
 | --- | --- | --- |
 | VT-D-159 | The states `Closed` and `Erased` are known one release before they are written | Part A; applies VT-D-084. The personal and declared columns can be null, and a check in the database keeps every file whole or erased. Release `b2dbf42` was measured on 2026-12-24 with such files. With a closed one, its case page, options and commands are a 500. With an erased one, the whole list "Customer files" is a 500 too. It works as before on the new columns while they are filled |
+
+## 2026-12-24, Brief #16, Part B
+
+| ID | Decision | Notes |
+| --- | --- | --- |
+| VT-D-160 | An analyst or a reviewer ends the relationship with a customer. `Closed` is final, and the confirmation warns about a review without a decision and about new hits that nobody reviewed | ADR-0022; changes baseline sections 2 to 4. A warning and not a refusal: the owner's decision after the review |
+| VT-D-161 | The periods are code with a version: 7 days after a rejection or a closing, 30 after the last change of a draft | ADR-0022. Demo values, not legal advice. Supersedes the "configurable period" of the baseline |
+| VT-D-162 | An admin starts the erasure, 25 files for each request. Nothing runs in the background | ADR-0022; changes baseline section 6. With 5,000 of 20,000 files due: 1.0 s for one request (p95), 169 s for the run, and the audit lock is held for 6.3 ms by each commit (p95) |
+| VT-D-163 | An erasure removes the values and every row that describes the person. The empty file, the audit entries and one record with counts and case ids stay | ADR-0022; closes VT-R-021. Of VT-R-026 this is left: a decision still cannot be undone, but a rejected customer can start again once the file is erased, after 7 days |
+| VT-D-164 | A file whose rows do not agree with the trail is not erased | ADR-0022; the steps of ADR-0018 run on that one file |
+| VT-D-165 | The audit check knows closings and erasures, and compares the time of the last change of a file with its last entry | Changes ADR-0018 and VT-R-029: only the creation time and the version are not covered now. The history of the code shows that every release since Brief #05 wrote both times from one instant |
+| VT-D-166 | The cursor of "Decisions" has a time and the id of the file | ADR-0022. The id of an assessment or a decision in it could have opened the evidence of an erased file |
+| VT-D-167 | After its commits an erasure clears the statistics of empty tables and runs `VACUUM (ANALYZE, INDEX_CLEANUP ON)`. A failure is shown and repeated | ADR-0022. `ANALYZE` alone kept values of the last customer in `pg_stats` of an empty table |
+| VT-D-168 | Release `44c942c3a4b5dfd9a1c3ce8a0cdde85ffb8b3ca6` is the oldest safe rollback once a file was closed or erased | `docs/runbooks/release.md`. Run on 2026-12-24 with one of each: its audit check reports 10 failures and 7 rows not checked, all about those two |
+| VT-D-169 | The exit gate of Phase 4 is met | `ErasureTests.Gate_CustomerWithEveryKindOfRow_LeavesNothingThatLeadsToThem`, beside another customer and with the only one in the database |
+
+| ID | Risk | Mitigation |
+| --- | --- | --- |
+| VT-R-039 | Ending the relationship with a customer who has new hits ends the alert without a review | The confirmation names the list version. The trail keeps the comparison and the closing until the erasure, and the entries after it |
+| VT-R-040 | A restore brings erased data back, and "Retention" does not find drafts erased on request or files closed after the backup | The owner keeps their ids outside the VPS; `docs/runbooks/retention.md` |
+| VT-R-041 | Traces of erased data can stay in the database without the page showing it: dead rows that an older snapshot saw, and a crash while another cleanup is finishing | The next erasure removes them; ADR-0022 |
+| VT-R-042 | Nobody is told that files are due, and a refused file stays past its period | "Retention" shows both; `docs/runbooks/retention.md` |

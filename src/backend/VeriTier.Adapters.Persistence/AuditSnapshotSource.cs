@@ -6,6 +6,7 @@ using VeriTier.Domain.Audit;
 using VeriTier.Domain.Cases;
 using VeriTier.Domain.CustomerFiles;
 using VeriTier.Domain.Decisions;
+using VeriTier.Domain.Retention;
 using VeriTier.Domain.Reviews;
 using VeriTier.Domain.RiskScoring;
 using VeriTier.Domain.Screening;
@@ -19,13 +20,46 @@ internal sealed class AuditSnapshotSource(VeriTierDbContext database) : IAuditSn
 
     // What the check reads of a file. Its other columns are personal, or say nothing about the trail.
     private static readonly string[] _neededOfFiles =
-        [nameof(CustomerFile.Status), nameof(CustomerFile.Tier), nameof(CustomerFile.SubmittedAt), nameof(CustomerFile.NextReviewOn)];
+    [
+        nameof(CustomerFile.Status), nameof(CustomerFile.Tier), nameof(CustomerFile.SubmittedAt), nameof(CustomerFile.NextReviewOn),
+        nameof(CustomerFile.UpdatedAt),
+    ];
 
-    public async Task<AuditSnapshot> ReadAsync(CancellationToken cancellationToken)
+    public Task<AuditSnapshot> ReadAsync(CancellationToken cancellationToken) => ReadAsync(null, cancellationToken);
+
+    public Task<AuditSnapshot> ReadFileAsync(Guid customerFileId, CancellationToken cancellationToken) =>
+        ReadAsync(customerFileId, cancellationToken);
+
+    private async Task<AuditSnapshot> ReadAsync(Guid? only, CancellationToken cancellationToken)
     {
         // Every statement sees the same moment, and no write waits for it. Leaving without a commit ends it.
         await using var transaction = await database.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
         await database.Database.ExecuteSqlAsync($"SET TRANSACTION READ ONLY", cancellationToken);
+
+        var auditEntries = database.AuditEntries.AsNoTracking();
+        var customerFiles = database.CustomerFiles.AsNoTracking();
+        var riskAssessments = database.RiskAssessments.AsNoTracking();
+        var reviewCases = database.ReviewCases.AsNoTracking();
+        var fileDecisions = database.CustomerFileDecisions.AsNoTracking();
+        var fileReviews = database.FileReviews.AsNoTracking();
+        var fileComparisons = database.FileComparisons.AsNoTracking();
+        var fileClosures = database.FileClosures.AsNoTracking();
+        var fileErasures = database.FileErasures.AsNoTracking();
+        // What an entry can be about.
+        Guid[]? subjects = null;
+        if (only is { } file)
+        {
+            subjects = [file, .. await reviewCases.Where(item => item.CustomerFileId == file).Select(item => item.Id).ToListAsync(cancellationToken)];
+            auditEntries = auditEntries.Where(item => subjects.Contains(item.EntityId));
+            customerFiles = customerFiles.Where(item => item.Id == file);
+            riskAssessments = riskAssessments.Where(item => item.CustomerFileId == file);
+            reviewCases = reviewCases.Where(item => item.CustomerFileId == file);
+            fileDecisions = fileDecisions.Where(item => item.CustomerFileId == file);
+            fileReviews = fileReviews.Where(item => item.CustomerFileId == file);
+            fileComparisons = fileComparisons.Where(item => item.CustomerFileId == file);
+            fileClosures = fileClosures.Where(item => item.CustomerFileId == file);
+            fileErasures = fileErasures.Where(item => item.CustomerFileId == file);
+        }
 
         // First: a value that EF Core cannot convert would end the query, and its message repeats the value in the log.
         var found = new Dictionary<AuditedRow, List<Found>>();
@@ -39,10 +73,15 @@ internal sealed class AuditSnapshotSource(VeriTierDbContext database) : IAuditSn
             (AuditedRow.Decision, typeof(CustomerFileDecision)),
             (AuditedRow.Review, typeof(FileReview)),
             (AuditedRow.Comparison, typeof(FileComparison)),
+            (AuditedRow.Closure, typeof(FileClosure)),
+            (AuditedRow.Erasure, typeof(FileErasure)),
             (AuditedRow.ScreeningList, typeof(ScreeningListVersion)),
         })
         {
-            found[row] = await FindUnreadableAsync(database.Model.FindEntityType(type)!, cancellationToken);
+            // A list belongs to no file.
+            found[row] = subjects is not null && row == AuditedRow.ScreeningList
+                ? []
+                : await FindUnreadableAsync(database.Model.FindEntityType(type)!, subjects, cancellationToken);
         }
 
         var sequences = found[AuditedRow.AuditEntry].ToDictionary(item => long.Parse(item.Key, null), item => item.IsNeeded);
@@ -53,6 +92,8 @@ internal sealed class AuditSnapshotSource(VeriTierDbContext database) : IAuditSn
         var decisionsLeftOut = LeftOut(AuditedRow.Decision);
         var reviewsLeftOut = LeftOut(AuditedRow.Review);
         var comparisonsLeftOut = LeftOut(AuditedRow.Comparison);
+        var closuresLeftOut = LeftOut(AuditedRow.Closure);
+        var erasuresLeftOut = LeftOut(AuditedRow.Erasure);
         var filesLeftOut = LeftOut(AuditedRow.CustomerFile);
 
         var unreadableSequences = sequences.Keys.ToArray();
@@ -68,6 +109,9 @@ internal sealed class AuditSnapshotSource(VeriTierDbContext database) : IAuditSn
             .. await WithFilesAsync(AuditedRow.Decision, database.CustomerFileDecisions.Where(item => decisionsLeftOut.Contains(item.Id)).Select(item => new Owned(item.Id, item.CustomerFileId))),
             .. await WithFilesAsync(AuditedRow.Review, database.FileReviews.Where(item => reviewsLeftOut.Contains(item.Id)).Select(item => new Owned(item.Id, item.CustomerFileId))),
             .. await WithFilesAsync(AuditedRow.Comparison, database.FileComparisons.Where(item => comparisonsLeftOut.Contains(item.Id)).Select(item => new Owned(item.Id, item.CustomerFileId))),
+            .. await WithFilesAsync(AuditedRow.Closure, database.FileClosures.Where(item => closuresLeftOut.Contains(item.Id)).Select(item => new Owned(item.Id, item.CustomerFileId))),
+            // Its id is the one of the file.
+            .. found[AuditedRow.Erasure].Select(item => Row(AuditedRow.Erasure, item, Guid.Parse(item.Key))),
             .. found[AuditedRow.ScreeningList].Select(item => Row(AuditedRow.ScreeningList, item, null)),
         ];
 
@@ -75,12 +119,12 @@ internal sealed class AuditSnapshotSource(VeriTierDbContext database) : IAuditSn
         {
             Unreadable = unreadable,
             Entries = await InPagesAsync(
-                (long after) => database.AuditEntries.AsNoTracking()
+                (long after) => auditEntries
                     .Where(entry => entry.Sequence > after && !entriesLeftOut.Contains(entry.Sequence))
                     .OrderBy(entry => entry.Sequence).Select(AuditQueries.Stored),
                 long.MinValue, entry => entry.Sequence, AuditedEntry.From, cancellationToken),
             Files = await InPagesAsync(
-                (Guid after) => database.CustomerFiles.AsNoTracking()
+                (Guid after) => customerFiles
                     .Where(file => file.Id > after && !filesLeftOut.Contains(file.Id))
                     .OrderBy(file => file.Id)
                     .Select(file => new AuditedFile
@@ -89,29 +133,43 @@ internal sealed class AuditSnapshotSource(VeriTierDbContext database) : IAuditSn
                         Status = file.Status,
                         Tier = file.Tier,
                         Points = file.Points,
+                        HasData = file.Person != null || file.Document != null || file.Risk != null,
+                        UpdatedAt = file.UpdatedAt,
                         SubmittedBy = file.SubmittedBy,
                         SubmittedAt = file.SubmittedAt,
                         NextReviewOn = file.NextReviewOn,
                         Preparers = file.Preparers.Select(preparer => preparer.UserId).ToList(),
                     }),
                 Guid.Empty, file => file.Id, file => file, cancellationToken),
-            Assessments = await ReadAssessmentsAsync(assessmentsLeftOut, runsLeftOut, cancellationToken),
+            Assessments = await ReadAssessmentsAsync(riskAssessments, assessmentsLeftOut, runsLeftOut, cancellationToken),
             Cases = await InPagesAsync(
-                (Guid after) => database.ReviewCases.AsNoTracking()
+                (Guid after) => reviewCases
                     .Where(item => item.Id > after && !casesLeftOut.Contains(item.Id)).OrderBy(item => item.Id),
                 Guid.Empty, item => item.Id, AuditedCase.From, cancellationToken),
             Decisions = await InPagesAsync(
-                (Guid after) => database.CustomerFileDecisions.AsNoTracking()
+                (Guid after) => fileDecisions
                     .Where(item => item.Id > after && !decisionsLeftOut.Contains(item.Id)).OrderBy(item => item.Id),
                 Guid.Empty, item => item.Id, AuditedDecision.From, cancellationToken),
             Reviews = await InPagesAsync(
-                (Guid after) => database.FileReviews.AsNoTracking()
+                (Guid after) => fileReviews
                     .Where(item => item.Id > after && !reviewsLeftOut.Contains(item.Id)).OrderBy(item => item.Id),
                 Guid.Empty, item => item.Id, AuditedReview.From, cancellationToken),
             Comparisons = await InPagesAsync(
-                (Guid after) => database.FileComparisons.AsNoTracking()
+                (Guid after) => fileComparisons
                     .Where(item => item.Id > after && !comparisonsLeftOut.Contains(item.Id)).OrderBy(item => item.Id),
                 Guid.Empty, item => item.Id, AuditedComparison.From, cancellationToken),
+            Closures = await InPagesAsync(
+                (Guid after) => fileClosures
+                    .Where(item => item.Id > after && !closuresLeftOut.Contains(item.Id)).OrderBy(item => item.Id),
+                Guid.Empty, item => item.Id, AuditedClosure.From, cancellationToken),
+            Erasures = await InPagesAsync(
+                (Guid after) => fileErasures
+                    .Where(item => item.CustomerFileId > after && !erasuresLeftOut.Contains(item.CustomerFileId)).OrderBy(item => item.CustomerFileId),
+                Guid.Empty, item => item.CustomerFileId, AuditedErasure.From, cancellationToken),
+            ErasedFilesWithRuns = await database.ScreeningRuns
+                .Where(run => fileErasures.Any(item => item.CustomerFileId == run.CustomerFileId))
+                .Select(run => run.CustomerFileId).ToListAsync(cancellationToken),
+            IsOfOneFile = subjects is not null,
             ListIds = await database.ScreeningLists.Select(list => list.Id).ToHashSetAsync(cancellationToken),
         };
 
@@ -145,13 +203,13 @@ internal sealed class AuditSnapshotSource(VeriTierDbContext database) : IAuditSn
     }
 
     private async Task<List<AuditedAssessment>> ReadAssessmentsAsync(
-        Guid[] assessmentsLeftOut, Guid[] runsLeftOut, CancellationToken cancellationToken)
+        IQueryable<RiskAssessment> assessments, Guid[] assessmentsLeftOut, Guid[] runsLeftOut, CancellationToken cancellationToken)
     {
         var kept = new List<AuditedAssessment>();
         var after = Guid.Empty;
         while (true)
         {
-            var page = await database.RiskAssessments.AsNoTracking()
+            var page = await assessments
                 .Where(item => item.Id > after && !assessmentsLeftOut.Contains(item.Id))
                 .OrderBy(item => item.Id).Take(PageSize).ToListAsync(cancellationToken);
             var ids = page.Select(item => item.ScreeningRunId).Except(runsLeftOut).ToArray();
@@ -171,7 +229,8 @@ internal sealed class AuditSnapshotSource(VeriTierDbContext database) : IAuditSn
     /// The rows of an aggregate with a value outside its closed list or a time that .NET cannot hold. The columns come from the
     /// model, so a new one cannot be forgotten.
     /// </summary>
-    private async Task<List<Found>> FindUnreadableAsync(IEntityType root, CancellationToken cancellationToken)
+    private async Task<List<Found>> FindUnreadableAsync(
+        IEntityType root, Guid[]? subjects, CancellationToken cancellationToken)
     {
         var found = new List<Found>();
         var lists = new List<object>();
@@ -196,7 +255,16 @@ internal sealed class AuditSnapshotSource(VeriTierDbContext database) : IAuditSn
             // Every name comes from the model, and the values of the closed lists are parameters.
             var needed = string.Join(" OR ", conditions.Where(condition => condition.IsNeeded).Select(condition => condition.Sql).DefaultIfEmpty("false"));
             var any = string.Join(" OR ", conditions.Select(condition => condition.Sql));
-            var sql = $"SELECT \"{key}\"::text AS key, bool_or({needed}) AS is_needed FROM \"{table.Key}\" WHERE {any} GROUP BY \"{key}\"";
+            var rows = string.Empty;
+            if (subjects is not null)
+            {
+                lists.Add(subjects);
+                var owner = root.ClrType == typeof(CustomerFile) ? "id" : root.ClrType == typeof(AuditEntry) ? "entity_id" : "customer_file_id";
+                rows = $" AND \"{key}\" IN (SELECT \"{root.FindPrimaryKey()!.Properties[0].GetColumnName()}\" FROM \"{root.GetTableName()}\" "
+                    + $"WHERE {owner} = ANY ({{{lists.Count - 1}}}))";
+            }
+
+            var sql = $"SELECT \"{key}\"::text AS key, bool_or({needed}) AS is_needed FROM \"{table.Key}\" WHERE ({any}){rows} GROUP BY \"{key}\"";
             found.AddRange(await database.Database.SqlQueryRaw<Found>(sql, [.. lists]).ToListAsync(cancellationToken));
         }
 

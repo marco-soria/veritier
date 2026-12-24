@@ -94,7 +94,13 @@ test('an analyst compares the approved files and starts the review of a new hit'
     'New entry: it was not on the list',
   );
   await expect(page.getByText(/^Compared with a new list/)).toBeVisible();
-  await expect(page.getByRole('combobox')).toHaveCount(0);
+  await expect(page.getByLabel('Reason for a review before its date')).toHaveCount(0);
+  await page.getByLabel('Reason for ending the relationship').selectOption('We ended it');
+  await page.getByRole('button', { name: 'End the relationship' }).click();
+  const end = page.getByRole('group', { name: 'End the relationship with this customer?' });
+  await expect(end).toContainText('This file has new hits on list version 2 that nobody reviewed.');
+  await check(page);
+  await end.getByRole('button', { name: 'Cancel' }).click();
   await check(page);
   await page.getByRole('button', { name: 'Start the review' }).click();
   const question = page.getByRole('group', { name: 'Start this review?' });

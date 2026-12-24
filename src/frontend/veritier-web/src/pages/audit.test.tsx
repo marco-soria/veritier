@@ -131,7 +131,7 @@ describe('the audit page', () => {
     await openAudit();
 
     expect(screen.getByText(/personal details or the declared data/)).toBeVisible();
-    expect(screen.getByText(/creation and update times or the version/)).toBeVisible();
+    expect(screen.getByText(/creation time or the version/)).toBeVisible();
     expect(screen.getByText(/entries of a published screening list/)).toBeVisible();
     expect(screen.getByText(/only found with a kept head/)).toBeVisible();
     expect(screen.getByText(/write the whole trail again/)).toBeVisible();
@@ -146,7 +146,7 @@ describe('the audit page', () => {
     expect(sentBody(fetchMock, 2)).toEqual({});
     expect(
       screen.getByText(
-        /15 entries, 2 files, 3 assessments, 2 cases, 1 decision, 1 review and 4 comparisons with a new list\.$/,
+        /15 entries, 2 files, 3 assessments, 2 cases, 1 decision, 1 review, 4 comparisons with a new list and 1 ended relationship\.$/,
       ),
     ).toBeVisible();
     expect(screen.getAllByText('No problems.')).toHaveLength(auditGroups.length);

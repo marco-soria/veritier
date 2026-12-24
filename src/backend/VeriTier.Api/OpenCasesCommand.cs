@@ -61,7 +61,7 @@ internal static class OpenCasesCommand
             var page = (await list.ExecuteAsync(
                 new CustomerFileListInput { Status = nameof(CustomerFileStatus.Submitted), After = after }, CancellationToken.None)).Value;
             ids.AddRange(page.Items.Select(file => file.Id));
-            after = page.Next;
+            after = page.Next is null ? null : Guid.Parse(page.Next);
         }
         while (after is not null);
 

@@ -5,6 +5,7 @@ less than 2 s with 20,000 files.
 
 ## When
 - After a restore, before anybody works on the restored database.
+- Before and after an erasure ([retention.md](retention.md)).
 - After a rollback, and again after the return to the newer release.
 - When there is a doubt, and from time to time to keep a new head.
 
@@ -22,7 +23,8 @@ change the database must not be able to change it. Keep the older heads: each on
 The page offers a head only when everything matches.
 
 After a restore, a head that is newer than the backup is reported as missing, because those entries were never in it. Check
-with the newest head from before the backup. That one must match.
+with the newest head from before the backup. That one must match. Data that was erased after the backup is back: go on with
+[retention.md](retention.md).
 
 ## When there is a problem
 1. **Change nothing.** Do not correct a row or an entry: that removes the proof and can cause more failures.
@@ -40,5 +42,6 @@ with the newest head from before the backup. That one must match.
 5. If a restore is the answer, follow the restore runbook in `marcosoria-infra`, then run this check again.
 
 ## What it does not prove
-It does not see a change of the personal or declared data of a file, of its times or its version, or of the entries of a published
-list. Whoever controls the database can write the whole trail again; only a head that they cannot change shows that.
+It does not see a change of the personal or declared data of a file, of its creation time or its version, or of the entries of a published
+list. Whoever controls the database can write the whole trail again; only a head that they cannot change shows that. Of an erased file it
+proves that nothing is left and that the counts fit, and not what the data was.

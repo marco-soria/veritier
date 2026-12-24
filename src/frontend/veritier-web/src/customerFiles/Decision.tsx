@@ -103,7 +103,7 @@ export function InformationRequested({ facts }: Pick<DecisionProps, 'facts'>) {
   );
 }
 
-/** A request for information and a review are at the top of the page. */
+/** The top of the page says more about every state but an approval. */
 function StateInWords({ file }: { file: CustomerFile }) {
   switch (file.status) {
     case 'Approved':
@@ -115,13 +115,13 @@ function StateInWords({ file }: { file: CustomerFile }) {
     case 'Rejected':
       return (
         <p>
-          <strong>Rejected.</strong> This is final.
+          <strong>Rejected.</strong>
         </p>
       );
     case 'Closed':
       return (
         <p>
-          <strong>Closed.</strong> The relationship with the customer ended. This is final.
+          <strong>Closed.</strong>
         </p>
       );
     default:

@@ -24,8 +24,14 @@ internal static class Policies
     /// <summary><see cref="SignedIn"/> and the role Analyst or Reviewer. The rest is <c>ReviewRule</c>.</summary>
     public const string StartReviews = "StartReviews";
 
+    /// <summary><see cref="SignedIn"/> and the role Analyst or Reviewer. The rest is <c>FileClosure</c>.</summary>
+    public const string CloseFiles = "CloseFiles";
+
     /// <summary><see cref="SignedIn"/> and the role Admin.</summary>
     public const string PublishScreeningLists = "PublishScreeningLists";
+
+    /// <summary><see cref="SignedIn"/> and the role Admin. Also reads what is due.</summary>
+    public const string RunRetention = "RunRetention";
 
     /// <summary><see cref="SignedIn"/> and the role Admin. The history of one file needs only <see cref="SignedIn"/>.</summary>
     public const string ReadAudit = "ReadAudit";
@@ -98,7 +104,13 @@ internal static class Authentication
             .AddPolicy(Policies.StartReviews, policy => policy.Combine(signedIn)
                 .RequireAssertion(context => TokenClaims.IsApiUser(context.User)
                     && TokenClaims.ToActor(context.User).Roles.Overlaps([Role.Analyst, Role.Reviewer])))
+            .AddPolicy(Policies.CloseFiles, policy => policy.Combine(signedIn)
+                .RequireAssertion(context => TokenClaims.IsApiUser(context.User)
+                    && TokenClaims.ToActor(context.User).Roles.Overlaps([Role.Analyst, Role.Reviewer])))
             .AddPolicy(Policies.PublishScreeningLists, policy => policy.Combine(signedIn)
+                .RequireAssertion(context => TokenClaims.IsApiUser(context.User)
+                    && TokenClaims.ToActor(context.User).Roles.Contains(Role.Admin)))
+            .AddPolicy(Policies.RunRetention, policy => policy.Combine(signedIn)
                 .RequireAssertion(context => TokenClaims.IsApiUser(context.User)
                     && TokenClaims.ToActor(context.User).Roles.Contains(Role.Admin)))
             .AddPolicy(Policies.ReadAudit, policy => policy.Combine(signedIn)

@@ -1,6 +1,7 @@
 # ADR-0017: Decisions and four-eyes
 
-- Status: Accepted; the steps of the check are in [ADR-0018](0018-checking-the-audit-trail.md)
+- Status: Accepted; the steps of the check are in [ADR-0018](0018-checking-the-audit-trail.md), and a decision is removed only by the
+  erasure of its file ([ADR-0022](0022-retention-and-erasure.md))
 - Date: 2026-12-23
 
 ## Context
@@ -57,7 +58,7 @@ from a case to its file**, because an entry of a case does not name the file.
 
 ## Consequences
 - With two analysts and one reviewer, every file can be decided if the reviewer neither prepares files nor works on cases.
-- A decision cannot be undone. A rejected file is final, and its document still counts as a duplicate.
+- A decision cannot be undone. A rejected file is final, and its document counts as a duplicate until the file is erased (ADR-0022).
 - An edit and a decision are never both valid for one version. One waits for the audit lock, and the other gets a 409.
 - Whoever corrects a file becomes a preparer of it, also a reviewer.
 - The queue has no index of its own. With the SQL of EF Core on PostgreSQL 18, it took at most 0.3 ms with 200 files and 1.4 ms

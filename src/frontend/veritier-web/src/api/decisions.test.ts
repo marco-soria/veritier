@@ -14,19 +14,27 @@ const token = () => Promise.resolve('synthetic-token');
 
 describe('listDecisionFiles', () => {
   it('sends the tier and the cursor', async () => {
+    // As the api writes it.
+    const cursor = `2026-12-22T09:15:00.123456Z_${fileId}`;
     const page = {
       items: [waitingFile, { ...waitingFile, caseOutcome: null, decision: pastDecision }],
-      next: fileId,
+      next: cursor,
       total: 60,
     };
     const fetchMock = answers(Response.json(page), Response.json({ items: [], next: null, total: null }));
 
     expect(await listDecisionFiles(token)).toEqual({ kind: 'ok', value: page });
-    await listDecisionFiles(token, undefined, { filters: { tier: 'Enhanced' } }, fileId);
+    await listDecisionFiles(token, undefined, { filters: { tier: 'Enhanced' } }, cursor);
     expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([
       '/api/v1/decisions',
-      `/api/v1/decisions?tier=Enhanced&after=${fileId}`,
+      `/api/v1/decisions?tier=Enhanced&after=${encodeURIComponent(cursor)}`,
     ]);
+  });
+
+  it('refuses the id of a file as the cursor', async () => {
+    answers(Response.json({ items: [waitingFile], next: fileId, total: 60 }));
+
+    expect(await listDecisionFiles(token)).toEqual({ kind: 'error' });
   });
 
   it.each(Object.keys(waitingFile))('refuses an item without %s', async (field) => {

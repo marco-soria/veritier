@@ -4,6 +4,7 @@ using VeriTier.Domain.Audit;
 using VeriTier.Domain.Cases;
 using VeriTier.Domain.CustomerFiles;
 using VeriTier.Domain.Decisions;
+using VeriTier.Domain.Retention;
 using VeriTier.Domain.Reviews;
 using VeriTier.Domain.RiskScoring;
 using VeriTier.Domain.Screening;
@@ -25,6 +26,8 @@ public sealed class VeriTierDbContext(DbContextOptions<VeriTierDbContext> option
 
     internal const string ReviewAssessmentIndex = "ix_file_reviews_risk_assessment_id";
 
+    internal const string ClosureFileIndex = "ix_file_closures_customer_file_id";
+
     /// <summary>The personal and declared values of a file.</summary>
     private const string DataColumns =
         "given_name, family_name, date_of_birth, nationality, country_of_residence, document_type, document_issuing_country, "
@@ -45,6 +48,10 @@ public sealed class VeriTierDbContext(DbContextOptions<VeriTierDbContext> option
     public DbSet<FileReview> FileReviews => Set<FileReview>();
 
     public DbSet<FileComparison> FileComparisons => Set<FileComparison>();
+
+    public DbSet<FileClosure> FileClosures => Set<FileClosure>();
+
+    public DbSet<FileErasure> FileErasures => Set<FileErasure>();
 
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 
@@ -230,6 +237,26 @@ public sealed class VeriTierDbContext(DbContextOptions<VeriTierDbContext> option
                 hit.Property(item => item.SortedText).HasPrecision(5, 4);
                 hit.Property(item => item.TokenAlignment).HasPrecision(5, 4);
             });
+        });
+
+        modelBuilder.Entity<FileClosure>(closure =>
+        {
+            closure.ToTable("file_closures");
+            closure.Property(item => item.Id).ValueGeneratedNever();
+            closure.HasOne<CustomerFile>().WithMany().HasForeignKey(item => item.CustomerFileId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // A relationship ends once.
+            closure.HasIndex(item => item.CustomerFileId).IsUnique().HasDatabaseName(ClosureFileIndex);
+        });
+
+        modelBuilder.Entity<FileErasure>(erasure =>
+        {
+            erasure.ToTable("file_erasures");
+            // One for each file, and it stays.
+            erasure.HasKey(item => item.CustomerFileId);
+            erasure.HasOne<CustomerFile>().WithMany().HasForeignKey(item => item.CustomerFileId)
+                .OnDelete(DeleteBehavior.Restrict);
+            erasure.PrimitiveCollection(item => item.CaseIds);
         });
 
         modelBuilder.Entity<AuditEntry>(entry =>

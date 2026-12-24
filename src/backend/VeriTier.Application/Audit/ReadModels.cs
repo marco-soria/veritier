@@ -114,7 +114,7 @@ public sealed class AuditCheckReport
     public required AuditHeadItem? Head { get; init; }
 }
 
-public sealed record AuditCounts(int Entries, int Files, int Assessments, int Cases, int Decisions, int Reviews, int Comparisons);
+public sealed record AuditCounts(int Entries, int Files, int Assessments, int Cases, int Decisions, int Reviews, int Comparisons, int Closures, int Erasures);
 
 public sealed record AuditGroupItem(string Group, int Failures, int NotChecked);
 

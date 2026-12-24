@@ -3,11 +3,13 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Logging.Console;
 using Microsoft.Extensions.Options;
+using Npgsql;
 using OpenTelemetry;
 using OpenTelemetry.Trace;
 using VeriTier.Adapters.Persistence;
@@ -473,6 +475,61 @@ public sealed class PrivacyTests(PostgresFixture postgres)
         Assert.Contains(output.Entries, entry => entry.Contains("unreadable_value", StringComparison.Ordinal));
         Assert.Contains(output.Entries, entry => entry.StartsWith("trace:", StringComparison.Ordinal));
         Assert.Empty(output.Leaks(["Quiladran", "Wexustra", "QX", "1990-02-03", "ZZ000001"]));
+    }
+
+    /// <summary>Closed, erased, refused because of a value in the wrong column, and a cleanup that PostgreSQL does not allow.</summary>
+    [Fact]
+    public async Task Retention_ErasedRefusedAndNotCleaned_LeavesNoValueInLogsTracesOrAnswers()
+    {
+        var database = await postgres.CreateDatabaseAsync();
+        using var output = new CapturedOutput();
+        await using (var world = new RetentionWorld(database, Capture))
+        {
+            await world.PublishAsync("first");
+            var file = await world.ApprovedWithHitAsync("QK73194628");
+            Keep(await RetentionWorld.CloseAsync(world.Analyst, file, 3, "Quiladran", 400));
+            await RetentionWorld.CloseAsync(world.Analyst, file, 3);
+            Keep(await RetentionWorld.CloseAsync(world.Analyst, file, 4, expected: 409));
+            var changed = await world.CreateAsync("Quiladran", "Wexustra");
+            await Database.ExecuteAsync(database, $"""
+                UPDATE customer_files SET occupation = 'Quiladran' WHERE id = '{changed}'
+                """);
+            world.Clock.Advance(TimeSpan.FromDays(31));
+            Keep(await RetentionWorld.PostAsync(world.Admin, "/api/v1/retention/erasures", new { after = "Quiladran" }, 400));
+            Keep(await RetentionWorld.PostAsync(world.Admin, $"/api/v1/customer-files/{changed}/erasure", new { version = 1 }, 409));
+            var run = await RetentionWorld.PostAsync(world.Admin, "/api/v1/retention/erasures", new { });
+            Assert.Equal((1, 1), ((int)run["erased"]!, run["refused"]!.AsArray().Count));
+            Keep(run);
+            Keep(await AuditScene.SendAsync(world.Admin, HttpMethod.Get, "/api/v1/retention", null, 200));
+            Keep(await world.FileAsync(file));
+            Keep(await world.GetAsync($"{RetentionWorld.Files}/{file}/timeline"));
+        }
+
+        // As if the last cleanup had not finished. The role is not the owner of the tables.
+        var role = $"app_{Guid.NewGuid():N}";
+        await Database.ExecuteAsync(database, $"""
+            UPDATE file_erasures SET erased_at = now() + interval '1 day';
+            CREATE ROLE {role} LOGIN PASSWORD 'synthetic'; GRANT ALL ON SCHEMA public TO {role};
+            GRANT ALL ON ALL TABLES IN SCHEMA public TO {role}; REVOKE MAINTAIN ON ALL TABLES IN SCHEMA public FROM {role}
+            """);
+        var limited = new NpgsqlConnectionStringBuilder(database) { Username = role, Password = "synthetic" }.ConnectionString;
+        await using (var world = new RetentionWorld(limited, Capture))
+        {
+            var run = await RetentionWorld.PostAsync(world.Admin, "/api/v1/retention/erasures", new { });
+            Assert.True((bool)run["isCleanupPending"]!);
+        }
+
+        Assert.Contains(output.Entries, entry => entry.Contains("The cleanup after an erasure did not finish (", StringComparison.Ordinal));
+        Assert.Contains(output.Entries, entry => entry.StartsWith("trace:", StringComparison.Ordinal));
+        Assert.Empty(output.Leaks(["Quiladran", "Wexustra", "QK73194628", "1990-02-03", "E-7731"]));
+
+        void Capture(IServiceCollection services)
+        {
+            services.AddSingleton<ILoggerProvider>(provider => output.Attach(provider));
+            services.ConfigureOpenTelemetryTracerProvider(tracing => tracing.AddProcessor(new TraceCapture(output)));
+        }
+
+        void Keep(JsonObject answer) => output.Entries.Enqueue($"response:{answer.ToJsonString()}");
     }
 
     [Fact]

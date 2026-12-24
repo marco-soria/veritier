@@ -10,6 +10,8 @@ public enum AuditCheckGroup
     Decisions,
     Reviews,
     Comparisons,
+    Closures,
+    Erasures,
     FileStates,
     Preparers,
     FourEyes,
@@ -66,9 +68,22 @@ public static class AuditFailureCodes
     public const string ComparisonUnmatched = "comparison_unmatched";
     public const string ComparerDiffers = "comparer_differs";
 
+    public const string ClosureChanged = "closure_changed";
+    public const string ClosureUnmatched = "closure_unmatched";
+    public const string CloserDiffers = "closer_differs";
+
+    public const string ErasureChanged = "erasure_changed";
+    public const string ErasureUnmatched = "erasure_unmatched";
+    public const string EraserDiffers = "eraser_differs";
+    public const string ErasureCountsDiffer = "erasure_counts_differ";
+    public const string ErasedRowsLeft = "erased_rows_left";
+    public const string ErasedValuesLeft = "erased_values_left";
+    public const string ErasureMissing = "erasure_missing";
+
     public const string FileMissing = "file_missing";
     public const string FileStateDiffers = "file_state_differs";
     public const string NextReviewDiffers = "next_review_differs";
+    public const string UpdateTimeDiffers = "update_time_differs";
 
     public const string PreparersDiffer = "preparers_differ";
     public const string SubmissionDiffers = "submission_differs";
@@ -105,6 +120,8 @@ public enum AuditedRow
     Decision,
     Review,
     Comparison,
+    Closure,
+    Erasure,
     ScreeningList,
 }
 
@@ -133,9 +150,19 @@ public sealed class AuditSnapshot
 
     public required IReadOnlyList<AuditedComparison> Comparisons { get; init; }
 
+    public required IReadOnlyList<AuditedClosure> Closures { get; init; }
+
+    public required IReadOnlyList<AuditedErasure> Erasures { get; init; }
+
+    /// <summary>Of each screening run of a file that has the record of an erasure. The runs of the others are in their assessments.</summary>
+    public required IReadOnlyList<Guid> ErasedFilesWithRuns { get; init; }
+
     public required IReadOnlySet<Guid> ListIds { get; init; }
 
     public required IReadOnlyList<UnreadableRow> Unreadable { get; init; }
+
+    /// <summary>Only the rows of one file and the entries about it and its cases, so an entry does not follow the one before it.</summary>
+    public bool IsOfOneFile { get; init; }
 }
 
 /// <summary>The last entry at some moment. Kept outside the system, it proves later that the entry is still in place.</summary>

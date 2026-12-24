@@ -9,6 +9,9 @@ public interface IAuditSnapshotSource
     /// for <see cref="CheckAuditTrail"/> alone, and no personal value of a file. An unreadable value does not make it fail.
     /// </summary>
     Task<AuditSnapshot> ReadAsync(CancellationToken cancellationToken);
+
+    /// <summary>Only the rows of this file, and the entries about it and its cases (ADR-0022).</summary>
+    Task<AuditSnapshot> ReadFileAsync(Guid customerFileId, CancellationToken cancellationToken);
 }
 
 public interface IAuditQueries

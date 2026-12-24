@@ -40,6 +40,8 @@ internal sealed class AuditQueries(VeriTierDbContext database) : IAuditQueries
             .Where(item => item.CustomerFileId == customerFileId)
             .Select(item => item.Id)
             .ToListAsync(cancellationToken);
+        // Of an erased file they are only in its record.
+        ids.AddRange((await database.FileErasures.AsNoTracking().SingleOrDefaultAsync(item => item.CustomerFileId == customerFileId, cancellationToken))?.CaseIds ?? []);
         ids.Add(customerFileId);
         return await database.AuditEntries.AsNoTracking()
             .Where(entry => ids.Contains(entry.EntityId) && entry.Sequence > after)

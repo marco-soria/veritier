@@ -76,11 +76,11 @@ internal sealed class UnitOfWork(VeriTierDbContext database) : IUnitOfWork
         {
             return CommitOutcome.DuplicateCase;
         }
-        // EF Core inserts a new preparer, a decision or a review before it updates the file, and the findings before the case. When two
+        // EF Core inserts a new preparer, a decision, a review or a closing before it updates the file, and the findings before the case. When two
         // requests with one version add the same row, the second fails here, before its old version is noticed.
         catch (DbUpdateException exception) when (ViolatedUnique(exception)
             is VeriTierDbContext.PreparersKey or VeriTierDbContext.FindingsKey or VeriTierDbContext.DecisionAssessmentIndex
-                or VeriTierDbContext.ReviewAssessmentIndex)
+                or VeriTierDbContext.ReviewAssessmentIndex or VeriTierDbContext.ClosureFileIndex)
         {
             return CommitOutcome.StaleVersion;
         }

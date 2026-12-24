@@ -55,6 +55,7 @@ app.MapCustomerFileEndpoints();
 app.MapReviewCaseEndpoints();
 app.MapDecisionEndpoints();
 app.MapReviewEndpoints();
+app.MapRetentionEndpoints();
 app.MapAuditEndpoints();
 app.MapScreeningListEndpoints();
 app.MapRiskPolicyEndpoint();

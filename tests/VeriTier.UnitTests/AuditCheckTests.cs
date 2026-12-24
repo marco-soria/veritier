@@ -4,6 +4,7 @@ using VeriTier.Domain.Audit;
 using VeriTier.Domain.Cases;
 using VeriTier.Domain.CustomerFiles;
 using VeriTier.Domain.Decisions;
+using VeriTier.Domain.Retention;
 using VeriTier.Domain.Reviews;
 using VeriTier.Domain.RiskScoring;
 using VeriTier.Domain.Screening;
@@ -29,8 +30,11 @@ public sealed class AuditCheckTests
     private List<CustomerFileDecision> _decisions;
     private List<FileReview> _reviews = [];
     private List<FileComparison> _comparisons = [];
+    private List<FileClosure> _closures = [];
+    private List<FileErasure> _erasures = [];
     private List<AuditedFile> _files;
     private HashSet<Guid> _lists;
+    private bool _isOfOneFile;
 
     public AuditCheckTests()
     {
@@ -153,6 +157,145 @@ public sealed class AuditCheckTests
 
         Change(_files[0], nameof(AuditedFile.NextReviewOn), _decision.NextReviewOn);
         Assert.Equal("FileStates next_review_differs", Codes(Run()));
+    }
+
+    /// <summary>The file was approved, in review or waiting before; whoever closed it is no preparer of it.</summary>
+    [Theory]
+    [InlineData("nothing", "")]
+    [InlineData("nothing, from a review", "")]
+    [InlineData("reason", "Closures closure_changed,Closures closure_unmatched")]
+    [InlineData("time", "Closures closure_changed,Closures closure_unmatched")]
+    [InlineData("removed", "Closures closure_unmatched,FileStates file_state_differs")]
+    [InlineData("entry of somebody else", "Closures closer_differs")]
+    [InlineData("file status", "FileStates file_state_differs")]
+    [InlineData("file time", "FileStates update_time_differs")]
+    [InlineData("unreadable", "StoredValues unreadable_value")]
+    public void Run_OneChangeOfAClosing_GivesItsCodes(string change, string expected)
+    {
+        if (change == "nothing, from a review")
+        {
+            StartReview();
+        }
+
+        CloseFile();
+        switch (change)
+        {
+            case "reason": Change(_closures[0], nameof(FileClosure.Reason), ClosureReason.EndedByUs); break;
+            case "time": Change(_closures[0], nameof(FileClosure.ClosedAt), DecisionScene.Now.AddDays(-9)); break;
+            case "removed": _closures = []; break;
+            case "entry of somebody else":
+                Change(_entries[^1], nameof(StoredAuditEntry.ActorId), _other);
+                Rebuild();
+                break;
+            case "file status": Change(_files[0], nameof(AuditedFile.Status), CustomerFileStatus.Approved); break;
+            case "file time": Change(_files[0], nameof(AuditedFile.UpdatedAt), DecisionScene.Now.AddDays(-9)); break;
+            case "unreadable":
+                _unreadable.Add(new UnreadableRow(AuditedRow.Closure, null, Take(ref _closures).Id, _scene.File.Id, IsLeftOut: true));
+                break;
+        }
+
+        var result = Run();
+
+        Assert.Equal(expected, Codes(result));
+        Assert.Equal(change == "unreadable" ? "Closures 2,FileStates 1" : "", NotChecked(result));
+    }
+
+    /// <summary>A file that was closed after a review and a comparison, and then erased.</summary>
+    [Theory]
+    [InlineData("nothing", "")]
+    [InlineData("record", "Erasures erasure_changed,Erasures erasure_counts_differ,Erasures erasure_unmatched,FourEyes four_eyes_unproven")]
+    [InlineData("day", "Erasures erasure_changed,Erasures erasure_unmatched,FourEyes four_eyes_unproven")]
+    [InlineData("record removed", "Cases case_end_unmatched,Cases case_deleted,Erasures erasure_unmatched,FourEyes four_eyes_unproven")]
+    [InlineData("entry of somebody else", "Erasures eraser_differs")]
+    [InlineData("count that does not fit", "Erasures erasure_counts_differ")]
+    [InlineData("decision left", "Erasures erased_rows_left")]
+    [InlineData("run left", "Erasures erased_rows_left")]
+    [InlineData("value back", "Erasures erased_values_left")]
+    [InlineData("tier back", "Erasures erased_values_left")]
+    [InlineData("status", "FileStates file_state_differs")]
+    [InlineData("time", "FileStates update_time_differs")]
+    [InlineData("entry before it removed", "Chain chain_broken,Erasures erasure_counts_differ")]
+    [InlineData("never recorded", "Chain chain_broken,Chain entry_changed,Assessments assessment_missing,Cases case_end_unmatched,Cases case_deleted,Decisions decision_unmatched,Comparisons comparison_unmatched,Closures closure_unmatched,Erasures erasure_missing,FourEyes four_eyes_unproven")]
+    public void Run_OneChangeOfAnErasure_GivesItsCodes(string change, string expected)
+    {
+        var (run, decision) = (_runs[0], _decisions[0]);
+        CompareFile();
+        CloseFile();
+        EraseFile();
+        switch (change)
+        {
+            case "nothing": break;
+            case "record": Change(_erasures[0], nameof(FileErasure.Decisions), 2); break;
+            case "day": Change(_erasures[0], nameof(FileErasure.StartedOn), new DateOnly(2030, 1, 1)); break;
+            case "record removed": _erasures = []; break;
+            case "entry of somebody else":
+                Change(_entries[^1], nameof(StoredAuditEntry.ActorId), _other);
+                Rebuild();
+                break;
+            case "count that does not fit":
+                // The code wrote it, so the evidence agrees.
+                Change(_erasures[0], nameof(FileErasure.Comparisons), 0);
+                Change(_entries[^1], nameof(StoredAuditEntry.EvidenceHash), ErasureEvidence.ComputeHash(_erasures[0]));
+                Rebuild();
+                break;
+            case "decision left": _decisions = [decision]; break;
+            case "run left": _runs = [run]; break;
+            case "value back": Change(_files[0], nameof(AuditedFile.HasData), true); break;
+            case "tier back": Change(_files[0], nameof(AuditedFile.Tier), DueDiligenceTier.Simplified); break;
+            case "status": Change(_files[0], nameof(AuditedFile.Status), CustomerFileStatus.Closed); break;
+            case "time": Change(_files[0], nameof(AuditedFile.UpdatedAt), DecisionScene.Now); break;
+            case "entry before it removed": _entries.RemoveAt(6); break;
+            case "never recorded":
+                _erasures = [];
+                _entries.RemoveAt(_entries.Count - 1);
+                Change(_entries[^1], nameof(StoredAuditEntry.PreviousHash), new byte[32]);
+                break;
+            default: throw new ArgumentOutOfRangeException(nameof(change));
+        }
+
+        var result = Run();
+
+        Assert.Equal(expected, Codes(result));
+        // Without its assessment the decision that was left cannot be checked.
+        Assert.Equal(change == "decision left" ? "Decisions 1" : change == "never recorded" ? "Assessments 1,FileStates 1,FourEyes 1" : "", NotChecked(result));
+    }
+
+    /// <summary>Its cases are not known then, so nobody says that they were deleted.</summary>
+    [Fact]
+    public void Run_ErasureLeftOut_IsCountedAndBlamesNoOtherRow()
+    {
+        EraseFile();
+        _unreadable.Add(new UnreadableRow(AuditedRow.Erasure, null, Take(ref _erasures).CustomerFileId, _scene.File.Id, IsLeftOut: true));
+
+        var result = Run();
+
+        Assert.Equal("StoredValues unreadable_value", Codes(result));
+        Assert.Equal("Cases 2,Erasures 2,FourEyes 1", NotChecked(result));
+    }
+
+    /// <summary>The person who worked on a case decides on the file, and the rows that said so are gone.</summary>
+    [Fact]
+    public void Run_ErasedFileDecidedByTheOneWhoWorkedOnItsCase_BreaksFourEyes()
+    {
+        CloseFile();
+        EraseFile();
+        Change(_entries[5], nameof(StoredAuditEntry.ActorId), DecisionScene.Starter.UserId);
+        Rebuild();
+
+        Assert.Equal("FourEyes four_eyes_broken", Codes(Run()));
+    }
+
+    /// <summary>The entries of other files are not there, so the links say nothing. A changed entry is still found.</summary>
+    [Fact]
+    public void Run_SnapshotOfOneFile_IgnoresTheLinksOnly()
+    {
+        _entries.RemoveAt(3);
+        Assert.Equal("Chain chain_broken,Cases case_start_differs", Codes(Run()));
+        _isOfOneFile = true;
+        Assert.Equal("Cases case_start_differs", Codes(Run()));
+
+        Change(_entries[0], nameof(StoredAuditEntry.ActorRoles), "Admin");
+        Assert.Equal("Chain entry_changed,Cases case_start_differs", Codes(Run()));
     }
 
     /// <summary>Whoever compared a file is no preparer of it, and it changes nothing that another group looks at.</summary>
@@ -518,6 +661,8 @@ public sealed class AuditCheckTests
 
     private sealed class Source(AuditSnapshot snapshot) : IAuditSnapshotSource
     {
+        public Task<AuditSnapshot> ReadFileAsync(Guid customerFileId, CancellationToken cancellationToken) => throw new NotSupportedException();
+
         public Task<AuditSnapshot> ReadAsync(CancellationToken cancellationToken) => Task.FromResult(snapshot);
     }
 
@@ -532,8 +677,12 @@ public sealed class AuditCheckTests
         Decisions = [.. _decisions.Select(AuditedDecision.From)],
         Reviews = [.. _reviews.Select(AuditedReview.From)],
         Comparisons = [.. _comparisons.Select(AuditedComparison.From)],
+        Closures = [.. _closures.Select(AuditedClosure.From)],
+        Erasures = [.. _erasures.Select(AuditedErasure.From)],
+        ErasedFilesWithRuns = [.. _runs.Select(run => run.CustomerFileId).Where(file => _erasures.Any(item => item.CustomerFileId == file))],
         ListIds = _lists,
         Unreadable = _unreadable,
+        IsOfOneFile = _isOfOneFile,
     };
 
     /// <summary>Entry 7 compares the approved file. The list has nobody like the customer.</summary>
@@ -547,6 +696,37 @@ public sealed class AuditCheckTests
         _comparisons = [comparison];
         _lists.Add(list.Id);
         Append(DecisionScene.Analyst, AuditAction.ApprovedFileScreened, _scene.File.Id, "Approved", "Approved", ComparisonEvidence.ComputeHash(comparison));
+    }
+
+    private void CloseFile()
+    {
+        var before = _scene.File.Status.ToString();
+        var closure = FileClosure.Close(
+            Guid.NewGuid(), _scene.File, _scene.File.Version, ClosureReason.CustomerRequest, DecisionScene.Analyst, DecisionScene.Now).Value;
+        _closures = [closure];
+        Append(DecisionScene.Analyst, AuditAction.CustomerFileClosed, _scene.File.Id, before, "Closed", ClosureEvidence.ComputeHash(closure));
+        _files = [FileRow()];
+    }
+
+    /// <summary>Eight days later, by an admin.</summary>
+    private void EraseFile()
+    {
+        var admin = DecisionScene.User(0xad, Role.Admin);
+        var file = _scene.File;
+        var before = file.Status.ToString();
+        var now = DecisionScene.Now.AddDays(8);
+        if (file.Status != CustomerFileStatus.Closed)
+        {
+            CloseFile();
+            before = file.Status.ToString();
+        }
+
+        var rows = new ErasedRows(_assessments.Count, [.. _cases.Select(item => item.Id)], _decisions.Count, _reviews.Count, _comparisons.Count);
+        var erasure = FileErasure.Erase(file, rows, onRequest: false, admin, now).Value;
+        _erasures = [erasure];
+        (_runs, _assessments, _cases, _decisions, _reviews, _comparisons, _closures) = ([], [], [], [], [], [], []);
+        Append(admin, AuditAction.CustomerFileErased, file.Id, before, "Erased", ErasureEvidence.ComputeHash(erasure), now);
+        _files = [FileRow()];
     }
 
     private void StartReview() => StartReviewBy(DecisionScene.Analyst);
@@ -580,6 +760,8 @@ public sealed class AuditCheckTests
         Status = file.Status,
         Tier = file.Tier,
         Points = file.Points,
+        HasData = file.HasData,
+        UpdatedAt = file.UpdatedAt,
         SubmittedBy = file.SubmittedBy,
         SubmittedAt = file.SubmittedAt,
         NextReviewOn = file.NextReviewOn,
@@ -595,6 +777,8 @@ public sealed class AuditCheckTests
             Status = file.Status,
             Tier = file.Tier,
             Points = file.Points,
+            HasData = file.Status != CustomerFileStatus.Erased,
+            UpdatedAt = file.UpdatedAt,
             SubmittedBy = file.SubmittedBy,
             SubmittedAt = file.SubmittedAt,
             NextReviewOn = file.NextReviewOn,
@@ -602,14 +786,15 @@ public sealed class AuditCheckTests
         };
     }
 
-    private void Append(Actor actor, AuditAction action, Guid entity, string? before, string? after, byte[]? evidence = null)
+    private void Append(Actor actor, AuditAction action, Guid entity, string? before, string? after, byte[]? evidence = null, DateTimeOffset? time = null)
     {
         var type = action is AuditAction.ScreeningListPublished ? nameof(ScreeningListVersion)
             : action is AuditAction.ReviewCaseOpened or AuditAction.ReviewCaseStarted or AuditAction.ReviewCaseFinished ? nameof(ReviewCase)
             : nameof(CustomerFile);
         var link = _entries.Count == 0 ? null : new AuditLink(_entries[^1].Sequence, _entries[^1].Hash);
-        var entry = AuditEntry.Append(link, new AuditFact(DecisionScene.Now, actor, action, type, entity, before, after, EvidenceHash: evidence));
+        var entry = AuditEntry.Append(link, new AuditFact(time ?? DecisionScene.Now, actor, action, type, entity, before, after, EvidenceHash: evidence));
         _entries.Add(Stored(entry.Sequence, entry.ActorId, entry.Action.ToString(), type, entity, before, after, evidence, entry.PreviousHash, entry.Hash));
+        Change(_entries[^1], nameof(StoredAuditEntry.Time), entry.Time);
     }
 
     private void AppendText(string action, Guid entity, string after)
@@ -652,7 +837,8 @@ public sealed class AuditCheckTests
         };
 
     private static string RolesOf(Guid actor) =>
-        actor == DecisionScene.Reviewer.UserId || actor == DecisionScene.Finisher.UserId ? "Reviewer" : "Analyst";
+        actor == DecisionScene.Reviewer.UserId || actor == DecisionScene.Finisher.UserId ? "Reviewer"
+            : actor == new Guid("00000000-0000-4000-8000-0000000000ad") ? "Admin" : "Analyst";
 
     private static T Take<T>(ref List<T> rows)
     {

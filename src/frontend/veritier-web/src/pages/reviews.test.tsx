@@ -215,7 +215,7 @@ describe('starting a review', () => {
       problem(409, 'stale_version'),
     );
     expect(await screen.findByText(words)).toBeVisible();
-    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Reason for a review before its date')).not.toBeInTheDocument();
 
     await start();
     expect(confirmation()).toHaveTextContent('Reason: the review is due.');
@@ -292,7 +292,7 @@ describe('an approved file and the lists after its approval', () => {
     expect(rows[0]).toHaveTextContent(/PEP-0081.*score.*New entry: it was not on the list of the approval\./);
     expect(rows[1]).toHaveTextContent(/SAN-0019.*Changed entry: it is not as it was on the list of the approval\./);
     expect(screen.getByText(/there are new hits since the approval, so the file needs a review\./)).toBeVisible();
-    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Reason for a review before its date')).not.toBeInTheDocument();
     await start();
     expect(confirmation()).toHaveTextContent('Reason: there is a new screening list.');
   });

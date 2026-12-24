@@ -8,13 +8,16 @@ interface EntryProps {
   entry: AuditEntry;
   /** In the whole trail: the place of the entry, and what it is about. */
   isFull?: boolean;
+  /** False for an erased file: the pages of its cases are gone. */
+  hasCases?: boolean;
 }
 
-export function Entry({ entry, isFull = false }: EntryProps) {
+export function Entry({ entry, isFull = false, hasCases = true }: EntryProps) {
   const { sequence, time, action, listVersion, policyVersion, subject, subjectId, hash } = entry;
   const status = newStatus(entry);
   // The page of the file is already open.
-  const link = isFull || subject !== 'CustomerFile' ? linkTo(subject, subjectId) : null;
+  const hasPage = isFull || (subject !== 'CustomerFile' && (hasCases || subject !== 'ReviewCase'));
+  const link = hasPage ? linkTo(subject, subjectId) : null;
   return (
     <li className="grid gap-x-4 gap-y-1 py-3 sm:grid-cols-[3fr_2fr]">
       <span className="min-w-0">

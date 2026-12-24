@@ -12,7 +12,7 @@ internal static class DecisionEndpoints
     public static void MapDecisionEndpoints(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapGet(Path, async (
-                string? state, string? tier, string? ending, string? order, Guid? after,
+                string? state, string? tier, string? ending, string? order, string? after,
                 HttpContext context, ListDecisionFiles list, CancellationToken cancellationToken) =>
             Answer(await list.ExecuteAsync(
                 TokenClaims.ToActor(context.User),

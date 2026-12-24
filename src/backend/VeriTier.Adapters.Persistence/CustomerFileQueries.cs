@@ -30,6 +30,10 @@ internal sealed class CustomerFileQueries(VeriTierDbContext database) : ICustome
             NextReviewOn = file.NextReviewOn,
             CreatedAt = file.CreatedAt,
             UpdatedAt = file.UpdatedAt,
+            Closing = database.FileClosures.Where(item => item.CustomerFileId == file.Id)
+                .Select(item => new ClosingItem(item.Reason.ToString(), item.ClosedAt)).FirstOrDefault(),
+            Erasure = database.FileErasures.Where(item => item.CustomerFileId == file.Id)
+                .Select(item => new ErasureItem(item.Basis.ToString(), item.ErasedAt)).FirstOrDefault(),
         }).SingleOrDefaultAsync(cancellationToken);
 
     public async Task<IReadOnlyList<CustomerFileListItem>> ListAsync(

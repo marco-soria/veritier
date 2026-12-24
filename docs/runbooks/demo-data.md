@@ -2,7 +2,8 @@
 
 Creates 200 invented customers in production, through the use cases of the api (ADR-0015). The owner runs it.
 
-**It cannot be undone.** Nothing can be deleted yet.
+**It cannot be undone in one step.** The data of a demo customer can be erased like that of any other, file by file or after its period
+([retention.md](retention.md)). The empty files and the audit entries stay.
 
 ## Before
 1. The deploy of the release with this command ended with `RESULT: PASS (8/8)`.
@@ -88,6 +89,11 @@ New files are screened with the active version. Measured on 2026-12-24:
 ## After
 1. In the browser, filter the Enhanced files and open one, as an analyst and as a guest.
 2. Repeat the restore drill with `DB=veritier` (`restore-drill.md` in `marcosoria-infra`). Now it compares real rows.
+
+## After an erasure
+- **A second run creates an erased demo customer again,** because the document is free. It is a new file with a new id.
+- A closed demo customer is skipped until the file is erased.
+- The 20 drafts are due 30 days after they were seeded, unless somebody changed them.
 
 ## When it does not end with 0
 | What it says | What to do |

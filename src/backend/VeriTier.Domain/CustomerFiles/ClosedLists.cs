@@ -14,10 +14,10 @@ public enum CustomerFileStatus
     /// <summary>An approved file that somebody checks again. It can be edited and submitted like one that was sent back.</summary>
     InReview,
 
-    /// <summary>The relationship ended. Final. This release does not write it.</summary>
+    /// <summary>The relationship ended. Final: only the erasure follows (ADR-0022).</summary>
     Closed,
 
-    /// <summary>The personal and declared data is gone. Final. This release does not write it.</summary>
+    /// <summary>The personal and declared data is gone, and every row that described the person. Final (ADR-0022).</summary>
     Erased,
 }
 

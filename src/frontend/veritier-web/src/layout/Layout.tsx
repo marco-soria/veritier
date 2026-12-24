@@ -1,5 +1,5 @@
 import { Link, NavLink, Outlet } from 'react-router';
-import { canReadAudit, MyAccessProvider, useKnownAccess } from '../access/MyAccess.tsx';
+import { canReadAudit, canRunRetention, MyAccessProvider, useKnownAccess } from '../access/MyAccess.tsx';
 import { useAuthSession } from '../auth/AuthSession.ts';
 import { Button } from '../components/ui/Button.tsx';
 import { Monogram } from './Monogram.tsx';
@@ -41,7 +41,7 @@ export function Layout() {
             <NavLink to="/screening-lists" className={navLinkClass}>
               Screening lists
             </NavLink>
-            <AuditLink />
+            <AdminLinks />
             <NavLink to="/access" className={navLinkClass}>
               Your access
             </NavLink>
@@ -67,14 +67,22 @@ export function Layout() {
   );
 }
 
-function AuditLink() {
+function AdminLinks() {
   const access = useKnownAccess();
   return (
-    access &&
-    canReadAudit(access) && (
-      <NavLink to="/audit" className={navLinkClass}>
-        Audit
-      </NavLink>
+    access && (
+      <>
+        {canRunRetention(access) && (
+          <NavLink to="/retention" className={navLinkClass}>
+            Retention
+          </NavLink>
+        )}
+        {canReadAudit(access) && (
+          <NavLink to="/audit" className={navLinkClass}>
+            Audit
+          </NavLink>
+        )}
+      </>
     )
   );
 }

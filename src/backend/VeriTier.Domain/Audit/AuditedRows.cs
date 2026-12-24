@@ -1,6 +1,7 @@
 using VeriTier.Domain.Cases;
 using VeriTier.Domain.CustomerFiles;
 using VeriTier.Domain.Decisions;
+using VeriTier.Domain.Retention;
 using VeriTier.Domain.Reviews;
 using VeriTier.Domain.RiskScoring;
 using VeriTier.Domain.Screening;
@@ -70,6 +71,12 @@ public sealed class AuditedFile
     public required DueDiligenceTier? Tier { get; init; }
 
     public required int? Points { get; init; }
+
+    /// <summary>There is a personal or declared value.</summary>
+    public required bool HasData { get; init; }
+
+    /// <summary>The period until the erasure runs from it.</summary>
+    public required DateTimeOffset UpdatedAt { get; init; }
 
     public required Guid? SubmittedBy { get; init; }
 
@@ -212,6 +219,67 @@ public sealed class AuditedReview
             StartedBy = review.StartedBy,
             StartedAt = review.StartedAt,
             Evidence = Digest.From(ReviewEvidence.ComputeHash(review)),
+        };
+    }
+}
+
+public sealed class AuditedClosure
+{
+    public required Guid CustomerFileId { get; init; }
+
+    public required Guid ClosedBy { get; init; }
+
+    public required DateTimeOffset ClosedAt { get; init; }
+
+    public required Digest Evidence { get; init; }
+
+    public static AuditedClosure From(FileClosure closure)
+    {
+        ArgumentNullException.ThrowIfNull(closure);
+        return new AuditedClosure
+        {
+            CustomerFileId = closure.CustomerFileId,
+            ClosedBy = closure.ClosedBy,
+            ClosedAt = closure.ClosedAt,
+            Evidence = Digest.From(ClosureEvidence.ComputeHash(closure)),
+        };
+    }
+}
+
+public sealed class AuditedErasure
+{
+    public required Guid CustomerFileId { get; init; }
+
+    public required Guid ErasedBy { get; init; }
+
+    public required DateTimeOffset ErasedAt { get; init; }
+
+    public required int Assessments { get; init; }
+
+    public required int Decisions { get; init; }
+
+    public required int Reviews { get; init; }
+
+    public required int Comparisons { get; init; }
+
+    public required IReadOnlyList<Guid> CaseIds { get; init; }
+
+    public required Digest Evidence { get; init; }
+
+    public static AuditedErasure From(FileErasure erasure)
+    {
+        ArgumentNullException.ThrowIfNull(erasure);
+        return new AuditedErasure
+        {
+            CustomerFileId = erasure.CustomerFileId,
+            ErasedBy = erasure.ErasedBy,
+            ErasedAt = erasure.ErasedAt,
+            Assessments = erasure.Assessments,
+            Decisions = erasure.Decisions,
+            Reviews = erasure.Reviews,
+            Comparisons = erasure.Comparisons,
+            CaseIds = [.. erasure.CaseIds],
+            Evidence = Digest.From(ErasureEvidence.ComputeHash(erasure)),
         };
     }
 }

@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 
 namespace VeriTier.ArchitectureTests;
@@ -91,6 +92,22 @@ public sealed class DependencyRulesTests
             || AllReferences(name).Any(reference => reference.StartsWith("Microsoft.AspNetCore", StringComparison.Ordinal));
 
         Assert.Equal(name == Api, uses);
+    }
+
+    /// <summary>Audit entries have no way out, and everything else only this one (ADR-0022). Every way of EF Core and of SQL to delete a row.</summary>
+    [Fact]
+    public void RowsAreDeleted_OnlyByTheErasure()
+    {
+        var deletes = new Regex(
+            @"\.Remove(Range)?\(\s*(await|database)|(database|context|Set<\w+>\(\)|database\.\w+)\.Remove(Range)?\(|ExecuteDelete|EntityState\.Deleted|DELETE\s+FROM|\bTRUNCATE\s+(?!(ON|fires)\b)|DeleteData",
+            RegexOptions.IgnoreCase);
+        var separator = Path.DirectorySeparatorChar;
+        var files = Directory.GetFiles(BackendPath(), "*.cs", SearchOption.AllDirectories)
+            .Where(file => !file.Contains($"{separator}obj{separator}", StringComparison.Ordinal))
+            .Where(file => deletes.IsMatch(File.ReadAllText(file)))
+            .Select(Path.GetFileName);
+
+        Assert.Equal(["ErasureRepository.cs"], files);
     }
 
     private static IEnumerable<string> AllReferences(string name) =>

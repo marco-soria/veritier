@@ -116,6 +116,8 @@ export const customerFile = {
   sourceOfFunds: 'Pension',
   isPoliticallyExposed: false,
   nextReviewOn: null as string | null,
+  erasableOn: null as string | null,
+  closing: null as { reason: string; closedAt: string } | null,
   tier: null,
   points: null,
   createdAt: '2026-12-20T10:00:00+00:00',
@@ -128,6 +130,7 @@ export const erasedFile = {
   id: fileId,
   status: 'Erased',
   version: 7,
+  erasure: { basis: 'ClosedPeriodOver', erasedAt: '2027-01-02T12:00:00+00:00' },
   createdAt: customerFile.createdAt,
   updatedAt: customerFile.updatedAt,
 };
@@ -382,7 +385,17 @@ export const auditGroups = [
 
 export const auditReport = {
   ranAt: '2026-12-23T12:00:00+00:00',
-  counts: { entries: 15, files: 2, assessments: 3, cases: 2, decisions: 1, reviews: 1, comparisons: 4 },
+  counts: {
+    entries: 15,
+    files: 2,
+    assessments: 3,
+    cases: 2,
+    decisions: 1,
+    reviews: 1,
+    comparisons: 4,
+    closures: 1,
+    erasures: 0,
+  },
   groups: auditGroups,
   failureCount: 0,
   failures: [] as object[],

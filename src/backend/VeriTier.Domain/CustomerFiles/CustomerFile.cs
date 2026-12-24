@@ -1,4 +1,5 @@
 using VeriTier.Domain.Decisions;
+using VeriTier.Domain.Retention;
 using VeriTier.Domain.Reviews;
 using VeriTier.Domain.RiskScoring;
 
@@ -22,7 +23,7 @@ public sealed class CustomerFile
 
     public CustomerFileStatus Status { get; private set; }
 
-    /// <summary>Goes up by one with every edit, submission, decision and start of a review. Each names the version its author saw.</summary>
+    /// <summary>Goes up by one with every edit, submission, decision, start of a review, closing and erasure. Each names the version its author saw.</summary>
     public int Version { get; private set; }
 
     /// <exception cref="InvalidOperationException">The file was erased. The same goes for the other two parts.</exception>
@@ -147,6 +148,27 @@ public sealed class CustomerFile
         Version++;
         UpdatedAt = review.StartedAt;
         RecordPreparer(actor);
+    }
+
+    /// <summary>Only <see cref="FileClosure.Close"/> calls it, after the rule. It prepares nothing, so it makes no preparer.</summary>
+    internal void Close(FileClosure closure)
+    {
+        Status = CustomerFileStatus.Closed;
+        Version++;
+        UpdatedAt = closure.ClosedAt;
+    }
+
+    /// <summary>
+    /// Only <see cref="FileErasure.Erase"/> calls it, after the rule. The preparers and who submitted stay: the audit check compares
+    /// them, and they are not the customer.
+    /// </summary>
+    internal void Erase(FileErasure erasure)
+    {
+        (_person, _document, _risk) = (null, null, null);
+        (Tier, Points, NextReviewOn) = (null, null, null);
+        Status = CustomerFileStatus.Erased;
+        Version++;
+        UpdatedAt = erasure.ErasedAt;
     }
 
     private static InvalidOperationException Erased() => new("The customer file has no data: it was erased.");

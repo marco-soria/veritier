@@ -1,7 +1,7 @@
 #!/usr/bin/env pwsh
 # End-to-end tests with development sign-in: a throwaway PostgreSQL container, the api in Development and the Vite server
 # on free ports, then Playwright; then the seed command and the tests of the seeded database; then the tests that publish
-# a second list, with a database, an api and a Vite server of their own. Runs the same way on Windows and in CI, and always
+# a second list, and those of "Retention", each with a database, an api and a Vite server of their own. Runs the same way on Windows and in CI, and always
 # stops what it started.
 # It does not use the AppHost, so the owner's Entra secrets play no part.
 # First run on a machine: `pnpm install` and `pnpm exec playwright install chromium` in src/frontend/veritier-web.
@@ -119,12 +119,29 @@ try {
         Start-App 'screening' 'veritier_screening' | Out-Null
         pnpm run e2e --project=screening @workerOption
         if ($LASTEXITCODE -ne 0) { throw 'The end-to-end tests of the second list failed.' }
+
+        # Files that are due. The api has the real clock, so an integration test with its own clock writes them.
+        Stop-Started
+        docker exec $container createdb --host 127.0.0.1 --username postgres veritier_retention
+        if ($LASTEXITCODE -ne 0) { throw 'The database of the retention was not created.' }
+        $settings = Start-App 'retention' 'veritier_retention'
+        $env:VERITIER_E2E_DATABASE = $settings.ConnectionStrings__veritier
+        Push-Location $root
+        try {
+            dotnet test --project tests/VeriTier.Api.IntegrationTests --explicit only `
+                --filter-class VeriTier.Api.IntegrationTests.PastFiles
+            if ($LASTEXITCODE -ne 0) { throw 'The files of the past were not written.' }
+        }
+        finally { Pop-Location }
+        pnpm run e2e --project=retention @workerOption
+        if ($LASTEXITCODE -ne 0) { throw 'The end-to-end tests of the retention failed.' }
     }
     finally { Pop-Location }
     $passed = $true
 }
 finally {
     $env:E2E_BASE_URL = $null
+    $env:VERITIER_E2E_DATABASE = $null
     Stop-Started
     docker rm --force --volumes $container 2>$null | Out-Null
     if (-not $passed) {

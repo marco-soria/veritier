@@ -1,13 +1,14 @@
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using VeriTier.Adapters.Persistence;
 using VeriTier.Domain.CustomerFiles;
 
 namespace VeriTier.Api.IntegrationTests;
 
-/// <summary>What this release does with a file that a later one closed or erased (VT-D-084). It writes neither, so SQL does.</summary>
+/// <summary>What every read and every command does with a file that was closed or erased (ADR-0022).</summary>
 public sealed class ErasedFileTests(AuditScene scene) : IClassFixture<AuditScene>
 {
     private const string Data =
@@ -43,7 +44,7 @@ public sealed class ErasedFileTests(AuditScene scene) : IClassFixture<AuditScene
 
         await AssertInNoQueueAsync(client);
         Assert.Equal(2, (await GetAsync(client, $"{FilePath}/decisions"))["items"]!.AsArray().Count);
-        Assert.Equal(12, (await GetAsync(client, $"{FilePath}/timeline"))["items"]!.AsArray().Count);
+        Assert.Equal(13, (await GetAsync(client, $"{FilePath}/timeline"))["items"]!.AsArray().Count);
         await GetAsync(client, $"{FilePath}/assessment");
         await GetAsync(client, $"{FilePath}/case");
     }
@@ -75,8 +76,8 @@ public sealed class ErasedFileTests(AuditScene scene) : IClassFixture<AuditScene
 
         await AssertInNoQueueAsync(client);
         Assert.Empty((await GetAsync(client, $"{FilePath}/decisions"))["items"]!.AsArray());
-        // The entries of its cases come back with the record that a later release writes.
-        Assert.Equal(6, (await GetAsync(client, $"{FilePath}/timeline"))["items"]!.AsArray().Count);
+        // Also the entries of its cases, whose ids are in the record of the erasure.
+        Assert.Equal(14, (await GetAsync(client, $"{FilePath}/timeline"))["items"]!.AsArray().Count);
     }
 
     [Theory]
@@ -88,14 +89,18 @@ public sealed class ErasedFileTests(AuditScene scene) : IClassFixture<AuditScene
         await using var factory = new ApiFactory(database);
         using var client = Client(factory);
         var before = await GetAsync(client, FilePath);
+        var version = (int)before["version"]!;
+        var entries = await Database.ScalarAsync<long>(database, "SELECT count(*) FROM audit_entries");
 
         foreach (var (method, path, body, code) in new (HttpMethod, string, object, string)[]
         {
-            (HttpMethod.Put, FilePath, AuditScene.Body(null, version: 6), "not_a_draft"),
-            (HttpMethod.Put, FilePath, AuditScene.Body("ZZ000001", version: 6), "not_a_draft"),
-            (HttpMethod.Post, $"{FilePath}/submission", new { version = 6 }, "not_a_draft"),
-            (HttpMethod.Post, $"{FilePath}/decisions", new { version = 6, kind = "Approve" }, "not_submitted"),
-            (HttpMethod.Post, $"{FilePath}/reviews", new { version = 6, reason = "RequestedEarly" }, "not_approved"),
+            (HttpMethod.Put, FilePath, AuditScene.Body(null, version), "not_a_draft"),
+            (HttpMethod.Put, FilePath, AuditScene.Body("ZZ000001", version), "not_a_draft"),
+            (HttpMethod.Post, $"{FilePath}/submission", new { version }, "not_a_draft"),
+            (HttpMethod.Post, $"{FilePath}/decisions", new { version, kind = "Approve" }, "not_submitted"),
+            (HttpMethod.Post, $"{FilePath}/reviews", new { version, reason = "RequestedEarly" }, "not_approved"),
+            (HttpMethod.Post, $"{FilePath}/closure", new { version, reason = "NoAnswer" }, "not_closable"),
+            (HttpMethod.Post, $"{FilePath}/erasure", new { version }, "not_erasable"),
         })
         {
             Assert.Equal(code, (string?)(await AuditScene.SendAsync(client, method, path, body, 409))["code"]);
@@ -106,12 +111,12 @@ public sealed class ErasedFileTests(AuditScene scene) : IClassFixture<AuditScene
         var compared = await AuditScene.SendAsync(client, HttpMethod.Post, "/api/v1/reviews/screening", new { listNumber = 1 }, 200);
         Assert.Equal((0, 0), ((int)compared["compared"]!, (int)compared["left"]!));
         Assert.True(JsonNode.DeepEquals(before, await GetAsync(client, FilePath)));
-        Assert.Equal(15, await Database.ScalarAsync<long>(database, "SELECT count(*) FROM audit_entries"));
+        Assert.Equal(entries, await Database.ScalarAsync<long>(database, "SELECT count(*) FROM audit_entries"));
 
-        // Another file, and the check, which reports a state that nothing explains yet and does not fail.
+        // Another file, and the check.
         var other = (string?)(await AuditScene.SendAsync(client, HttpMethod.Post, AuditScene.Files, SyntheticFile.Body("ZZ000003"), 201))["id"];
         await AuditScene.SendAsync(client, HttpMethod.Post, $"{AuditScene.Files}/{other}/submission", new { version = 1 }, 200);
-        await AuditScene.SendAsync(client, HttpMethod.Post, "/api/v1/audit/check", null, 200);
+        Assert.Empty(await AuditCheck.RunAsync(factory.Services));
         var duplicate = await AuditScene.SendAsync(
             client, HttpMethod.Post, AuditScene.Files, SyntheticFile.Body("ZZ000001"), state == "Closed" ? 409 : 201);
         Assert.Equal(state == "Closed" ? "duplicate_document" : null, (string?)duplicate["code"]);
@@ -157,22 +162,23 @@ public sealed class ErasedFileTests(AuditScene scene) : IClassFixture<AuditScene
     private async Task<string> ClosedAsync()
     {
         var database = await scene.CopyAsync();
-        await scene.TamperAsync(database, "UPDATE customer_files SET status = 'Closed' WHERE id = {twice}");
+        await using var factory = new ApiFactory(database);
+        using var worker = AuditScene.Client(factory, AuditScene.Worker, "Analyst");
+        await AuditScene.SendAsync(worker, HttpMethod.Post, $"{FilePath}/closure", new { version = 6, reason = "CustomerRequest" }, 200);
         return database;
     }
 
+    /// <summary>By the real command, eight days after the end of the relationship.</summary>
     private async Task<string> ErasedAsync()
     {
-        var database = await scene.CopyAsync();
-        // Only this file has cases, findings, hits and decisions.
-        await scene.TamperAsync(database, $$"""
-            DELETE FROM customer_file_decisions; DELETE FROM review_case_findings; DELETE FROM review_cases;
-            DELETE FROM risk_contributions WHERE risk_assessment_id IN (SELECT id FROM risk_assessments WHERE customer_file_id = {twice});
-            DELETE FROM risk_assessments WHERE customer_file_id = {twice};
-            DELETE FROM screening_run_hits; DELETE FROM screening_runs WHERE customer_file_id = {twice};
-            UPDATE customer_files SET status = 'Erased', tier = NULL, points = NULL, next_review_on = NULL,
-                {{Data.Replace(",", " = NULL,", StringComparison.Ordinal)}} = NULL WHERE id = {twice}
-            """);
+        var database = await ClosedAsync();
+        await using var factory = new ApiFactory(database)
+        {
+            ConfigureServices = services => services.AddSingleton<TimeProvider>(new FakeTimeProvider(DateTimeOffset.UtcNow.AddDays(8))),
+        };
+        using var admin = AuditScene.Client(factory, AuditScene.Guest, "Admin");
+        var answer = await AuditScene.SendAsync(admin, HttpMethod.Post, "/api/v1/retention/erasures", new { }, 200);
+        Assert.Equal((1, 0, 0), ((int)answer["erased"]!, answer["refused"]!.AsArray().Count, (int)answer["left"]!));
         return database;
     }
 
