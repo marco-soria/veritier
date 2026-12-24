@@ -13,17 +13,18 @@ export function Layout() {
 
   return (
     <MyAccessProvider>
-      <header className="mx-auto flex min-h-18 max-w-4xl flex-wrap items-center gap-x-6 gap-y-2 p-4">
+      <header className="mx-auto flex min-h-18 max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 p-4">
         <Link to="/" className="inline-flex min-h-11 items-center text-xl font-bold no-underline">
           <span className="inline-flex items-baseline gap-2">
             <Monogram />
             <span className="text-ink">VeriTier</span>
           </span>
         </Link>
+        {/* The links wrap among themselves, so that they never push the buttons to another line. */}
         {state === 'signedIn' && (
           <nav
             aria-label="Main"
-            className="order-last flex w-full flex-wrap gap-x-6 sm:order-none sm:w-auto sm:gap-x-4"
+            className="order-last flex w-full flex-wrap gap-x-6 lg:order-none lg:w-auto lg:min-w-0 lg:flex-1"
           >
             <NavLink to="/customer-files" className={navLinkClass}>
               Customer files
