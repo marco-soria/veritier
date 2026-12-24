@@ -499,7 +499,7 @@ describe('the queue', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Apply' }));
     expect(
       await screen.findByText(
-        'No files match the state “Waiting for a decision” and the tier “Standard”. Clear the search to start again.',
+        'No files match the status “Waiting for a decision” and the tier “Standard”. Clear the search to start again.',
       ),
     ).toBeVisible();
     expect(fetchMock.mock.calls.slice(1).map(([path]) => path)).toEqual([
@@ -522,7 +522,7 @@ describe('the queue', () => {
     await screen.findByText('1 file shown.');
     expect(screen.getByLabelText('Order')).toHaveDisplayValue('Oldest first');
 
-    await userEvent.selectOptions(screen.getByLabelText('State'), 'Approved');
+    await userEvent.selectOptions(screen.getByLabelText('Status'), 'Approved');
     await userEvent.click(screen.getByRole('button', { name: 'Apply' }));
 
     await screen.findByText('2 files shown.');

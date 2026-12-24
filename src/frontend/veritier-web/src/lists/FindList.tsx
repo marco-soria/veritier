@@ -11,6 +11,7 @@ import { TextField } from '../components/ui/TextField.tsx';
 import type { Option } from '../customerFiles/labels.ts';
 import { searchMessage } from './searchMessages.ts';
 import { useSearchText, type SearchableList } from './searchTexts.ts';
+import { useIsWide } from './useIsWide.ts';
 
 export interface Filter {
   /** In the address and for the api. */
@@ -70,6 +71,7 @@ export function FindList<T>({ list, load, filtersFor, orderFor, one, many, nothi
   const [address, setAddress] = useSearchParams();
   const [text, setText] = useSearchText(list);
   const apply = useRef<HTMLButtonElement>(null);
+  const isWide = useIsWide();
 
   /** Reads the filters twice, because one can decide whether another is there. */
   const read = (valueOf: (name: string) => string | null) => {
@@ -86,6 +88,7 @@ export function FindList<T>({ list, load, filtersFor, orderFor, one, many, nothi
       ...(by !== orderFor(values) ? [['order', by]] : []),
     ]).toString();
   const query = queryOf(filters, chosen, order);
+  const active = new URLSearchParams(query).size;
   const criteria = JSON.stringify({
     text,
     filters: Object.fromEntries([...Object.entries(chosen).filter(([, code]) => code !== all), ['order', order]]),
@@ -110,6 +113,8 @@ export function FindList<T>({ list, load, filtersFor, orderFor, one, many, nothi
   const invalid = result?.kind === 'invalidFields' ? result : null;
 
   const change = (nextText: string, nextQuery: string) => {
+    // The control that had the focus can go away. Without a focused field a phone also closes its keyboard over the results.
+    apply.current?.focus();
     if (nextText === text && nextQuery === query) {
       reload();
       return;
@@ -150,22 +155,31 @@ export function FindList<T>({ list, load, filtersFor, orderFor, one, many, nothi
           <TextField
             name="text"
             label="Name"
+            hint="The start of any word of the name."
             defaultValue={text}
             error={
               invalid ? searchMessage(invalid.errors.find(({ field }) => field === 'text')?.code ?? '') : undefined
             }
           />
-          {filters.map(({ name, label, options }) => (
-            <Select
-              key={name}
-              name={name}
-              label={label}
-              options={options}
-              defaultValue={chosen[name]}
-              emptyLabel={null}
-            />
-          ))}
-          <Select name="order" label="Order" options={orders} defaultValue={order} emptyLabel={null} />
+          {/* Closed on a small screen, so that the results are in sight. What it has is sent all the same. */}
+          <details open={isWide || undefined} className="sm:contents sm:details-content:contents">
+            <summary className="min-h-11 cursor-pointer py-2 font-semibold sm:hidden">
+              Filters and order{active > 0 && ` (${active.toString()} active)`}
+            </summary>
+            <div className="grid gap-4 pt-2 sm:contents">
+              {filters.map(({ name, label, options }) => (
+                <Select
+                  key={name}
+                  name={name}
+                  label={label}
+                  options={options}
+                  defaultValue={chosen[name]}
+                  emptyLabel={null}
+                />
+              ))}
+              <Select name="order" label="Order" options={orders} defaultValue={order} emptyLabel={null} />
+            </div>
+          </details>
         </div>
         <div className="flex flex-wrap gap-3">
           <Button ref={apply} type="submit" variant="secondary">
@@ -176,8 +190,6 @@ export function FindList<T>({ list, load, filtersFor, orderFor, one, many, nothi
               variant="secondary"
               onClick={() => {
                 change('', '');
-                // This button goes away.
-                apply.current?.focus();
               }}
             >
               Clear

@@ -91,7 +91,7 @@ test('an approved file is in "Decisions"', async ({ page, request }) => {
   await page.getByLabel('Name').fill(`zyx${letters}`);
   await apply(page);
   await expect(page.getByText(/^No files match the name/)).toBeVisible();
-  await page.getByLabel('State').selectOption('Approved');
+  await page.getByLabel('Status').selectOption('Approved');
   await apply(page);
 
   await expect(page).toHaveURL('/decisions?state=Approved');
@@ -99,4 +99,40 @@ test('an approved file is in "Decisions"', async ({ page, request }) => {
   await expect(page.getByLabel('Case')).toHaveCount(0);
   await expect(page.getByRole('main').getByRole('listitem')).toContainText(/Approved.*Next review on.*by you/);
   await check(page);
+});
+
+test('on a small screen the filters are closed, still count, and leave the results in sight', async ({
+  page,
+  request,
+}) => {
+  const letters = unique();
+  const id = await (await secondAnalyst(request)).create({ givenName: `Zyx${letters}` });
+  await page.setViewportSize({ width: 375, height: 812 });
+  await signInAs(page, 'Analyst', '/customer-files');
+  const first = page.getByRole('main').getByRole('listitem').first();
+  await expect(first).toBeInViewport();
+  const status = page.getByLabel('Status');
+  await expect(status).toBeHidden();
+
+  await page.getByText('Filters and order', { exact: true }).click();
+  await status.selectOption('Draft');
+  await page.getByLabel('Order').selectOption('Oldest first');
+  await check(page);
+  await apply(page);
+  await expect(page).toHaveURL('/customer-files?status=Draft&order=OldestFirst');
+  await expect(page.getByText('Filters and order (2 active)')).toBeVisible();
+  await expect(status).toBeHidden();
+  await expect(first).toBeInViewport();
+
+  await page.getByLabel('Name').fill(`zyx${letters}`);
+  await page.keyboard.press('Enter');
+  await expect(page.locator(`a[href="/customer-files/${id}"]`)).toBeInViewport();
+  await expect(page).toHaveURL('/customer-files?status=Draft&order=OldestFirst');
+  await expect(page.getByRole('button', { name: 'Apply' })).toBeFocused();
+  await check(page);
+
+  // A wide screen has everything open, also after the window grows.
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect(status).toBeVisible();
+  await expect(page.getByText(/^Filters and order/)).toBeHidden();
 });

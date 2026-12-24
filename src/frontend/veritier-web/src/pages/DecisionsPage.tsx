@@ -8,7 +8,7 @@ import { PageHeading } from '../layout/PageHeading.tsx';
 import { FindList, filterOf, newestFirst, oldestFirst } from '../lists/FindList.tsx';
 
 const waiting = 'Waiting';
-const state = { name: 'state', label: 'State', options: optionsFor('decisionState'), start: waiting };
+const state = { name: 'state', label: 'Status', options: optionsFor('decisionState'), start: waiting };
 const tier = filterOf('tier', 'Tier', optionsFor('dueDiligenceTier'));
 const ending = filterOf('ending', 'Case', optionsFor('caseEnding'));
 

@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import closedLists from '../customerFiles/closedLists.json';
 import {
   accessOf,
@@ -134,7 +134,7 @@ describe('the name', () => {
     await apply();
 
     expect(await screen.findByText('Nothing was searched. Check the name.')).toHaveAttribute('role', 'status');
-    expect(name()).toHaveAccessibleDescription(searchMessages.too_short);
+    expect(name()).toHaveAccessibleDescription(`The start of any word of the name. ${searchMessages.too_short}`);
     expect(name()).toHaveValue('z');
     expect(screen.queryByRole('listitem')).not.toBeInTheDocument();
   });
@@ -155,6 +155,46 @@ describe('the name', () => {
     expect(await screen.findByText('Too many requests. Try again in 17 s.')).toBeVisible();
     expect(within(screen.getByRole('main')).getAllByRole('listitem')).toHaveLength(1);
     expect(name()).toHaveValue('zyx');
+  });
+});
+
+describe('the filters and the order', () => {
+  const summary = () => screen.getByText(/^Filters and order/);
+
+  it('are closed on a small screen, say how many are not as at the start, and are sent all the same', async () => {
+    const fetchMock = answers(
+      accessOf(),
+      listPage([reviewCaseItem]),
+      listPage([reviewCaseItem]),
+      listPage([reviewCaseItem]),
+    );
+    renderApp('/cases?tier=Standard&order=NewestFirst', signedIn);
+    await screen.findByText('1 case shown.');
+    // Open cases are the start, not a choice.
+    expect(summary()).toHaveTextContent(/^Filters and order \(2 active\)$/);
+    expect(summary().closest('details')).not.toHaveAttribute('open');
+
+    expect(name()).toHaveAccessibleDescription('The start of any word of the name.');
+    await userEvent.type(name(), 'zyx{Enter}');
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+    });
+    expect(sentBody(fetchMock, 2)).toEqual({ text: 'zyx', status: 'Open', tier: 'Standard', order: 'NewestFirst' });
+    expect(screen.getByRole('button', { name: 'Apply' })).toHaveFocus();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    await screen.findByText('1 case shown.');
+    expect(summary()).toHaveTextContent(/^Filters and order$/);
+  });
+
+  it('are open on a wide one', async () => {
+    vi.stubGlobal('matchMedia', () => Object.assign(new EventTarget(), { matches: true }));
+    answers(accessOf(), listPage([customerFile]));
+    renderApp('/customer-files', signedIn);
+    await screen.findByText('1 file shown.');
+
+    expect(summary().closest('details')).toHaveAttribute('open');
+    expect(screen.getByLabelText('Status')).toBeVisible();
   });
 });
 
