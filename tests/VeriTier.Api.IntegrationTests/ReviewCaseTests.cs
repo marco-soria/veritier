@@ -183,17 +183,17 @@ public sealed class ReviewCaseTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData("UPDATE review_case_findings SET finding = 'Unclear', reason = NULL", "case without entry")]
-    [InlineData("UPDATE review_case_findings SET reason = 'DifferentNationality'", "case without entry")]
-    [InlineData("DELETE FROM review_case_findings", "case without entry")]
-    [InlineData("UPDATE review_cases SET outcome = 'Escalated'", "outcome")]
-    [InlineData("UPDATE review_cases SET outcome = 'Escalated'", "case without entry")]
-    [InlineData("UPDATE review_cases SET status = 'Escalated'", "state")]
-    [InlineData($"UPDATE review_cases SET started_by = '{Reviewer}'", "starter")]
-    [InlineData($"UPDATE review_cases SET finished_by = '{Reviewer}'", "finisher")]
-    [InlineData("UPDATE review_cases SET opened_at = opened_at + interval '1 second'", "opening")]
-    [InlineData("DELETE FROM review_case_findings; DELETE FROM review_cases", "missing case")]
-    [InlineData("DELETE FROM review_case_findings; DELETE FROM review_cases", "entry without case")]
+    [InlineData("UPDATE review_case_findings SET finding = 'Unclear', reason = NULL", "case_changed")]
+    [InlineData("UPDATE review_case_findings SET reason = 'DifferentNationality'", "case_changed")]
+    [InlineData("DELETE FROM review_case_findings", "case_changed")]
+    [InlineData("UPDATE review_cases SET outcome = 'Escalated'", "case_outcome_differs")]
+    [InlineData("UPDATE review_cases SET outcome = 'Escalated'", "case_changed")]
+    [InlineData("UPDATE review_cases SET status = 'Escalated'", "case_state_differs")]
+    [InlineData($"UPDATE review_cases SET started_by = '{Reviewer}'", "case_start_differs")]
+    [InlineData($"UPDATE review_cases SET finished_by = '{Reviewer}'", "case_end_differs")]
+    [InlineData("UPDATE review_cases SET opened_at = opened_at + interval '1 second'", "case_opening_differs")]
+    [InlineData("DELETE FROM review_case_findings; DELETE FROM review_cases", "case_missing")]
+    [InlineData("DELETE FROM review_case_findings; DELETE FROM review_cases", "case_end_unmatched")]
     public async Task Check_CaseChangedInTheDatabase_IsFound(string sql, string problem)
     {
         var id = await StartedAsync(WeakBody());
@@ -279,7 +279,7 @@ public sealed class ReviewCaseTests(PostgresFixture postgres) : IAsyncLifetime
         await SubmitAsync(PepBody());
         await CreateAsync(PepBody());
         Assert.Equal(
-            new[] { $"missing case {strong}", $"missing case {weak}" }.Order(StringComparer.Ordinal),
+            new[] { $"case_missing {strong}", $"case_missing {weak}" }.Order(StringComparer.Ordinal),
             (await AuditCheck.RunAsync(_factory.Services)).Order(StringComparer.Ordinal));
         var entries = await EntriesAsync();
 

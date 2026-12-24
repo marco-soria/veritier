@@ -186,6 +186,8 @@ public sealed class VeriTierDbContext(DbContextOptions<VeriTierDbContext> option
             entry.Property(item => item.Sequence).ValueGeneratedNever();
             // An older release does not know the column and writes format 1.
             entry.Property(item => item.Format).HasDefaultValue(1);
+            // The history of a file.
+            entry.HasIndex(item => new { item.EntityId, item.Sequence });
             // One successor per entry, so the chain cannot fork.
             entry.HasIndex(item => item.PreviousHash).IsUnique();
         });

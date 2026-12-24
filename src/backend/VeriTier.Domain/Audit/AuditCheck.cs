@@ -1,0 +1,570 @@
+using VeriTier.Domain.Cases;
+using VeriTier.Domain.CustomerFiles;
+using VeriTier.Domain.Decisions;
+using Codes = VeriTier.Domain.Audit.AuditFailureCodes;
+
+namespace VeriTier.Domain.Audit;
+
+/// <summary>
+/// Compares the audit trail with the rest of the database (ADR-0018). A row that a step needs and that is unreadable or
+/// missing makes the step count what it could not check: it never passes in silence, blames another row or throws.
+/// </summary>
+public sealed class AuditCheck
+{
+    private static readonly Dictionary<AuditAction, DecisionKind> _decisionKinds = new()
+    {
+        [AuditAction.CustomerFileApproved] = DecisionKind.Approve,
+        [AuditAction.CustomerFileRejected] = DecisionKind.Reject,
+        [AuditAction.InformationRequested] = DecisionKind.RequestInformation,
+    };
+
+    private readonly AuditSnapshot _data;
+    private readonly List<AuditFailure> _failures = [];
+    private readonly Dictionary<AuditCheckGroup, int> _notChecked = [];
+
+    private readonly Dictionary<Guid, AuditedAssessment> _assessments;
+    private readonly Dictionary<Guid, AuditedAssessment> _newest;
+    private readonly Dictionary<Guid, AuditedCase> _cases;
+    private readonly ILookup<Guid, AuditedEntry> _entriesOf;
+
+    /// <summary>What an entry with an unknown action or an unreadable time is about.</summary>
+    private readonly HashSet<Guid> _withUnreadableEntry;
+    private readonly ILookup<AuditedRow, UnreadableRow> _leftOut;
+
+    /// <summary>Rows that were left out, and runs and assessments that something names and that are not there.</summary>
+    private readonly HashSet<(AuditedRow Row, Guid Id)> _unusable;
+    private readonly HashSet<(AuditedRow Row, Guid File)> _filesOfUnusable;
+
+    private readonly HashSet<Guid> _filesWithoutAssessment = [];
+    private readonly HashSet<Guid> _leftOutAssessments;
+
+    /// <summary>The evidence in the entries, by the action and what they are about.</summary>
+    private readonly HashSet<(AuditAction Action, Guid Id, Digest Hash)> _evidence;
+
+    private AuditCheck(AuditSnapshot data)
+    {
+        _data = data;
+        _assessments = data.Assessments.ToDictionary(item => item.Id);
+        // Ids sort by creation.
+        _newest = data.Assessments.GroupBy(item => item.CustomerFileId).ToDictionary(group => group.Key, group => group.MaxBy(item => item.Id)!);
+        _cases = data.Cases.ToDictionary(item => item.Id);
+        _entriesOf = data.Entries.ToLookup(entry => entry.EntityId);
+        _withUnreadableEntry = [.. data.Unreadable.Where(row => row.Row == AuditedRow.AuditEntry).Select(row => row.Id)];
+        _leftOut = data.Unreadable.Where(row => row.IsLeftOut).ToLookup(row => row.Row);
+        _unusable = [.. data.Unreadable.Where(row => row.IsLeftOut).Select(row => (row.Row, row.Id))];
+        _filesOfUnusable = [.. data.Unreadable.Where(row => row is { IsLeftOut: true, CustomerFileId: not null }).Select(row => (row.Row, row.CustomerFileId!.Value))];
+        _evidence = [.. data.Entries.Where(entry => entry is { Action: not null, Evidence: not null })
+            .Select(entry => (entry.Action!.Value, entry.EntityId, entry.Evidence!.Value))];
+        _leftOutAssessments = [.. _leftOut[AuditedRow.RiskAssessment].Select(row => row.CustomerFileId!.Value)];
+        FindMissing();
+    }
+
+    /// <param name="keptHead">The head of an earlier check, which must still be in place.</param>
+    /// <exception cref="OperationCanceledException">Between two groups.</exception>
+    public static AuditCheckResult Run(AuditSnapshot snapshot, AuditHead? keptHead, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        var check = new AuditCheck(snapshot);
+        List<(AuditCheckGroup Group, Action Run)> groups =
+        [
+            (AuditCheckGroup.StoredValues, check.CheckStoredValues),
+            (AuditCheckGroup.Chain, check.CheckChain),
+            (AuditCheckGroup.Assessments, check.CheckAssessments),
+            (AuditCheckGroup.Cases, check.CheckCases),
+            (AuditCheckGroup.Decisions, check.CheckDecisions),
+            (AuditCheckGroup.FileStates, check.CheckFileStates),
+            (AuditCheckGroup.Preparers, check.CheckPreparers),
+            (AuditCheckGroup.FourEyes, check.CheckFourEyes),
+        ];
+        if (keptHead is not null)
+        {
+            groups.Add((AuditCheckGroup.Head, () => check.CheckHead(keptHead)));
+        }
+
+        foreach (var (_, run) in groups)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            run();
+        }
+
+        var failures = check._failures.CountBy(failure => failure.Group).ToDictionary();
+        return new AuditCheckResult(
+            [.. groups.Select(item => new AuditGroupResult(
+                item.Group, failures.GetValueOrDefault(item.Group), check._notChecked.GetValueOrDefault(item.Group)))],
+            check._failures);
+    }
+
+    /// <summary>Reports what is missing once, in the group that it belongs to. The others count what they could not check.</summary>
+    private void FindMissing()
+    {
+        const AuditCheckGroup group = AuditCheckGroup.Assessments;
+        foreach (var item in _data.Assessments.Where(item => item.Run is null))
+        {
+            if (_unusable.Add((AuditedRow.ScreeningRun, item.ScreeningRunId)))
+            {
+                _filesOfUnusable.Add((AuditedRow.ScreeningRun, item.CustomerFileId));
+                Fail(group, Codes.RunMissing, null, AuditSubject.CustomerFile, item.CustomerFileId);
+            }
+        }
+
+        // A file with more submissions than assessments. CheckAssessments names the entry.
+        var rows = _data.Assessments.Select(item => item.CustomerFileId)
+            .Concat(_leftOut[AuditedRow.RiskAssessment].Select(row => row.CustomerFileId!.Value)).CountBy(file => file).ToDictionary();
+        var missing = EntriesWith(AuditAction.CustomerFileSubmitted).CountBy(entry => entry.EntityId)
+            .Where(item => item.Value > rows.GetValueOrDefault(item.Key)).Select(item => item.Key).ToHashSet();
+        _filesWithoutAssessment.UnionWith(missing);
+        var named = _data.Cases.Select(item => (item.RiskAssessmentId, item.CustomerFileId))
+            .Concat(_data.Decisions.Select(item => (item.RiskAssessmentId, item.CustomerFileId)));
+        foreach (var (assessment, file) in named.Where(item => !_assessments.ContainsKey(item.RiskAssessmentId)))
+        {
+            if (_unusable.Add((AuditedRow.RiskAssessment, assessment)) && missing.Add(file))
+            {
+                Fail(group, Codes.AssessmentMissing, null, AuditSubject.CustomerFile, file);
+            }
+        }
+
+        _filesOfUnusable.UnionWith(missing.Select(file => (AuditedRow.RiskAssessment, file)));
+    }
+
+    private void CheckStoredValues()
+    {
+        foreach (var row in _data.Unreadable)
+        {
+            var (subject, id) = row.Row switch
+            {
+                AuditedRow.AuditEntry => (SubjectOf(row.Id), (Guid?)row.Id),
+                AuditedRow.CustomerFile => (AuditSubject.CustomerFile, row.Id),
+                AuditedRow.ReviewCase => (AuditSubject.ReviewCase, row.Id),
+                AuditedRow.ScreeningList => (AuditSubject.ScreeningListVersion, row.Id),
+                _ => (AuditSubject.CustomerFile, row.CustomerFileId),
+            };
+            Fail(AuditCheckGroup.StoredValues, Codes.UnreadableValue, row.Sequence, subject, id);
+        }
+    }
+
+    private void CheckChain()
+    {
+        const AuditCheckGroup group = AuditCheckGroup.Chain;
+        var leftOut = _leftOut[AuditedRow.AuditEntry].Select(row => row.Sequence!.Value).ToHashSet();
+        NotChecked(group, leftOut.Count);
+        long last = 0;
+        var previous = default(Digest);
+        foreach (var entry in _data.Entries)
+        {
+            var expected = last + 1;
+            while (leftOut.Contains(expected))
+            {
+                expected++;
+            }
+
+            // After an entry that was left out, its hash is not known here: the link starts again.
+            if (entry.Sequence != expected || (expected == last + 1 && entry.PreviousHash != previous))
+            {
+                Fail(group, Codes.ChainBroken, entry);
+            }
+
+            if (!entry.IsIntact)
+            {
+                Fail(group, Codes.EntryChanged, entry);
+            }
+
+            if (entry is { Evidence: not null, Action: { } action }
+                && action is not (AuditAction.CustomerFileSubmitted or AuditAction.ReviewCaseFinished)
+                && !_decisionKinds.ContainsKey(action))
+            {
+                Fail(group, Codes.UnexpectedEvidence, entry);
+            }
+
+            (last, previous) = (entry.Sequence, entry.Hash);
+        }
+    }
+
+    private void CheckAssessments()
+    {
+        const AuditCheckGroup group = AuditCheckGroup.Assessments;
+        NotChecked(group, _leftOut[AuditedRow.RiskAssessment].Count());
+        var matched = new HashSet<(Guid, Digest)>();
+        var withoutRun = new HashSet<Guid>();
+        foreach (var assessment in _data.Assessments)
+        {
+            var file = assessment.CustomerFileId;
+            if (assessment.Run is null)
+            {
+                withoutRun.Add(file);
+                NotChecked(group);
+                continue;
+            }
+
+            Match(group, Codes.AssessmentChanged, AuditAction.CustomerFileSubmitted, file, assessment.Run.Evidence, matched, AuditSubject.CustomerFile);
+        }
+
+        FindUnmatched(
+            group, file => _filesWithoutAssessment.Contains(file) ? Codes.AssessmentMissing : Codes.SubmissionUnmatched,
+            AuditAction.CustomerFileSubmitted, matched,
+            file => withoutRun.Contains(file) || _leftOutAssessments.Contains(file));
+
+        // An unreadable list is still there.
+        var lists = _data.Assessments.Where(item => item.Run is not null).Select(item => item.Run!.ScreeningListId)
+            .Concat(EntriesWith(AuditAction.ScreeningListPublished).Select(entry => entry.EntityId))
+            .Where(id => !_data.ListIds.Contains(id)).Distinct();
+        foreach (var id in lists)
+        {
+            Fail(group, Codes.ListMissing, null, AuditSubject.ScreeningListVersion, id);
+        }
+
+        // The copy of the tier on the file.
+        NotChecked(group, _leftOut[AuditedRow.CustomerFile].Count());
+        foreach (var file in _data.Files)
+        {
+            if (HasUnusable(AuditedRow.RiskAssessment, file.Id))
+            {
+                NotChecked(group);
+                continue;
+            }
+
+            var newest = _newest.GetValueOrDefault(file.Id);
+            Expect((file.Tier, file.Points) == (newest?.Tier, newest?.Points), group, Codes.TierCopyDiffers, AuditSubject.CustomerFile, file.Id);
+        }
+    }
+
+    private void CheckCases()
+    {
+        const AuditCheckGroup group = AuditCheckGroup.Cases;
+        NotChecked(group, _leftOut[AuditedRow.ReviewCase].Count() + _leftOut[AuditedRow.RiskAssessment].Count());
+
+        // Every assessment that needs a case has one, and no other has.
+        var withCase = _data.Cases.Select(item => item.RiskAssessmentId).ToHashSet();
+        foreach (var assessment in _data.Assessments.Where(item => !withCase.Contains(item.Id)))
+        {
+            if (assessment.Run is null
+                || (assessment.Run.NeedsCase && HasUnusable(AuditedRow.ReviewCase, assessment.CustomerFileId)))
+            {
+                NotChecked(group);
+            }
+            else
+            {
+                Expect(!assessment.Run.NeedsCase, group, Codes.CaseMissing, AuditSubject.CustomerFile, assessment.CustomerFileId);
+            }
+        }
+
+        var matched = new HashSet<(Guid, Digest)>();
+        foreach (var item in _data.Cases)
+        {
+            CheckAssessmentOf(item);
+            if (item.FinishedAt is not null)
+            {
+                Match(group, Codes.CaseChanged, AuditAction.ReviewCaseFinished, item.Id, item.Evidence, matched, AuditSubject.ReviewCase);
+            }
+
+            CheckEntriesOf(item);
+        }
+
+        FindUnmatched(group, _ => Codes.CaseEndUnmatched, AuditAction.ReviewCaseFinished, matched, id => IsUnusable(AuditedRow.ReviewCase, id));
+        foreach (var id in _data.Entries.Where(entry => entry.Subject == AuditSubject.ReviewCase).Select(entry => entry.EntityId).Distinct()
+            .Where(id => !_cases.ContainsKey(id) && !IsUnusable(AuditedRow.ReviewCase, id)))
+        {
+            Fail(group, Codes.CaseDeleted, null, AuditSubject.ReviewCase, id);
+        }
+    }
+
+    private void CheckAssessmentOf(AuditedCase item)
+    {
+        const AuditCheckGroup group = AuditCheckGroup.Cases;
+        if (!_assessments.TryGetValue(item.RiskAssessmentId, out var assessment))
+        {
+            NotChecked(group);
+        }
+        else if (assessment.CustomerFileId != item.CustomerFileId)
+        {
+            Fail(group, Codes.CaseMoved, null, AuditSubject.ReviewCase, item.Id);
+        }
+        else if (assessment.Run is { } run)
+        {
+            Expect(run.NeedsCase, group, Codes.CaseNotNeeded, AuditSubject.ReviewCase, item.Id);
+        }
+        else
+        {
+            NotChecked(group);
+        }
+    }
+
+    /// <summary>What a case says about itself.</summary>
+    private void CheckEntriesOf(AuditedCase item)
+    {
+        const AuditCheckGroup group = AuditCheckGroup.Cases;
+        if (_withUnreadableEntry.Contains(item.Id))
+        {
+            NotChecked(group);
+            return;
+        }
+
+        var own = _entriesOf[item.Id].ToArray();
+        var opening = Only(own, AuditAction.ReviewCaseOpened);
+        var start = Only(own, AuditAction.ReviewCaseStarted);
+        var end = Only(own, AuditAction.ReviewCaseFinished);
+        Expect(own.LastOrDefault()?.StateAfter == item.Status.ToString(), Codes.CaseStateDiffers);
+        Expect(opening?.Time == item.OpenedAt, Codes.CaseOpeningDiffers);
+        Expect((start?.ActorId, start?.Time) == (item.StartedBy, item.StartedAt), Codes.CaseStartDiffers);
+        Expect((end?.ActorId, end?.Time) == (item.FinishedBy, item.FinishedAt), Codes.CaseEndDiffers);
+        Expect(end?.StateAfter == item.Outcome?.ToString(), Codes.CaseOutcomeDiffers);
+
+        // Two of one kind are as wrong as none.
+        static AuditedEntry? Only(AuditedEntry[] entries, AuditAction action) =>
+            entries.Where(entry => entry.Action == action).ToArray() is [var only] ? only : null;
+
+        void Expect(bool isTrue, string code) => this.Expect(isTrue, group, code, AuditSubject.ReviewCase, item.Id);
+    }
+
+    private void CheckDecisions()
+    {
+        const AuditCheckGroup group = AuditCheckGroup.Decisions;
+        NotChecked(group, _leftOut[AuditedRow.Decision].Count());
+        var byEvidence = new Dictionary<(AuditAction, Guid, Digest), AuditedDecision>();
+        foreach (var kind in _decisionKinds)
+        {
+            var matched = new HashSet<(Guid, Digest)>();
+            foreach (var decision in _data.Decisions.Where(item => item.Kind == kind.Value))
+            {
+                byEvidence[(kind.Key, decision.CustomerFileId, decision.Evidence)] = decision;
+                Match(group, Codes.DecisionChanged, kind.Key, decision.CustomerFileId, decision.Evidence, matched, AuditSubject.CustomerFile);
+            }
+
+            FindUnmatched(group, _ => Codes.DecisionUnmatched, kind.Key, matched, file => HasUnusable(AuditedRow.Decision, file));
+        }
+
+        // The evidence names who and when, and so does the entry.
+        foreach (var entry in _data.Entries.Where(entry => entry is { Action: not null, Evidence: not null }))
+        {
+            if (byEvidence.TryGetValue((entry.Action!.Value, entry.EntityId, entry.Evidence!.Value), out var decision)
+                && (decision.DecidedBy, decision.DecidedAt) != (entry.ActorId, entry.Time))
+            {
+                Fail(group, Codes.DeciderDiffers, entry);
+            }
+        }
+
+        // What they were based on.
+        NotChecked(group, _data.Decisions.Count(item => !_assessments.ContainsKey(item.RiskAssessmentId)));
+    }
+
+    private void CheckFileStates()
+    {
+        const AuditCheckGroup group = AuditCheckGroup.FileStates;
+        NotChecked(group, _leftOut[AuditedRow.CustomerFile].Count());
+        var decisions = _data.Decisions.ToLookup(item => item.RiskAssessmentId);
+        foreach (var file in _data.Files)
+        {
+            if (_withUnreadableEntry.Contains(file.Id)
+                || HasUnusable(AuditedRow.RiskAssessment, file.Id)
+                || HasUnusable(AuditedRow.Decision, file.Id))
+            {
+                NotChecked(group);
+                continue;
+            }
+
+            var newest = _newest.GetValueOrDefault(file.Id);
+            var decision = newest is null ? null : decisions[newest.Id].FirstOrDefault();
+            var expected = newest is null ? CustomerFileStatus.Draft
+                : decision is null ? CustomerFileStatus.Submitted
+                : CustomerFileDecision.StatusAfter(decision.Kind);
+            Expect(
+                file.Status == expected && _entriesOf[file.Id].LastOrDefault()?.StateAfter == file.Status.ToString(),
+                group, Codes.FileStateDiffers, AuditSubject.CustomerFile, file.Id);
+            Expect(file.NextReviewOn == decision?.NextReviewOn, group, Codes.NextReviewDiffers, AuditSubject.CustomerFile, file.Id);
+        }
+
+        var files = _data.Files.Select(file => file.Id).ToHashSet();
+        foreach (var id in _data.Entries.Where(entry => entry.Subject == AuditSubject.CustomerFile).Select(entry => entry.EntityId).Distinct()
+            .Where(id => !files.Contains(id) && !IsUnusable(AuditedRow.CustomerFile, id)))
+        {
+            Fail(group, Codes.FileMissing, null, AuditSubject.CustomerFile, id);
+        }
+    }
+
+    /// <summary>Four-eyes reads the preparers, so a deleted one would let a person decide on their own work.</summary>
+    private void CheckPreparers()
+    {
+        const AuditCheckGroup group = AuditCheckGroup.Preparers;
+        NotChecked(group, _leftOut[AuditedRow.CustomerFile].Count());
+        foreach (var file in _data.Files)
+        {
+            if (_withUnreadableEntry.Contains(file.Id))
+            {
+                NotChecked(group);
+                continue;
+            }
+
+            var prepared = _entriesOf[file.Id].Where(entry => IsPreparation(entry.Action)).ToArray();
+            var submission = prepared.LastOrDefault(entry => entry.Action == AuditAction.CustomerFileSubmitted);
+            Expect(
+                prepared.Select(entry => entry.ActorId).ToHashSet().SetEquals(file.Preparers),
+                group, Codes.PreparersDiffer, AuditSubject.CustomerFile, file.Id);
+            Expect(
+                (submission?.ActorId, submission?.Time) == (file.SubmittedBy, file.SubmittedAt),
+                group, Codes.SubmissionDiffers, AuditSubject.CustomerFile, file.Id);
+        }
+    }
+
+    /// <summary>
+    /// From the trail. An entry of a case has no file: the case names it, and the link counts only while the evidence of the
+    /// submission and of the finished case covers it.
+    /// </summary>
+    private void CheckFourEyes()
+    {
+        const AuditCheckGroup group = AuditCheckGroup.FourEyes;
+        var filesOfCases = _data.Cases.Where(HasProvenFile).ToDictionary(item => item.Id, item => item.CustomerFileId);
+        // Who worked there is not known.
+        var uncertain = _data.Cases.Where(item => _withUnreadableEntry.Contains(item.Id)).Select(item => item.CustomerFileId)
+            .Concat(_withUnreadableEntry).ToHashSet();
+        var involved = new HashSet<(Guid User, Guid File)>();
+        var unproven = new HashSet<Guid>();
+        foreach (var entry in _data.Entries)
+        {
+            if (IsPreparation(entry.Action))
+            {
+                involved.Add((entry.ActorId, entry.EntityId));
+            }
+            else if (entry.Action is AuditAction.ReviewCaseStarted or AuditAction.ReviewCaseFinished)
+            {
+                if (filesOfCases.TryGetValue(entry.EntityId, out var file))
+                {
+                    involved.Add((entry.ActorId, file));
+                }
+                else if (unproven.Add(entry.EntityId))
+                {
+                    if (CanProveFile(entry.EntityId))
+                    {
+                        Fail(group, Codes.FourEyesUnproven, null, AuditSubject.ReviewCase, entry.EntityId);
+                    }
+                    else
+                    {
+                        NotChecked(group);
+                    }
+                }
+            }
+            else if (entry.Action is { } action && _decisionKinds.ContainsKey(action))
+            {
+                if (involved.Contains((entry.ActorId, entry.EntityId)))
+                {
+                    Fail(group, Codes.FourEyesBroken, entry);
+                }
+                else if (uncertain.Contains(entry.EntityId)
+                    || HasUnusable(AuditedRow.ReviewCase, entry.EntityId)
+                    || HasUnusable(AuditedRow.RiskAssessment, entry.EntityId)
+                    || HasUnusable(AuditedRow.ScreeningRun, entry.EntityId))
+                {
+                    NotChecked(group);
+                }
+            }
+        }
+    }
+
+    private bool HasProvenFile(AuditedCase item) =>
+        _assessments.TryGetValue(item.RiskAssessmentId, out var assessment)
+        && assessment.CustomerFileId == item.CustomerFileId
+        && assessment.Run is { } run
+        && HasEvidence(AuditAction.CustomerFileSubmitted, item.CustomerFileId, run.Evidence)
+        && (item.FinishedAt is null || HasEvidence(AuditAction.ReviewCaseFinished, item.Id, item.Evidence));
+
+    /// <summary>False when what would prove it is unreadable or missing, which is reported on its own.</summary>
+    private bool CanProveFile(Guid caseId)
+    {
+        if (!_cases.TryGetValue(caseId, out var item))
+        {
+            return !IsUnusable(AuditedRow.ReviewCase, caseId);
+        }
+
+        return !_withUnreadableEntry.Contains(caseId)
+            && !_withUnreadableEntry.Contains(item.CustomerFileId)
+            && !IsUnusable(AuditedRow.RiskAssessment, item.RiskAssessmentId)
+            && !(_assessments.TryGetValue(item.RiskAssessmentId, out var assessment)
+                && IsUnusable(AuditedRow.ScreeningRun, assessment.ScreeningRunId));
+    }
+
+    private void CheckHead(AuditHead kept)
+    {
+        if (_leftOut[AuditedRow.AuditEntry].Any(row => row.Sequence == kept.Sequence))
+        {
+            NotChecked(AuditCheckGroup.Head);
+            return;
+        }
+
+        var entry = _data.Entries.FirstOrDefault(entry => entry.Sequence == kept.Sequence);
+        if (entry is null)
+        {
+            Fail(AuditCheckGroup.Head, Codes.HeadMissing, kept.Sequence, null, null);
+        }
+        else if (entry.Hash != kept.Hash)
+        {
+            Fail(AuditCheckGroup.Head, Codes.HeadChanged, entry);
+        }
+    }
+
+    /// <summary>Looks for the entry that has the evidence of a stored row.</summary>
+    private void Match(
+        AuditCheckGroup group, string code, AuditAction action, Guid entity, Digest evidence, HashSet<(Guid, Digest)> matched, AuditSubject subject)
+    {
+        if (HasEvidence(action, entity, evidence))
+        {
+            matched.Add((entity, evidence));
+        }
+        else if (_withUnreadableEntry.Contains(entity))
+        {
+            NotChecked(group);
+        }
+        else
+        {
+            Fail(group, code, null, subject, entity);
+        }
+    }
+
+    /// <summary>The other direction: entries whose evidence no stored row has.</summary>
+    private void FindUnmatched(
+        AuditCheckGroup group, Func<Guid, string> codeOf, AuditAction action, HashSet<(Guid, Digest)> matched, Func<Guid, bool> isUnusable)
+    {
+        foreach (var entry in EntriesWith(action)
+            .Where(entry => !matched.Contains((entry.EntityId, entry.Evidence.GetValueOrDefault()))))
+        {
+            if (isUnusable(entry.EntityId))
+            {
+                NotChecked(group);
+            }
+            else
+            {
+                Fail(group, codeOf(entry.EntityId), entry);
+            }
+        }
+    }
+
+    private static bool IsPreparation(AuditAction? action) =>
+        action is AuditAction.CustomerFileCreated or AuditAction.CustomerFileEdited or AuditAction.CustomerFileSubmitted;
+
+    private IEnumerable<AuditedEntry> EntriesWith(AuditAction action) =>
+        _data.Entries.Where(entry => entry.Action == action);
+
+    private bool HasEvidence(AuditAction action, Guid id, Digest hash) => _evidence.Contains((action, id, hash));
+
+    private bool IsUnusable(AuditedRow row, Guid id) => _unusable.Contains((row, id));
+
+    /// <summary>A row of this kind that belongs to the file is unreadable or missing.</summary>
+    private bool HasUnusable(AuditedRow row, Guid file) => _filesOfUnusable.Contains((row, file));
+
+    private void NotChecked(AuditCheckGroup group, int count = 1) =>
+        _notChecked[group] = _notChecked.GetValueOrDefault(group) + count;
+
+    private void Expect(bool isTrue, AuditCheckGroup group, string code, AuditSubject subject, Guid id)
+    {
+        if (!isTrue)
+        {
+            Fail(group, code, null, subject, id);
+        }
+    }
+
+    private void Fail(AuditCheckGroup group, string code, AuditedEntry entry) =>
+        Fail(group, code, entry.Sequence, entry.Subject, entry.EntityId);
+
+    // Without a known subject there is no id either: nothing could be done with it.
+    private void Fail(AuditCheckGroup group, string code, long? sequence, AuditSubject? subject, Guid? id) =>
+        _failures.Add(new AuditFailure(group, code, sequence, subject, subject is null ? null : id));
+
+    private AuditSubject? SubjectOf(Guid id) => _entriesOf[id].FirstOrDefault(entry => entry.Subject is not null)?.Subject;
+}

@@ -402,22 +402,21 @@ public sealed class DecisionTests(PostgresFixture postgres) : IAsyncLifetime
 
         var (approved, rejected, sentBack, again) = (clean[0], clean[1], clean[2], clean[3]);
         const string decisions = "UPDATE customer_file_decisions SET";
-        await FindsAsync("decision without entry", rejected, $"{decisions} reason = 'InformationNotReliable'", $"{decisions} reason = 'RiskTooHigh'");
-        await FindsAsync("decision without entry", approved, $"{decisions} decided_by = '{User(4)}'", $"{decisions} decided_by = '{User(3)}'");
-        await FindsAsync("decider", approved, $"{decisions} decided_by = '{User(4)}'", $"{decisions} decided_by = '{User(3)}'");
-        await FindsAsync("decision without entry", approved, $"{decisions} decided_at = decided_at + interval '1 day'", $"{decisions} decided_at = decided_at - interval '1 day'");
-        await FindsAsync("decision without entry", approved, $"{decisions} next_review_on = next_review_on + 1", $"{decisions} next_review_on = next_review_on - 1");
-        await FindsAsync("next review", approved, $"{decisions} next_review_on = next_review_on + 1", $"{decisions} next_review_on = next_review_on - 1");
-        await FindsAsync("decision without entry", unclear, $"{decisions} statement = false", $"{decisions} statement = true");
-        await FindsAsync("entry without decision", rejected, $"{decisions} kind = 'Approve'", $"{decisions} kind = 'Reject'");
+        await FindsAsync("decision_changed", rejected, $"{decisions} reason = 'InformationNotReliable'", $"{decisions} reason = 'RiskTooHigh'");
+        await FindsAsync("decision_changed", approved, $"{decisions} decided_by = '{User(4)}'", $"{decisions} decided_by = '{User(3)}'");
+        await FindsAsync("decision_changed", approved, $"{decisions} decided_at = decided_at + interval '1 day'", $"{decisions} decided_at = decided_at - interval '1 day'");
+        await FindsAsync("decision_changed", approved, $"{decisions} next_review_on = next_review_on + 1", $"{decisions} next_review_on = next_review_on - 1");
+        await FindsAsync("next_review_differs", approved, $"{decisions} next_review_on = next_review_on + 1", $"{decisions} next_review_on = next_review_on - 1");
+        await FindsAsync("decision_changed", unclear, $"{decisions} statement = false", $"{decisions} statement = true");
+        await FindsAsync("decision_unmatched", rejected, $"{decisions} kind = 'Approve'", $"{decisions} kind = 'Reject'");
         const string files = "UPDATE customer_files SET";
-        await FindsAsync("file state", rejected, $"{files} status = 'Approved'", $"{files} status = 'Rejected'", "id");
-        await FindsAsync("file state", sentBack, $"{files} status = 'Submitted'", $"{files} status = 'InformationRequested'", "id");
-        await FindsAsync("file state", again, $"{files} status = 'InformationRequested'", $"{files} status = 'Submitted'", "id");
-        await FindsAsync("next review", approved, $"{files} next_review_on = next_review_on + 1", $"{files} next_review_on = next_review_on - 1", "id");
-        await FindsAsync("next review", rejected, $"{files} next_review_on = '2027-01-01'", $"{files} next_review_on = NULL", "id");
+        await FindsAsync("file_state_differs", rejected, $"{files} status = 'Approved'", $"{files} status = 'Rejected'", "id");
+        await FindsAsync("file_state_differs", sentBack, $"{files} status = 'Submitted'", $"{files} status = 'InformationRequested'", "id");
+        await FindsAsync("file_state_differs", again, $"{files} status = 'InformationRequested'", $"{files} status = 'Submitted'", "id");
+        await FindsAsync("next_review_differs", approved, $"{files} next_review_on = next_review_on + 1", $"{files} next_review_on = next_review_on - 1", "id");
+        await FindsAsync("next_review_differs", rejected, $"{files} next_review_on = '2027-01-01'", $"{files} next_review_on = NULL", "id");
         await Database.ExecuteAsync(_database, $"DELETE FROM customer_file_decisions WHERE customer_file_id = '{approved}'");
-        Assert.Contains($"entry without decision {approved}", await AuditCheck.RunAsync(_factory.Services));
+        Assert.Contains($"decision_unmatched {approved}", await AuditCheck.RunAsync(_factory.Services));
 
         async Task FindsAsync(string problem, Guid file, string change, string undo, string key = "customer_file_id")
         {
@@ -444,7 +443,7 @@ public sealed class DecisionTests(PostgresFixture postgres) : IAsyncLifetime
 
         await DecideAsync(_reviewer, file, 3, "Approve", null, 200);
 
-        Assert.Equal([$"four-eyes {file}"], await AuditCheck.RunAsync(_factory.Services));
+        Assert.Equal([$"preparers_differ {file}", $"four_eyes_broken {file}"], await AuditCheck.RunAsync(_factory.Services));
     }
 
     [Theory]
@@ -464,16 +463,16 @@ public sealed class DecisionTests(PostgresFixture postgres) : IAsyncLifetime
         await Database.ExecuteAsync(_database, $"UPDATE review_cases SET {column} = '{User(9)}'");
         await DecideAsync(_reviewer, file, 2, "Approve", null, 200);
         await Database.ExecuteAsync(_database, $"UPDATE review_cases SET {column} = '{User(4)}'");
-        Assert.Equal([$"four-eyes {file}"], await AuditCheck.RunAsync(_factory.Services));
+        Assert.Equal([$"four_eyes_broken {file}"], await AuditCheck.RunAsync(_factory.Services));
 
         // The case now says that it belongs to another file. With and without the assessment of that file.
         var other = await SubmitAsync(Body());
         await Database.ExecuteAsync(_database, $"UPDATE review_cases SET customer_file_id = '{other}'");
-        Assert.Contains($"four-eyes without the file of case {reviewCase}", await AuditCheck.RunAsync(_factory.Services));
+        Assert.Contains($"four_eyes_unproven {reviewCase}", await AuditCheck.RunAsync(_factory.Services));
         await Database.ExecuteAsync(_database, $"""
             UPDATE review_cases SET risk_assessment_id = (SELECT id FROM risk_assessments WHERE customer_file_id = '{other}')
             """);
-        Assert.Contains($"four-eyes without the file of case {reviewCase}", await AuditCheck.RunAsync(_factory.Services));
+        Assert.Contains($"four_eyes_unproven {reviewCase}", await AuditCheck.RunAsync(_factory.Services));
     }
 
     private static string User(int number) => $"00000000-0000-4000-8000-0000000000{number + 0xc0:x2}";

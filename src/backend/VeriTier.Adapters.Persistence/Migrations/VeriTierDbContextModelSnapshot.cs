@@ -98,6 +98,9 @@ namespace VeriTier.Adapters.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_audit_entries_previous_hash");
 
+                    b.HasIndex("EntityId", "Sequence")
+                        .HasDatabaseName("ix_audit_entries_entity_id_sequence");
+
                     b.ToTable("audit_entries", (string)null);
                 });
 
