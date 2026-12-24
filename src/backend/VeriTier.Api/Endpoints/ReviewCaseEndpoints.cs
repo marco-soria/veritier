@@ -11,8 +11,18 @@ internal static class ReviewCaseEndpoints
     public static void MapReviewCaseEndpoints(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapGet(Path, async (
-                string? status, Guid? after, ListReviewCases list, CancellationToken cancellationToken) =>
-            Answer(await list.ExecuteAsync(status, after, cancellationToken)))
+                string? status, string? tier, string? hits, string? order, Guid? after,
+                ListReviewCases list, CancellationToken cancellationToken) =>
+            Answer(await list.ExecuteAsync(
+                new ReviewCaseListInput { Status = status, Tier = tier, Hits = hits, Order = order, After = after },
+                cancellationToken)))
+            .RequireAuthorization(Policies.SignedIn)
+            .WithNoStore();
+
+        // The text of a search is a name, so it is only in a body: a query string stays in histories and logs (ADR-0019).
+        endpoints.MapPost(Path + "/search", async (
+                ReviewCaseListInput input, ListReviewCases list, CancellationToken cancellationToken) =>
+            Answer(await list.ExecuteAsync(input, cancellationToken)))
             .RequireAuthorization(Policies.SignedIn)
             .WithNoStore();
 

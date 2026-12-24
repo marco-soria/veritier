@@ -1,34 +1,76 @@
 using VeriTier.Domain;
 using VeriTier.Domain.Cases;
-using VeriTier.Domain.CustomerFiles;
+using VeriTier.Domain.RiskScoring;
 
 namespace VeriTier.Application.Cases;
 
-/// <summary>The queue, oldest first.</summary>
+/// <summary>As the caller sent it. Null does not filter, and without an order the oldest case comes first.</summary>
+public sealed class ReviewCaseListInput
+{
+    public string? Text { get; init; }
+
+    public string? Status { get; init; }
+
+    public string? Tier { get; init; }
+
+    public string? Hits { get; init; }
+
+    public string? Order { get; init; }
+
+    public Guid? After { get; init; }
+}
+
+/// <summary>What the screening of a case found.</summary>
+public enum CaseHits
+{
+    /// <summary>At least one strong hit.</summary>
+    Strong,
+
+    OnlyWeak,
+
+    /// <summary>The case exists because the tier is Enhanced.</summary>
+    None,
+}
+
+public sealed class ReviewCaseCriteria
+{
+    public required SearchText? Text { get; init; }
+
+    public required ReviewCaseStatus? Status { get; init; }
+
+    public required DueDiligenceTier? Tier { get; init; }
+
+    public required CaseHits? Hits { get; init; }
+
+    public required ListOrder Order { get; init; }
+
+    /// <summary>The last case of the page before. A position in the order, so any id gives an answer.</summary>
+    public required Guid? After { get; init; }
+}
+
 public sealed class ListReviewCases(IReviewCaseQueries queries)
 {
-    public const int PageSize = 50;
-
-    /// <summary>The filter is an exact name of its closed list. Null does not filter.</summary>
-    public async Task<Result<ReviewCasePage>> ExecuteAsync(string? status, Guid? after, CancellationToken cancellationToken)
+    public async Task<Result<ListPage<ReviewCaseListItem>>> ExecuteAsync(
+        ReviewCaseListInput input, CancellationToken cancellationToken)
     {
-        ReviewCaseStatus? wanted = null;
-        if (status is not null)
+        ArgumentNullException.ThrowIfNull(input);
+        var reader = new CriteriaReader();
+        var criteria = new ReviewCaseCriteria
         {
-            var parsed = ClosedList.Parse<ReviewCaseStatus>("status", status);
-            if (parsed.Failure is not null)
-            {
-                return parsed.Failure;
-            }
-
-            wanted = parsed.Value;
-        }
-
-        // One more than a page tells whether there is another.
-        var cases = await queries.ListAsync(wanted, after, PageSize + 1, cancellationToken);
-        return cases.Count > PageSize
-            ? new ReviewCasePage([.. cases.Take(PageSize)], cases[PageSize - 1].Id)
-            : new ReviewCasePage(cases, null);
+            Text = reader.Text(input.Text),
+            Status = reader.Choice<ReviewCaseStatus>("status", input.Status),
+            Tier = reader.Choice<DueDiligenceTier>("tier", input.Tier),
+            Hits = reader.Choice<CaseHits>("hits", input.Hits),
+            Order = reader.Choice<ListOrder>("order", input.Order) ?? ListOrder.OldestFirst,
+            After = input.After,
+        };
+        return reader.Errors.Count > 0
+            ? new InvalidFields(reader.Errors)
+            : await ListPage<ReviewCaseListItem>.ReadAsync(
+                count => queries.ListAsync(criteria, count, cancellationToken),
+                () => queries.CountAsync(criteria, cancellationToken),
+                input.After,
+                item => item.Id);
     }
 }
 

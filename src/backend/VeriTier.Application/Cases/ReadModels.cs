@@ -32,15 +32,6 @@ public sealed class ReviewCaseListItem
     public required DateTimeOffset OpenedAt { get; init; }
 }
 
-/// <param name="items">Oldest first.</param>
-/// <param name="next">Pass it as <c>after</c> for the next page; null on the last one.</param>
-public sealed class ReviewCasePage(IReadOnlyList<ReviewCaseListItem> items, Guid? next)
-{
-    public IReadOnlyList<ReviewCaseListItem> Items { get; } = items;
-
-    public Guid? Next { get; } = next;
-}
-
 public sealed class ReviewCaseDetails
 {
     public required Guid Id { get; init; }

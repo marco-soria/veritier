@@ -199,7 +199,8 @@ public sealed class UseCaseTests
         object[] carriers =
         [
             input, edit, ValidatedInput.From(input, _now), ValidatedInput.From(input, _now).Value, details, item,
-            new CustomerFilePage([item], null), file, file.Person, file.Person.GivenName, file.Person.Nationality,
+            new ListPage<CustomerFileListItem>([item], null, 1), SearchText.Parse("Zyxwina").Value,
+            new CustomerFileListInput { Text = "Zyxwina" }, file, file.Person, file.Person.GivenName, file.Person.Nationality,
             file.Document, file.Risk, DocumentNumber.Parse("n", "ZZ123456").Value, PersonName.Parse("n", "Zyxwina"),
         ];
 

@@ -14,9 +14,11 @@ public interface IReviewCaseRepository
 
 public interface IReviewCaseQueries
 {
-    /// <summary>Oldest first, starting after <paramref name="after"/> or at the oldest case. A null filter lets all pass.</summary>
     Task<IReadOnlyList<ReviewCaseListItem>> ListAsync(
-        ReviewCaseStatus? status, Guid? after, int count, CancellationToken cancellationToken);
+        ReviewCaseCriteria criteria, int count, CancellationToken cancellationToken);
+
+    /// <summary>All that match, wherever the page starts.</summary>
+    Task<int> CountAsync(ReviewCaseCriteria criteria, CancellationToken cancellationToken);
 
     /// <param name="userId">Who is asking, to say what they did. The answer has no user id.</param>
     Task<ReviewCaseDetails?> GetAsync(Guid id, Guid userId, CancellationToken cancellationToken);

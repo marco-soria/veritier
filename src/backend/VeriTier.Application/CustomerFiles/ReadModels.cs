@@ -94,12 +94,3 @@ public sealed class CustomerFileListItem
 
     public required DateTimeOffset UpdatedAt { get; init; }
 }
-
-/// <param name="Items">Newest first.</param>
-/// <param name="Next">Pass it as <c>after</c> for the next page; null on the last one.</param>
-public sealed class CustomerFilePage(IReadOnlyList<CustomerFileListItem> items, Guid? next)
-{
-    public IReadOnlyList<CustomerFileListItem> Items { get; } = items;
-
-    public Guid? Next { get; } = next;
-}
