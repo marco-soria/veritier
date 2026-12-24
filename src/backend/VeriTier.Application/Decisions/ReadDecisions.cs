@@ -40,7 +40,7 @@ public sealed class DecisionListInput
 
     public string? Order { get; init; }
 
-    public Guid? After { get; init; }
+    public string? After { get; init; }
 }
 
 public sealed class DecisionCriteria
@@ -55,8 +55,11 @@ public sealed class DecisionCriteria
 
     public required ListOrder Order { get; init; }
 
-    /// <summary>The cursor of the last file of the page before. A position in the order, so any id gives an answer.</summary>
-    public required Guid? After { get; init; }
+    /// <summary>
+    /// The time that the order goes by, of the submission or of the decision, and the id of the file. Never the id of an assessment or a
+    /// decision: with it, somebody could find the values behind the evidence of an erased file (ADR-0022).
+    /// </summary>
+    public required TimeCursor? After { get; init; }
 }
 
 /// <summary>The files that wait for a decision, or that have one.</summary>
@@ -78,8 +81,13 @@ public sealed class ListDecisionFiles(IDecisionQueries queries)
             Ending = reader.Choice<CaseEnding>("ending", input.Ending),
             Order = reader.Choice<ListOrder>("order", input.Order)
                 ?? (state == DecisionState.Waiting ? ListOrder.OldestFirst : ListOrder.NewestFirst),
-            After = input.After,
+            After = input.After is null ? null : TimeCursor.Parse(input.After),
         };
+        if (input.After is not null && criteria.After is null)
+        {
+            reader.Errors.Add(new FieldError("after", FieldCodes.Invalid));
+        }
+
         if (criteria.Ending is not null && state != DecisionState.Waiting)
         {
             reader.Errors.Add(new FieldError("ending", FieldCodes.Invalid));
@@ -90,8 +98,8 @@ public sealed class ListDecisionFiles(IDecisionQueries queries)
             : await ListPage<DecisionFileItem>.ReadAsync(
                 count => queries.ListAsync(criteria, actor.UserId, count, cancellationToken),
                 () => queries.CountAsync(criteria, cancellationToken),
-                input.After,
-                file => file.Cursor);
+                criteria.After is null,
+                file => new TimeCursor(file.Decision?.DecidedAt ?? file.SubmittedAt, file.Id).ToString());
     }
 }
 

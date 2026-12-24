@@ -80,7 +80,11 @@ const isDecisionFile = (body: unknown): body is DecisionFile =>
   isOptional(body.caseOutcome, isText) &&
   isOptional(body.decision, isPastDecision);
 
-export const listDecisionFiles = listOf('/api/v1/decisions', isDecisionFile);
+/** The time that the order goes by, and the id of the file. */
+const isCursor = (value: unknown): value is string =>
+  isText(value) && isTime(value.slice(0, 27)) && value[27] === '_' && isId(value.slice(28));
+
+export const listDecisionFiles = listOf('/api/v1/decisions', isDecisionFile, isCursor);
 
 const ofFile = <T>(
   id: string,

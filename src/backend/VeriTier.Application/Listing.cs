@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using VeriTier.Domain;
 using VeriTier.Domain.CustomerFiles;
@@ -52,27 +53,52 @@ public sealed class SearchText
     }
 }
 
+/// <summary>
+/// A place in an order: a time and, among equal times, the id of a file. A position, so any time and id give an answer, also when that
+/// file has moved.
+/// </summary>
+public sealed record TimeCursor(DateTimeOffset Time, Guid Id)
+{
+    // As precise as PostgreSQL.
+    private const string TimeFormat = "yyyy-MM-dd'T'HH:mm:ss.ffffff'Z'";
+    private const int TimeLength = 27;
+
+    public static TimeCursor? Parse(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        // The length, because Guid ignores white space at both ends.
+        return text.Length == TimeLength + 1 + 36 && text[TimeLength] == '_'
+            && DateTimeOffset.TryParseExact(
+                text[..TimeLength], TimeFormat, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var time)
+            && Guid.TryParseExact(text[(TimeLength + 1)..], "D", out var id)
+                ? new TimeCursor(time, id)
+                : null;
+    }
+
+    public override string ToString() => $"{Time.UtcDateTime.ToString(TimeFormat, CultureInfo.InvariantCulture)}_{Id:D}";
+}
+
 /// <summary>One page of a list.</summary>
 /// <param name="items">In the order that was asked for.</param>
 /// <param name="next">Pass it as <c>after</c> for the next page, with the same criteria and order; null on the last one.</param>
 /// <param name="total">How many match, on the first page only. It can change while somebody reads.</param>
-public sealed class ListPage<T>(IReadOnlyList<T> items, Guid? next, int? total)
+public sealed class ListPage<T>(IReadOnlyList<T> items, string? next, int? total)
 {
     public const int Size = 50;
 
     public IReadOnlyList<T> Items { get; } = items;
 
-    public Guid? Next { get; } = next;
+    public string? Next { get; } = next;
 
     public int? Total { get; } = total;
 
     internal static async Task<ListPage<T>> ReadAsync(
-        Func<int, Task<IReadOnlyList<T>>> list, Func<Task<int>> count, Guid? after, Func<T, Guid> cursorOf)
+        Func<int, Task<IReadOnlyList<T>>> list, Func<Task<int>> count, bool isFirst, Func<T, string> cursorOf)
     {
         // One more than a page tells whether there is another.
         var items = await list(Size + 1);
         var hasMore = items.Count > Size;
-        int? total = after is not null ? null : hasMore ? await count() : items.Count;
+        int? total = !isFirst ? null : hasMore ? await count() : items.Count;
         return hasMore
             ? new ListPage<T>([.. items.Take(Size)], cursorOf(items[Size - 1]), total)
             : new ListPage<T>(items, null, total);

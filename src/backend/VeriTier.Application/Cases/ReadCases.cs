@@ -69,8 +69,8 @@ public sealed class ListReviewCases(IReviewCaseQueries queries)
             : await ListPage<ReviewCaseListItem>.ReadAsync(
                 count => queries.ListAsync(criteria, count, cancellationToken),
                 () => queries.CountAsync(criteria, cancellationToken),
-                input.After,
-                item => item.Id);
+                input.After is null,
+                item => item.Id.ToString("D"));
     }
 }
 

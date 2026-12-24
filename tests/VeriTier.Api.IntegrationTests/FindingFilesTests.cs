@@ -257,8 +257,11 @@ public sealed class FindingFilesTests(PostgresFixture postgres)
         Assert.Equal(Ids(newest).Take(49).Reverse(), Ids(mixed));
         foreach (var list in new[] { Files, Cases, Decisions, $"{Decisions}?state=Approved" })
         {
-            foreach (var cursor in new[] { (string?)first["next"], Guid.Empty.ToString(), Guid.AllBitsSet.ToString() })
+            // Decisions go by a time, and then by the id of the file.
+            var time = list.StartsWith(Decisions, StringComparison.Ordinal) ? "2027-01-01T00:00:00.000000Z_" : "";
+            foreach (var id in new[] { (string?)first["next"], Guid.Empty.ToString(), Guid.AllBitsSet.ToString() })
             {
+                var cursor = time + id;
                 foreach (var order in new[] { "NewestFirst", "OldestFirst" })
                 {
                     var query = $"{list}{(list.Contains('?', StringComparison.Ordinal) ? '&' : '?')}order={order}&after={cursor}";
@@ -275,6 +278,7 @@ public sealed class FindingFilesTests(PostgresFixture postgres)
     [InlineData(Cases, "{ \"text\": \"..\", \"hits\": \"Weak\" }", "text invalid,hits invalid")]
     [InlineData(Decisions, "{ \"state\": \"Draft\" }", "state invalid")]
     [InlineData(Decisions, "{ \"ending\": \"Open\" }", "ending invalid")]
+    [InlineData(Decisions, "{ \"after\": \"01990000-0000-7000-8000-000000000001\" }", "after invalid")]
     [InlineData(Decisions, "{ \"state\": \"Approved\", \"ending\": \"NoCase\" }", "ending invalid")]
     [InlineData(Reviews, "{ \"status\": \"Approved\", \"after\": \"01990000-0000-7000-8000-000000000001\" }", "status invalid,after invalid")]
     [InlineData(Reviews, "{ \"text\": \"z\", \"tier\": \"0\", \"after\": \"\" }", "text too_short,tier invalid,after invalid")]

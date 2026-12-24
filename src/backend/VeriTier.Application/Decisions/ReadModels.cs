@@ -21,11 +21,6 @@ public sealed class DecisionFileItem
 
     /// <summary>The newest one. Null while the file waits.</summary>
     public required DecisionItem? Decision { get; init; }
-
-    /// <summary>
-    /// The newest assessment while the file waits, and then the newest decision: their ids sort by time, and those of files do not.
-    /// </summary>
-    public required Guid Cursor { get; init; }
 }
 
 public sealed class DecisionItem
