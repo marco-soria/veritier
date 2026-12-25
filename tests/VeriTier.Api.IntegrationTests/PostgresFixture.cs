@@ -16,7 +16,15 @@ public sealed class PostgresFixture : IAsyncLifetime
 
     public string ConnectionString => _postgres.GetConnectionString();
 
-    public async ValueTask InitializeAsync() => await _postgres.StartAsync();
+    public async ValueTask InitializeAsync()
+    {
+        // PastFiles brings its own database. The containers of this one would end after the command, while a browser is open: on Linux that
+        // changes the network, and Chromium cancels its requests.
+        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable(PastFiles.Variable)))
+        {
+            await _postgres.StartAsync();
+        }
+    }
 
     public async ValueTask DisposeAsync() => await _postgres.DisposeAsync();
 

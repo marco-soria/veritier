@@ -81,16 +81,20 @@ function Start-App([string] $name, [string] $database) {
     $settings
 }
 
-# Trust: the server is empty, bound to loopback and gone after the run.
-function Start-Postgres([string] $name, [string] $publish, [string[]] $options) {
-    docker run --detach --name $name --publish $publish --env POSTGRES_HOST_AUTH_METHOD=trust --env POSTGRES_DB=veritier @options `
-        postgres:18-trixie | Out-Null
+# Trust: the server is empty, bound to loopback and gone after the run. It runs beside the process that keeps the container alive, so a test
+# can stop it and the container stays, with the data, the port and the network interface. Returns the port.
+function Start-Postgres([string] $name) {
+    docker run --detach --rm --init --name $name --publish '127.0.0.1::5432' --env POSTGRES_HOST_AUTH_METHOD=trust `
+        --env POSTGRES_DB=veritier --tmpfs /var/lib/postgresql postgres:18-trixie sleep infinity | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'The container of PostgreSQL did not start.' }
+    docker exec --detach $name docker-entrypoint.sh postgres
     if ($LASTEXITCODE -ne 0) { throw 'PostgreSQL did not start.' }
     # Over TCP: the image's setup phase answers on the socket only.
     Wait-Until 'PostgreSQL' {
         docker exec $name pg_isready --quiet --host 127.0.0.1 --username postgres --dbname veritier 2>$null
         $LASTEXITCODE -eq 0
     }
+    ((docker port $name 5432) | Select-Object -First 1).Split(':')[-1]
 }
 
 # The api has the real clock, so an integration test with its own clock writes files that are due.
@@ -112,8 +116,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'The api did not build.' }
 
     # The same image as the AppHost.
-    Start-Postgres $container '127.0.0.1::5432' @('--rm', '--tmpfs', '/var/lib/postgresql')
-    $databasePort = ((docker port $container 5432) | Select-Object -First 1).Split(':')[-1]
+    $databasePort = Start-Postgres $container
 
     $apiSettings = Start-App 'first' 'veritier'
 
@@ -147,10 +150,9 @@ try {
         pnpm run e2e --project=retention @workerOption
         if ($LASTEXITCODE -ne 0) { throw 'The end-to-end tests of the retention failed.' }
 
-        # A server that the tests stop and start: its data and its port have to outlive a stop.
+        # A server that the tests stop and start.
         Stop-Started
-        $databasePort = Get-FreePort
-        Start-Postgres $outageContainer "127.0.0.1:${databasePort}:5432" @()
+        $databasePort = Start-Postgres $outageContainer
         $settings = Start-App 'outage' 'veritier'
         Add-PastFiles $settings.ConnectionStrings__veritier
         $env:E2E_DATABASE_CONTAINER = $outageContainer
