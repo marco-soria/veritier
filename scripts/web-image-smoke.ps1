@@ -138,6 +138,13 @@ try {
         Check "$path is $status with the right headers" ($wrong.Count -eq 0) "($($wrong -join '; '))"
     }
 
+    # Browsers and phones ask for these two by name.
+    foreach ($icon in @(@('/favicon.ico', 'image/x-icon'), @('/apple-touch-icon.png', 'image/png'))) {
+        $response = Get-Url $icon[0]
+        $type = Get-Header $response 'Content-Type'
+        Check "$($icon[0]) is served as $($icon[1])" ($response.StatusCode -eq 200 -and $type -ceq $icon[1]) "($($response.StatusCode), $type)"
+    }
+
     Check 'A client-side route serves the SPA' ((Get-Url '/privacy').Content -ceq $index.Content)
     Check '/version.json is exact' ((Get-Url '/version.json').Content.Trim() -ceq "{`"sha`":`"$Sha`"}")
     $config = '{"auth":{"mode":"entra","clientId":"' + $settings.ENTRA_CLIENT_ID + '","authority":"' +
