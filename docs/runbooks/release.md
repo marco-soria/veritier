@@ -122,6 +122,16 @@ Whoever prepared a file, started a review of it or worked on its case never deci
 reviewer account can be ruled out. A review cannot be cancelled, so the way out is another account with the role Reviewer in Entra
 ([entra-setup.md](entra-setup.md)). Production has two.
 
+## When the database cannot be reached
+Pages say "VeriTier cannot be reached. Trying again…" and go on by themselves when it is back; nobody has to restart the api (ADR-0026). `/health` is a 503
+within about 3 seconds, and `/alive` stays 200. The log of the api has one line for each request, `The database is not available`, with a reason:
+
+| Reason | Look at |
+| --- | --- |
+| `CouldNotConnect` | Is PostgreSQL running, and has it free connections? With a healthy `/health`, the pool of the api is full: something of ours is slow |
+| `ConnectionLost` | A restart of PostgreSQL. Saves of that moment are there whole or not at all |
+| `CommandTookTooLong` | With a healthy `/health` it is probably a slow query or a lock of ours, not an outage |
+
 ## Variables of the Compose file
 They are set in Dokploy; `deploy/compose/.env.example` lists them all. A release that adds a required variable needs it
 there **before** the merge, because every green merge deploys and the api does not start without it.

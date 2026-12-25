@@ -47,7 +47,7 @@ export const listOf =
     const query = new URLSearchParams(chosen).toString();
     return send<ListPage<T>, InvalidCriteria>({
       ...(text
-        ? { path: `${path}/search`, write: { method: 'POST', body: { ...chosen, text } } }
+        ? { path: `${path}/search`, write: { method: 'POST', body: { ...chosen, text } }, isQuestion: true }
         : { path: query ? `${path}?${query}` : path }),
       getAccessToken,
       signal,

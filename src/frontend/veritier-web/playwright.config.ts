@@ -22,6 +22,8 @@ export default defineConfig({
     { name: 'screening', testDir: 'e2e/screening' },
     // Another one, with files from two months ago.
     { name: 'retention', testDir: 'e2e/retention' },
+    // The same files on a PostgreSQL server of its own, because these stop it.
+    { name: 'outage', testDir: 'e2e/outage' },
     // The production container with a mocked Entra.
     { name: 'image', testDir: 'e2e/image' },
   ],

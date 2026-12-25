@@ -58,7 +58,7 @@ describe('getCase', () => {
   });
 
   it('says that there is none', async () => {
-    const fetchMock = answers(problem(404, {}), problem(404, {}));
+    const fetchMock = answers(problem(404, { traceId: 'synthetic' }), problem(404, { traceId: 'synthetic' }));
 
     expect(await getCase('../me', token)).toEqual({ kind: 'notFound' });
     expect(fetchMock.mock.lastCall?.[0]).toBe('/api/v1/cases/..%2Fme');

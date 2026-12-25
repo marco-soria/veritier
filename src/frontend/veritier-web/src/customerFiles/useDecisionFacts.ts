@@ -18,7 +18,7 @@ export interface DecisionFacts extends Decisions {
   hits: ReviewCaseHit[] | null;
 }
 
-type Loaded<T> = [result: T | ApiFailure | null, reload: () => void];
+type Loaded<T> = readonly [result: T | ApiFailure | null, reload: () => void];
 
 /** Everything that a decision needs, or a failure: nobody decides without seeing the findings. A draft has nothing yet. */
 export function useDecisionFacts(

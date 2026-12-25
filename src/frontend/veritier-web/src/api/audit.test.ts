@@ -19,7 +19,7 @@ describe('listTimeline', () => {
   });
 
   it('knows a file that does not exist', async () => {
-    vi.stubGlobal('fetch', () => Promise.resolve(Response.json({}, { status: 404 })));
+    vi.stubGlobal('fetch', () => Promise.resolve(Response.json({ traceId: 'synthetic' }, { status: 404 })));
 
     expect(await listTimeline(fileId, token)).toEqual({ kind: 'notFound' });
   });

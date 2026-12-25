@@ -27,7 +27,7 @@ with a unique key. The first request changes the version or takes the key, so th
 
 ## Where a repeat is not the same
 - **Creating again with another document number makes a second file.** The number is all that tells two customers apart. Somebody who got no answer,
-  corrects the number and sends the form again has both files.
+  corrects the number and sends the form again has both files. After a lost answer the form says to keep the number.
 - **Creating again after the first file was erased makes a second file.** The erasure also removes the fingerprint (ADR-0022), so that the same person can
   start again.
 - **"Compare" and "Erase due files" go on.** The second request does the next 50 or 25 files. That is what a run is, and no file is done twice. Whoever

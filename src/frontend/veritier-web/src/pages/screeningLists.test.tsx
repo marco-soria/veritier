@@ -165,7 +165,7 @@ describe('the entries', () => {
   });
 
   it('says that a list does not exist, with a way back', async () => {
-    answers(accessOf(), new Response(null, { status: 404 }));
+    answers(accessOf(), Response.json({ traceId: 'synthetic' }, { status: 404 }));
     renderApp(`/screening-lists/${screeningList.id}`, signedIn);
 
     await waitFor(() => {

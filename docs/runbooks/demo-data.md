@@ -119,5 +119,5 @@ out-of-memory event and no restart, and every one of the 20,424 requests of thos
 400 MiB from which the seed would need a heap limit, so the command has none.
 
 ## Connections
-The api and the seed are two processes, and each opens at most 20 connections to PostgreSQL (VT-D-100). The seed works on
+The api and the seed are two processes, and each opens at most 20 connections to PostgreSQL (VT-D-177). The seed works on
 one customer at a time and was seen with one.

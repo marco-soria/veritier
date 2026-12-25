@@ -14,7 +14,7 @@ less than 2 s with 20,000 files.
 2. With a kept head, paste it into "Kept head" and select "Check with the kept head". Without one, select "Run the check".
 3. The result must be "Everything matches.", and with a kept head also "The kept head still matches."
 
-"Another check is running": wait a moment and try again.
+"Another check is running": wait a moment and try again. When VeriTier cannot be reached, the check is not repeated by itself: run it again.
 
 ## Keep the head
 Select "Copy the head" and save it with its date **outside the VPS and its backups**, for example in the password manager. Whoever can

@@ -312,12 +312,16 @@ public sealed class CustomerFileTests(PostgresFixture postgres) : IAsyncLifetime
         HttpStatusCode.BadRequest,
         "malformed_request");
 
-    /// <summary>As the end-to-end tests do. PostgreSQL is shared with other apps, so the api must not take its connections.</summary>
+    /// <summary>As the end-to-end tests do. PostgreSQL is shared with other apps, so the api must not take its connections: 20, with that of /health.</summary>
     [Fact]
-    public async Task Create_ManyAtOnce_AllSucceedWithinThePoolLimit()
+    public async Task Create_ManyAtOnceWithAHealthCheck_AllSucceedWithinTwentyConnections()
     {
-        const int limit = 20;
+        const int pool = 19;
         const int count = 105;
+        // Counts the connections of this api alone, also those that end at once.
+        await using var line = new DatabaseLine(_database);
+        await using var factory = new ApiFactory(line.ConnectionString);
+        using var analyst = factory.CreateClient().WithToken(TestTokens.Create(roles: ["Analyst"]));
         await using var holder = await Database.OpenAsync(_database);
         await using (var take = new NpgsqlCommand($"SELECT pg_advisory_lock({UnitOfWork.AdvisoryLockKey})", holder))
         {
@@ -326,9 +330,9 @@ public sealed class CustomerFileTests(PostgresFixture postgres) : IAsyncLifetime
 
         // No commit can end before the lock is free, so every request that gets a connection keeps it.
         var running = Enumerable.Range(0, count).Select(index => Task.Run(
-            () => _analyst.PostAsJsonAsync(Files, SyntheticFile.Body($"ZZ{index:000000}"), _cancellationToken), _cancellationToken)).ToArray();
-        var connections = $"SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND pid NOT IN (pg_backend_pid(), {holder.ProcessID})";
-        while (await Database.ScalarAsync<long>(_database, connections + " AND wait_event_type = 'Lock'") < limit)
+            () => analyst.PostAsJsonAsync(Files, SyntheticFile.Body($"ZZ{index:000000}"), _cancellationToken), _cancellationToken)).ToArray();
+        const string waiting = "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'";
+        while (await Database.ScalarAsync<long>(_database, waiting) < pool)
         {
             Assert.DoesNotContain(running, task => task.IsCompleted);
             await Task.Delay(50, _cancellationToken);
@@ -336,7 +340,11 @@ public sealed class CustomerFileTests(PostgresFixture postgres) : IAsyncLifetime
 
         // Time for a pool without the limit to grow.
         await Task.Delay(500, _cancellationToken);
-        Assert.Equal(limit, await Database.ScalarAsync<long>(_database, connections));
+        Assert.Equal(pool, line.MostOpen);
+        // It does not wait for the pool.
+        using var health = await analyst.GetAsync(Relative("/health"), _cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, health.StatusCode);
+        Assert.Equal(pool + 1, line.MostOpen);
         await holder.DisposeAsync();
 
         foreach (var response in await Task.WhenAll(running))
@@ -347,8 +355,7 @@ public sealed class CustomerFileTests(PostgresFixture postgres) : IAsyncLifetime
             }
         }
 
-        // Idle connections stay open, so a later peak would still show.
-        Assert.Equal(limit, await Database.ScalarAsync<long>(_database, connections));
+        Assert.Equal(pool + 1, line.MostOpen);
         await AssertChainAsync(count);
     }
 

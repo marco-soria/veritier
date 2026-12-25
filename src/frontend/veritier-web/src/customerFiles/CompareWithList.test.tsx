@@ -115,10 +115,11 @@ describe('the comparison with the active list', () => {
     [
       new Response(null, { status: 429, headers: { 'Retry-After': '7' } }),
       'Too many requests. Try again in 7 s.',
-      'Try again',
+      'Continue',
     ],
     [new Response(null, { status: 401 }), 'Your session is no longer valid.', 'Sign in again'],
-    [new Response(null, { status: 500 }), 'There was no usable answer.', 'Try again'],
+    [new Response(null, { status: 500 }), 'There was no usable answer.', 'Continue'],
+    [new Response(null, { status: 503 }), /more files may be compared already/, 'Continue'],
   ])('stops on a failure and says what was saved (%#)', async (answer, words, offered) => {
     const { posts } = serve({ statuses: [status(60), status(10)], answers: [progress(50, 0, 10), answer] });
     renderApp('/reviews', signedIn);
@@ -135,16 +136,19 @@ describe('the comparison with the active list', () => {
   });
 
   it('goes on after a failure where it stopped', async () => {
-    const answers = [new Response(null, { status: 500 }), progress(10, 0, 0)];
-    const { posts } = serve({ statuses: [status(10), status(10), status(0)], answers });
+    const answers = [progress(50, 2, 20), new Response(null, { status: 503 }), progress(10, 1, 0)];
+    const { posts } = serve({ statuses: [status(70), status(10), status(0)], answers });
     renderApp('/reviews', signedIn);
     await compare();
     await screen.findByRole('button', { name: 'Compare them now' });
 
-    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
 
-    expect(await screen.findByText(/^The comparison is complete\. 10 approved files/)).toBeVisible();
-    expect(posts()).toHaveLength(2);
+    // The answer that was lost had files too.
+    expect(
+      await screen.findByText(/^The comparison is complete\. At least 60 approved files .* 3 with new hits/),
+    ).toBeVisible();
+    expect(posts()).toHaveLength(3);
   });
 
   it('ends when the user leaves the page', async () => {

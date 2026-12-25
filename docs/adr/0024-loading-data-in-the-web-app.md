@@ -4,7 +4,7 @@
 - Date: 2026-12-24
 
 ## Context
-Most React apps use a library for server state, such as TanStack Query. This one has `send` for every request, the hook `useLoad` (about 30 lines) and
+Most React apps use a library for server state, such as TanStack Query. This one has `send` for every request, the hook `useLoad` (43 lines) and
 `FindList` for lists. No document said why.
 
 ## Decision
@@ -29,7 +29,8 @@ All of them can be changed. What stays then is a hook that loads, cancels and lo
   (ADR-0025), so nobody overwrites what they did not see.
 - **Going back loads again.** The queries take milliseconds.
 - **No tools to look at the cache, and no known pattern for a new developer.** They read one short hook instead.
-- Repeating a read during a short outage is ours to write. It is one place, `useLoad` and `send`.
+- **Repeating a read during a short outage is ours to write** (ADR-0026). It lives in `api/outage.ts` (105 lines) and in `send` in `api/client.ts`, which grew from
+  103 to 170 lines. `useLoad` only grew from 33 to 43.
 
 ## What would change the decision
 Any one of these:
@@ -37,6 +38,10 @@ Any one of these:
 - A page has to refresh by itself, for example a queue that several people watch.
 - A page shows a change before the api confirms it, and has to take it back when it is refused.
 - `useLoad` starts to grow its own cache, or rules of its own for when data is old.
+
+**Since ADR-0026 the last one is close.** `useLoad` has a `refresh` that keeps the old result while VeriTier cannot be reached. It is not there yet: the result
+lives in the component and goes away with it, so there is still no cache, and nothing decides by itself that data is old. The user asks for the reload, and the
+old result is shown only during an outage, with a message. A second rule of this kind would be the reason.
 
 Then the library comes in with no cache time for customer data, no silent repeats and everything cleared on sign-out.
 

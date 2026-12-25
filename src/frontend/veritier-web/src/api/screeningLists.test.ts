@@ -52,7 +52,7 @@ describe('reading', () => {
   });
 
   it('knows a list that does not exist', async () => {
-    answers(new Response(null, { status: 404 }));
+    answers(Response.json({ traceId: 'synthetic' }, { status: 404 }));
 
     expect(await listScreeningEntries('not an id', token)).toEqual({ kind: 'notFound' });
   });

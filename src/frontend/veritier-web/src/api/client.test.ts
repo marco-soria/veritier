@@ -27,7 +27,6 @@ describe('getMyAccess', () => {
     [429, {}, { kind: 'tooManyRequests', retryAfterSeconds: null }],
     [429, { 'Retry-After': 'soon' }, { kind: 'tooManyRequests', retryAfterSeconds: null }],
     [500, {}, { kind: 'error' }],
-    [404, {}, { kind: 'error' }],
   ])('maps status %i with headers %o', async (status, headers, expected) => {
     answerWith({ title: 'Text from the server' }, { status, headers: headers as Record<string, string> });
 
@@ -54,13 +53,7 @@ describe('getMyAccess', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('gives a generic error when the network or the token request fails', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() => Promise.reject(new TypeError('offline'))),
-    );
-
-    expect(await getMyAccess(token)).toEqual({ kind: 'error' });
+  it('gives a generic error when the token request fails', async () => {
     expect(await getMyAccess(() => Promise.reject(new Error('timed_out')))).toEqual({ kind: 'error' });
   });
 });

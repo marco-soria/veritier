@@ -118,7 +118,7 @@ describe('getCustomerFile', () => {
   it('knows a file that does not exist, and keeps the shared outcomes', async () => {
     answers(
       Response.json({ code: 'customer_file_not_found' }, { status: 404 }),
-      new Response(null, { status: 404 }),
+      Response.json({ traceId: 'synthetic' }, { status: 404 }),
       new Response(null, { status: 401 }),
       new Response(null, { status: 500 }),
     );
@@ -183,7 +183,7 @@ describe('saving', () => {
     [400, { code: 'invalid_fields', errors: [] }, { kind: 'error' }],
     [400, { code: 'invalid_fields', errors: [{ field: 'givenName' }] }, { kind: 'error' }],
     [400, null, { kind: 'error' }],
-    [404, {}, { kind: 'error' }],
+    [404, { traceId: 'synthetic' }, { kind: 'error' }],
     [409, { code: 'duplicate_document' }, { kind: 'error' }],
     [409, { code: 'duplicate_document', existingId: '../me' }, { kind: 'error' }],
     [409, { code: 'something_new' }, { kind: 'error' }],

@@ -15,6 +15,7 @@ internal static class VersionEndpoint
     public static void MapVersionEndpoint(this IEndpointRouteBuilder endpoints) =>
         endpoints.MapGet(Path, () => TypedResults.Ok(new VersionResponse(_sha)))
             .Answers<VersionResponse>("Says which commit the api was built from.")
+            .NeedsNoDatabase()
             .AllowAnonymous()
             .WithNoStore();
 }

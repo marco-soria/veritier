@@ -1,8 +1,8 @@
 #!/usr/bin/env pwsh
 # End-to-end tests with development sign-in: a throwaway PostgreSQL container, the api in Development and the Vite server
 # on free ports, then Playwright; then the seed command and the tests of the seeded database; then the tests that publish
-# a second list, and those of "Retention", each with a database, an api and a Vite server of their own. Runs the same way on Windows and in CI, and always
-# stops what it started.
+# a second list, those of "Retention" and those of an outage, each with a database, an api and a Vite server of their own. Runs the same
+# way on Windows and in CI, and always stops what it started.
 # It does not use the AppHost, so the owner's Entra secrets play no part.
 # First run on a machine: `pnpm install` and `pnpm exec playwright install chromium` in src/frontend/veritier-web.
 [CmdletBinding()]
@@ -19,6 +19,7 @@ $web = Join-Path $root 'src/frontend/veritier-web'
 $apiProject = Join-Path $root 'src/backend/VeriTier.Api'
 $id = [guid]::NewGuid().ToString('N')
 $container = "veritier-e2e-$id"
+$outageContainer = "$container-outage"
 $logs = Join-Path ([System.IO.Path]::GetTempPath()) "veritier-e2e-$id"
 $processes = [System.Collections.Generic.List[System.Diagnostics.Process]]::new()
 $workerOption = $Workers -gt 0 ? @("--workers=$Workers") : @()
@@ -80,22 +81,42 @@ function Start-App([string] $name, [string] $database) {
     $settings
 }
 
+# Trust: the server is empty, bound to loopback and gone after the run. It runs beside the process that keeps the container alive, so a test
+# can stop it and the container stays, with the data, the port and the network interface. Returns the port.
+function Start-Postgres([string] $name) {
+    docker run --detach --rm --init --name $name --publish '127.0.0.1::5432' --env POSTGRES_HOST_AUTH_METHOD=trust `
+        --env POSTGRES_DB=veritier --tmpfs /var/lib/postgresql postgres:18-trixie sleep infinity | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'The container of PostgreSQL did not start.' }
+    docker exec --detach $name docker-entrypoint.sh postgres
+    if ($LASTEXITCODE -ne 0) { throw 'PostgreSQL did not start.' }
+    # Over TCP: the image's setup phase answers on the socket only.
+    Wait-Until 'PostgreSQL' {
+        docker exec $name pg_isready --quiet --host 127.0.0.1 --username postgres --dbname veritier 2>$null
+        $LASTEXITCODE -eq 0
+    }
+    ((docker port $name 5432) | Select-Object -First 1).Split(':')[-1]
+}
+
+# The api has the real clock, so an integration test with its own clock writes files that are due.
+function Add-PastFiles([string] $connection) {
+    $env:VERITIER_E2E_DATABASE = $connection
+    Push-Location $root
+    try {
+        dotnet test --project tests/VeriTier.Api.IntegrationTests --explicit only `
+            --filter-class VeriTier.Api.IntegrationTests.PastFiles
+        if ($LASTEXITCODE -ne 0) { throw 'The files of the past were not written.' }
+    }
+    finally { Pop-Location }
+}
+
 $passed = $false
 New-Item -ItemType Directory -Path $logs | Out-Null
 try {
     dotnet build $apiProject --nologo --verbosity quiet
     if ($LASTEXITCODE -ne 0) { throw 'The api did not build.' }
 
-    # The same image as the AppHost. Trust: the server is empty, bound to loopback and gone after the run.
-    docker run --detach --rm --name $container --publish '127.0.0.1::5432' --env POSTGRES_HOST_AUTH_METHOD=trust `
-        --env POSTGRES_DB=veritier --tmpfs /var/lib/postgresql postgres:18-trixie | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw 'PostgreSQL did not start.' }
-    # Over TCP: the image's setup phase answers on the socket only.
-    Wait-Until 'PostgreSQL' {
-        docker exec $container pg_isready --quiet --host 127.0.0.1 --username postgres --dbname veritier 2>$null
-        $LASTEXITCODE -eq 0
-    }
-    $databasePort = ((docker port $container 5432) | Select-Object -First 1).Split(':')[-1]
+    # The same image as the AppHost.
+    $databasePort = Start-Postgres $container
 
     $apiSettings = Start-App 'first' 'veritier'
 
@@ -121,21 +142,22 @@ try {
         pnpm run e2e --project=screening @workerOption
         if ($LASTEXITCODE -ne 0) { throw 'The end-to-end tests of the second list failed.' }
 
-        # Files that are due. The api has the real clock, so an integration test with its own clock writes them.
         Stop-Started
         docker exec $container createdb --host 127.0.0.1 --username postgres veritier_retention
         if ($LASTEXITCODE -ne 0) { throw 'The database of the retention was not created.' }
         $settings = Start-App 'retention' 'veritier_retention'
-        $env:VERITIER_E2E_DATABASE = $settings.ConnectionStrings__veritier
-        Push-Location $root
-        try {
-            dotnet test --project tests/VeriTier.Api.IntegrationTests --explicit only `
-                --filter-class VeriTier.Api.IntegrationTests.PastFiles
-            if ($LASTEXITCODE -ne 0) { throw 'The files of the past were not written.' }
-        }
-        finally { Pop-Location }
+        Add-PastFiles $settings.ConnectionStrings__veritier
         pnpm run e2e --project=retention @workerOption
         if ($LASTEXITCODE -ne 0) { throw 'The end-to-end tests of the retention failed.' }
+
+        # A server that the tests stop and start.
+        Stop-Started
+        $databasePort = Start-Postgres $outageContainer
+        $settings = Start-App 'outage' 'veritier'
+        Add-PastFiles $settings.ConnectionStrings__veritier
+        $env:E2E_DATABASE_CONTAINER = $outageContainer
+        pnpm run e2e --project=outage @workerOption
+        if ($LASTEXITCODE -ne 0) { throw 'The end-to-end tests of an outage failed.' }
     }
     finally { Pop-Location }
     $passed = $true
@@ -144,8 +166,9 @@ finally {
     $env:E2E_BASE_URL = $null
     $env:E2E_API_URL = $null
     $env:VERITIER_E2E_DATABASE = $null
+    $env:E2E_DATABASE_CONTAINER = $null
     Stop-Started
-    docker rm --force --volumes $container 2>$null | Out-Null
+    docker rm --force --volumes $container $outageContainer 2>$null | Out-Null
     if (-not $passed) {
         Get-ChildItem $logs | ForEach-Object { Write-Host "--- $($_.Name)"; Get-Content $_ -Tail 40 | Write-Host }
     }

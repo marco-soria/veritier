@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode, type SubmitEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { messageFor } from '../components/LoadStatus.tsx';
+import { MayBeYours } from '../components/MayBeYours.tsx';
 import type { ApiFailure, ApiResult, GetAccessToken } from '../api/client.ts';
 import type { CustomerFile, CustomerFileInput, SaveFailure } from '../api/customerFiles.ts';
 import { useAuthSession } from '../auth/AuthSession.ts';
@@ -114,9 +115,11 @@ export function CustomerFileForm({ file, save, loadCurrent, isCurrentVersion, ca
             outcome={outcome}
             errors={errors}
             hasUnknown={hasUnknown}
+            isEdit={isEdit}
             cancelTo={cancelTo}
             onLoadCurrent={() => void replaceWithCurrent()}
           />
+          <MayBeYours failure={outcome} />
         </Message>
       )}
       <Group title="Personal details">
@@ -226,11 +229,12 @@ interface SummaryProps {
   outcome: Outcome;
   errors: FieldErrors;
   hasUnknown: boolean;
+  isEdit: boolean;
   cancelTo: string;
   onLoadCurrent: () => void;
 }
 
-function Summary({ outcome, errors, hasUnknown, cancelTo, onLoadCurrent }: SummaryProps) {
+function Summary({ outcome, errors, hasUnknown, isEdit, cancelTo, onLoadCurrent }: SummaryProps) {
   const { signIn } = useAuthSession();
 
   switch (outcome.kind) {
@@ -301,6 +305,15 @@ function Summary({ outcome, errors, hasUnknown, cancelTo, onLoadCurrent }: Summa
       );
     case 'notAllowed':
       return <p>The file was not saved. Your account is not allowed to save customer files.</p>;
+    case 'unavailable':
+      return (
+        <>
+          <p className="font-semibold">{messageFor(outcome, '')}</p>
+          <p>What you typed is still here. Save it again when you want.</p>
+          {/* Only the number tells the first file from the second (ADR-0025). */}
+          {!isEdit && <p>Keep the same document number: then it cannot be saved twice.</p>}
+        </>
+      );
     case 'tooManyRequests':
     case 'error':
       return <p>{messageFor(outcome, 'There was no usable answer, so the file may not be saved. Try again.')}</p>;

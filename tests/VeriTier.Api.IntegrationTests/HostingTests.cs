@@ -21,7 +21,7 @@ public sealed class HostingTests(PostgresFixture postgres) : IAsyncDisposable
     {
         await using var database = new PostgreSqlBuilder(PostgresFixture.Image).Build();
         await database.StartAsync(_cancellationToken);
-        await using var factory = new ApiFactory(database.GetConnectionString() + ";Timeout=5");
+        await using var factory = new ApiFactory(database.GetConnectionString());
         using var client = factory.CreateClient();
         await AssertStatusWordAsync(client, "/health", HttpStatusCode.OK, "Healthy");
 
@@ -29,6 +29,23 @@ public sealed class HostingTests(PostgresFixture postgres) : IAsyncDisposable
 
         await AssertStatusWordAsync(client, "/health", HttpStatusCode.ServiceUnavailable, "Unhealthy");
         await AssertStatusWordAsync(client, "/alive", HttpStatusCode.OK, "Healthy");
+    }
+
+    /// <summary>Everybody can call it without a limit, so it must not take the connections of the server.</summary>
+    [Fact]
+    public async Task Health_ManyAtOnceWhileTheDatabaseHangs_OpenOneConnection()
+    {
+        await using var line = new DatabaseLine(await postgres.CreateDatabaseAsync());
+        await using var factory = new ApiFactory(line.ConnectionString);
+        using var client = factory.CreateClient();
+        line.Set(LineState.Silent);
+        var before = line.Accepted;
+
+        var answers = await Task.WhenAll(Enumerable.Range(0, 30).Select(
+            _ => client.GetAsync(new Uri("/health", UriKind.Relative), _cancellationToken)));
+
+        Assert.All(answers, answer => Assert.Equal(HttpStatusCode.ServiceUnavailable, answer.StatusCode));
+        Assert.Equal(1, line.Accepted - before);
     }
 
     [Fact]

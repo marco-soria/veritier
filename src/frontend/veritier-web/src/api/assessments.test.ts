@@ -8,7 +8,7 @@ const [hit] = assessment.run.hits;
 
 describe('getAssessment', () => {
   it('returns the assessment, and knows a file without one', async () => {
-    const fetchMock = answers(Response.json(assessment), Response.json({}, { status: 404 }));
+    const fetchMock = answers(Response.json(assessment), Response.json({ traceId: 'synthetic' }, { status: 404 }));
 
     expect(await getAssessment(fileId, token)).toEqual({ kind: 'ok', value: assessment });
     expect(await getAssessment(fileId, token)).toEqual({ kind: 'notFound' });

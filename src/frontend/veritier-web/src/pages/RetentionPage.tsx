@@ -6,6 +6,7 @@ import { eraseDueFiles, getRetention, type RetentionPeriod, type RetentionStatus
 import { useLoad } from '../api/useLoad.ts';
 import { useAuthSession } from '../auth/AuthSession.ts';
 import { LoadStatus } from '../components/LoadStatus.tsx';
+import { RunStop } from '../components/RunStop.tsx';
 import { TwoSteps } from '../components/TwoSteps.tsx';
 import { Button } from '../components/ui/Button.tsx';
 import { Message } from '../components/ui/Message.tsx';
@@ -41,7 +42,21 @@ interface Run {
   isCleanupPending: boolean;
   /** Null while it runs. A run ends when the api has no next file, because refused ones stay due. */
   end: 'done' | ApiFailure | null;
+  /** The cursor of the next files. */
+  after: string | null;
+  /** The files of an answer that was lost are not in the sums. */
+  hasLostAnswer: boolean;
 }
+
+const newRun = (left: number): Run => ({
+  erased: 0,
+  refused: [],
+  left,
+  isCleanupPending: false,
+  end: null,
+  after: null,
+  hasLostAnswer: false,
+});
 
 const files = (count: number) => `${count.toString()} ${count === 1 ? 'file' : 'files'}`;
 
@@ -63,27 +78,28 @@ function Retention() {
     };
   }, []);
 
-  const start = async (due: number) => {
-    let current: Run = { erased: 0, refused: [], left: due, isCleanupPending: false, end: null };
-    let after: string | null = null;
+  /** From the start, or on from where a run stopped. */
+  const go = async (from: Run) => {
+    let current: Run = { ...from, end: null };
     setRun(current);
     while (current.end === null) {
-      const answer = await eraseDueFiles(after, getAccessToken);
+      const answer = await eraseDueFiles(current.after, getAccessToken);
       if (isGone.current) {
         return;
       }
 
       if (answer.kind !== 'ok') {
-        current = { ...current, end: answer };
+        current = { ...current, end: answer, hasLostAnswer: current.hasLostAnswer || answer.kind === 'unavailable' };
       } else {
         const { erased, refused, next, left, isCleanupPending } = answer.value;
-        after = next;
         current = {
+          ...current,
           erased: current.erased + erased,
           refused: [...current.refused, ...refused],
           left,
           isCleanupPending,
           end: next === null ? 'done' : null,
+          after: next,
         };
       }
       setRun(current);
@@ -95,7 +111,7 @@ function Retention() {
   const isRunning = run?.end === null;
   return (
     <>
-      {run && <RunMessage run={run} onRetry={() => void start(status?.due ?? run.left)} />}
+      {run && <RunMessage run={run} onContinue={() => void go(run)} />}
       {!isRunning && (
         <LoadStatus
           result={result}
@@ -104,7 +120,7 @@ function Retention() {
           onRetry={reload}
         />
       )}
-      {!isRunning && status && <Due status={status} onStart={() => void start(status.due)} />}
+      {!isRunning && status && <Due status={status} onStart={() => void go(newRun(status.due))} />}
       {status && <Policy status={status} hasNumbers={!isRunning} />}
     </>
   );
@@ -144,6 +160,7 @@ function Due({
             start={due === 1 ? 'Erase the file that is due' : `Erase the ${files(due)} that are due`}
             question={`Erase ${files(due)}?`}
             confirm={due === 1 ? 'Yes, erase it' : 'Yes, erase them'}
+            isDanger
             busy=""
             isConfirming={isConfirming}
             isBusy={false}
@@ -224,11 +241,11 @@ const named = 10;
 
 /** It has the focus when the run starts and when it ends. In between only the text changes, or a screen reader would never stop. */
 function RunMessage({
-  run: { erased, refused, left, isCleanupPending, end },
-  onRetry,
+  run: { erased, refused, left, isCleanupPending, end, hasLostAnswer },
+  onContinue,
 }: {
   run: Run;
-  onRetry: () => void;
+  onContinue: () => void;
 }) {
   const message = useRef<HTMLDivElement>(null);
   const isRunning = end === null;
@@ -247,11 +264,16 @@ function RunMessage({
           <p>You can leave this page: what was erased is saved, and the rest can be erased later.</p>
         </>
       )}
-      {end === 'done' && <p className="font-semibold">The run is complete. {files(erased)} erased.</p>}
+      {end === 'done' && (
+        <p className="font-semibold">
+          The run is complete. {hasLostAnswer && 'At least '}
+          {files(erased)} erased.
+        </p>
+      )}
       {end !== null && end !== 'done' && (
         <>
           <p>The run stopped. {files(erased)} erased.</p>
-          <LoadStatus result={end} loading="" error="There was no usable answer." onRetry={onRetry} />
+          <RunStop end={end} what="erased" onContinue={onContinue} />
         </>
       )}
       {!isRunning && refused.length > 0 && (
