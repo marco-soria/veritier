@@ -12,6 +12,28 @@ The reasons are in ADR-0008. This file holds names only, never values.
 
 GitHub keeps one waiting run. When merges come faster than the workflow, a commit in between can end without images.
 
+## Make a release
+A release is a tag on a commit that is already deployed. Its notes are a file, `docs/release-notes/<tag>.md`, in the pull request that is merged last.
+
+1. Before the merge, run the `[auto]` steps of the [manual smoke](../testing/manual-smoke.md), `pwsh scripts/demo.ps1 -Screenshots` among them.
+2. Merge, and wait until the deploy job ends with `RESULT: PASS (8/8)`. **Merge and push nothing else until the tag exists.**
+3. Compare the SHA of the site with the head of `main`, and tag that SHA. The command does nothing when they differ:
+
+   ```powershell
+   git switch main
+   git pull --ff-only
+   $sha = git rev-parse HEAD
+   $live = (Invoke-RestMethod https://veritier.marcosoria.dev/version.json).sha
+   if ($live -ceq $sha) {
+     gh release create v1.0.0 --target $sha --title "VeriTier v1.0.0" --notes-file docs/release-notes/v1.0.0.md
+   } else { "No release: the site runs $live, and main is at $sha." }
+   ```
+
+4. Open the release page and follow its links. Those to files of the tag work only from now on.
+
+**When the deploy does not pass, there is no tag.** Fix it with another pull request and start again at step 1, with the commit of that merge. If the
+site is broken meanwhile, [roll back](#roll-back) first. A tag that exists never moves: a fix after it is a new version.
+
 ## Read the digests
 The summary of the `images` run lists image, tag and digest. To check a tag:
 

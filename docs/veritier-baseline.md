@@ -211,7 +211,7 @@ Retention and erasure (ADR-0022)
 | 2 | Onboarding + screening + risk scoring | A seeded file goes Draft → Submitted → assessed with tier and hits, all audited. Met on 2026-12-23: `PhaseGateTests` and `e2e/seeded/phaseGate.spec.ts` |
 | 3 | Cases, four-eyes decisions, audit timeline and hash-chain check | Reviewer approves an EDD file; self-approval refused (API + E2E). Met on 2026-12-23: `PhaseGateTests` and `e2e/seeded/phaseGate.spec.ts` |
 | 4 | Periodic review queue (done in Brief #14), re-screening on a new list version (done in Brief #15), retention and erasure (done in Brief #16) | Erasure test proves personal fields are gone and the audit chain still verifies. Met on 2026-12-24: `Gate_CustomerWithEveryKindOfRow_LeavesNothingThatLeadsToThem` in `ErasureTests` |
-| 5 | Polish: README, videos, OpenAPI with Scalar in Development (done in Brief #17), what the user sees during a short loss of the database (done in Brief #17), an environment for the demo and a manual smoke (Brief #18), release `v1.0.0` | Release tagged; videos linked |
+| 5 | Polish: README, videos, OpenAPI with Scalar in Development (done in Brief #17), what the user sees during a short loss of the database (done in Brief #17), an environment for the demo and a manual smoke (Brief #18), release `v1.0.0` | Release tagged; videos linked. Met when `v1.0.0` is tagged on the merge of Part B of Brief #18, which links both videos |
 
 ## 8. Phase 0 answers
 | # | Question | Answer | Rejected |

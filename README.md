@@ -9,7 +9,7 @@ risk score, needs a second person for every decision, and keeps an audit trail t
 **Live demo:** <https://veritier.marcosoria.dev>. Anybody who signs up reads everything as a guest and changes nothing. To do the work
 yourself, [try it locally](#try-it).
 
-**Videos:** they follow with release `v1.0.0`.
+**Videos:** [product demo](https://youtu.be/6Rk56-dBqlk) and [technical deep dive](https://youtu.be/mGJ_oduoIG4).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/customer-files-dark.png">
@@ -25,7 +25,7 @@ yourself, [try it locally](#try-it).
 | 2 | Done | Customer files, screening, risk score and tier, demo data | [05](docs/briefs/brief-05-customer-files-and-audit.md) to [09](docs/briefs/brief-09-demo-data-and-phase-gate.md) | [0009](docs/adr/0009-document-fingerprints.md) to [0015](docs/adr/0015-demo-data.md) |
 | 3 | Done | Cases, decisions by a second person, the audit check, search | [10](docs/briefs/brief-10-review-cases.md) to [13](docs/briefs/brief-13-finding-files.md) | [0016](docs/adr/0016-review-cases.md) to [0019](docs/adr/0019-finding-files.md) |
 | 4 | Done | Periodic reviews, comparison with a new list, retention and erasure | [14](docs/briefs/brief-14-periodic-reviews.md) to [16](docs/briefs/brief-16-retention-and-erasure.md) | [0020](docs/adr/0020-periodic-reviews.md) to [0022](docs/adr/0022-retention-and-erasure.md) |
-| 5 | In progress | API description, short outages, this README, videos, release `v1.0.0` | [17](docs/briefs/brief-17-api-description-and-short-outages.md), [18](docs/briefs/brief-18-readme-demo-and-release.md) | [0023](docs/adr/0023-description-of-the-api.md) to [0026](docs/adr/0026-short-outages.md) |
+| 5 | Done | API description, short outages, this README, videos, release `v1.0.0` | [17](docs/briefs/brief-17-api-description-and-short-outages.md), [18](docs/briefs/brief-18-readme-demo-and-release.md) | [0023](docs/adr/0023-description-of-the-api.md) to [0026](docs/adr/0026-short-outages.md) |
 
 All ADRs are in [their index](docs/adr/README.md).
 
@@ -277,7 +277,7 @@ docs/                              ADRs, briefs, decisions, runbooks, API docume
 - [Baseline](docs/veritier-baseline.md): scope, domain rules and roadmap
 - [Architecture overview](docs/architecture/overview.md) and [decision records](docs/adr/README.md)
 - [Decisions log](docs/decisions.md)
-- [Manual smoke](docs/testing/manual-smoke.md)
+- [Manual smoke](docs/testing/manual-smoke.md) and [release notes of `v1.0.0`](docs/release-notes/v1.0.0.md)
 - [Deployment conventions](docs/deployment-conventions.md) and [Git workflow](docs/git-workflow.md)
 - Runbooks: [release](docs/runbooks/release.md), [Entra setup](docs/runbooks/entra-setup.md), [demo data](docs/runbooks/demo-data.md),
   [missing cases](docs/runbooks/open-cases.md), [audit check](docs/runbooks/audit-check.md), [retention](docs/runbooks/retention.md),

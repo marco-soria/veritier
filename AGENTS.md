@@ -28,7 +28,8 @@ only. Scope and domain rules: `docs/veritier-baseline.md`. Current state: the la
   `scripts/new-screening-edition.ps1`. A released edition never changes
 - `scripts/`, `deploy/compose/` (generated Compose file and `.env.example`)
 - `docs/adr/`, `docs/api/openapi.json` (generated), `docs/architecture/overview.md`, `docs/briefs/`, `docs/decisions.md`,
-  `docs/deployment-conventions.md`, `docs/git-workflow.md`, `docs/images/` (generated), `docs/testing/manual-smoke.md`
+  `docs/deployment-conventions.md`, `docs/git-workflow.md`, `docs/images/` (generated), `docs/release-notes/`,
+  `docs/testing/manual-smoke.md`
 
 ## Commands
 - Build: `dotnet build`. Test: `dotnet test` (needs Docker). Format: `dotnet format --verify-no-changes`.
