@@ -399,3 +399,20 @@ This file is append-only, and CI checks it: the version on the base branch must 
 | --- | --- | --- |
 | VT-R-044 | Many open pages ask at once when the database is back | Growing pauses with some chance in them, and the rate limit |
 | VT-R-045 | A slow command or a full pool of ours looks like an outage to the visitor, while `/health` says "Healthy" | The log has the reason; `docs/runbooks/release.md` says how to read it |
+
+## 2026-12-24, Brief #18, Part A
+
+| ID | Decision | Notes |
+| --- | --- | --- |
+| VT-D-178 | The videos and the pictures come from a throwaway environment with a fixed story, `scripts/demo.ps1` | Production keeps every file that is submitted. The story starts with 200 files and 474 audit entries, and `DemoStoryTests` pins it |
+| VT-D-179 | Dates of the past are written only there: by a test, never by a command of the api, and in a database that is gone afterwards | Changes ADR-0015. Production and `seed` keep real times, and the README says that the older dates are invented |
+| VT-D-180 | The next start of the demo removes what a closed window left, and only what that run recorded or labelled. A foreign process on port 5173 is named and left alone | Enter and Ctrl+C clean up by themselves; a window that is closed cannot |
+| VT-D-181 | The pictures of the README are taken by the Playwright project `readme` | A page that changed makes it fail. CI does not run it |
+| VT-D-182 | `favicon.ico`, `apple-touch-icon.png` and the social preview are rendered from `favicon.svg` with the Chromium of Playwright | No image package |
+| VT-D-183 | The manual smoke in production changes nothing | `docs/testing/manual-smoke.md` |
+| VT-D-184 | The interview notes stay outside the repository | Changes the roadmap in baseline section 7 |
+
+| ID | Risk | Mitigation |
+| --- | --- | --- |
+| VT-R-046 | The pictures and the counts of the README get old, and CI does not notice | They have a date and one command each. `pwsh scripts/demo.ps1 -Screenshots` is an `[auto]` step of the manual smoke before each release |
+| VT-R-047 | The story depends on the matching rule and on the list editions | `DemoStoryTests` fails first |

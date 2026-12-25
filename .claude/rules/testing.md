@@ -36,4 +36,7 @@ paths:
 - `ApiFactory` compares every answer with `docs/api/openapi.json` (ADR-0023). When it fails, correct the declaration of the endpoint, not the
   test, unless the answer itself is wrong.
 - A new endpoint that is not a GET gets a row in `RepeatedRequestTests`.
+- `DemoStory` writes the story of `scripts/demo.ps1`, and `DemoStoryTests` pins its numbers and the five takes. The videos and the README use
+  them: when one changes, change those too.
+- The Playwright project `readme` runs only in `scripts/demo.ps1 -Screenshots`. No picture shows when a list was published.
 - An unknown path returns 401 to an anonymous caller, because the fallback policy covers it. Test 404 with a token.

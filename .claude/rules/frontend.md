@@ -55,6 +55,7 @@ ADR-0025 and ADR-0026.
 - "Sign out" and the theme button stay on the first line of the header at every width, and at 1280 px so do all links of an Admin.
   `e2e/app/header.spec.ts` checks it.
 - The header must work without the access: read it there with `useKnownAccess()`.
+- `public/favicon.ico` and `public/apple-touch-icon.png` are made from `public/favicon.svg` by `scripts/render-icons.mjs`. Never edit them.
 - Lists with pages use `src/components/PagedList.tsx`.
 - A title never has personal data: give `PageHeading` a `title` when its heading does.
 - One `PageHeading` per page: it sets the title and takes the focus. Use landmarks, real buttons and links, a visible
