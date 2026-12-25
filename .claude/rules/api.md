@@ -6,7 +6,7 @@ paths:
 # Api
 
 The reasons are in ADR-0001, ADR-0005, ADR-0016, ADR-0017, ADR-0018, ADR-0019, ADR-0020, ADR-0021,
-ADR-0022, ADR-0023 and ADR-0025.
+ADR-0022, ADR-0023, ADR-0025 and ADR-0026.
 
 - An endpoint does three things: bind the request, call one use case, map the result to a response.
 - Return failures as ProblemDetails. Its title, detail and extensions never repeat a submitted value.
@@ -14,6 +14,7 @@ ADR-0022, ADR-0023 and ADR-0025.
 - Describe every endpoint where it is mapped: `Answers<T>("One sentence.")`, `Fails(...)` with each failure of its use case, and
   `Criteria<T>()` for the query parameters of a list. A new text of a closed list goes in `Description/ClosedLists.cs`. Then write
   `docs/api/openapi.json` again; the command is in `AGENTS.md`.
+- An endpoint declares the 503 `unavailable` by itself. One that never reads the database says `NeedsNoDatabase()`.
 - A write names the version that the user saw or creates something with a unique key, so that a repeat is refused (ADR-0025).
 - Give every failure a stable `code`; a 400 for invalid fields lists field and code. A 400 from the framework gets
   `malformed_request`.

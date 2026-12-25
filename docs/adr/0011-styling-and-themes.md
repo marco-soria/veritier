@@ -23,8 +23,12 @@ the page may bring inline scripts or styles. A form also holds typed values that
 - **Saving never redirects by itself.** For POST and PUT, `getAccessToken({ redirect: false })` rejects with
   `SignInRequiredError` when Entra needs the user. The form keeps the typed values, says that signing in clears them, and
   waits for the user. Reads may still redirect.
+- **The confirmation of a final action has "Cancel" first and the final button apart from it** (`TwoSteps`). The focus goes to the question, so pressing Enter
+  twice does nothing. The final button has the colour of danger when it ends or erases something: ending a relationship, erasing, rejecting. Its words always
+  say what it does, so nobody needs the colour. The owner had closed a file by accident.
 
-Contrast measured on 2026-12-23. The minimum is 4.5 for text and 3 for borders and the focus ring:
+Contrast measured on 2026-12-23, the danger button on 2026-12-24. `vite/colours.test.ts` checks the text on filled buttons.
+The minimum is 4.5 for text and 3 for borders and the focus ring:
 
 | Token on background | Light | Dark |
 | --- | --- | --- |
@@ -34,6 +38,8 @@ Contrast measured on 2026-12-23. The minimum is 4.5 for text and 3 for borders a
 | accent hover on page | 10.05 | 9.89 |
 | text on accent / accent hover | 8.09 / 10.05 | 6.35 / 9.89 |
 | danger on page | 6.42 | 6.88 |
+| text on danger, also with the pointer over it | 6.42 | 6.88 |
+| danger button on surface | 5.84 | 6.13 |
 | danger link on danger surface | 7.39 | 16.16 |
 | control border on page | 4.82 | 4.12 |
 | danger border on danger surface | 5.86 | 5.59 |

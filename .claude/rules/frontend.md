@@ -5,7 +5,8 @@ paths:
 
 # Frontend
 
-The reasons are in ADR-0007, ADR-0011, ADR-0019, ADR-0020, ADR-0021, ADR-0022 and ADR-0024.
+The reasons are in ADR-0007, ADR-0011, ADR-0019, ADR-0020, ADR-0021, ADR-0022, ADR-0024,
+ADR-0025 and ADR-0026.
 
 - Import MSAL only in `src/auth/msalSession.tsx` and `src/redirect.ts`; ESLint checks it. Everything else uses
   `useAuthSession()`.
@@ -15,6 +16,9 @@ The reasons are in ADR-0007, ADR-0011, ADR-0019, ADR-0020, ADR-0021, ADR-0022 an
 - Call the api only through `src/api/`, where every request uses `send` in `client.ts`. Check the shape of every
   response, map each failure to one of its outcomes, and never show text from the server.
 - Load with `useLoad`, or `FindList` for a list. No library for server state and no cache: ADR-0024 says what would change that.
+- Reads are repeated during an outage only in `src/api/outage.ts`, through `send`. A write is never repeated. A POST that changes nothing says `isQuestion`.
+- After a step of the user use `reload`. `refresh` keeps the old result during an outage: only for a reload that nothing was changed before.
+- `src/components/OutageMessage.tsx` is the one message about an outage. A part of a page adds none; a write says that it may have been saved.
 - A save never redirects: `send` asks for its token with `redirect: false`. Every failure keeps the typed values.
 - A 401 offers a "Sign in again" button. Nothing redirects by itself after a rejected token.
 - Read ids from `/runtime-config.json`, never from build-time variables. The three patterns are in
@@ -32,7 +36,7 @@ The reasons are in ADR-0007, ADR-0011, ADR-0019, ADR-0020, ADR-0021, ADR-0022 an
 - The api is the only validator. The SPA sends what was typed and owns the wording in `src/customerFiles/fieldMessages.ts`
   and, for findings, in `src/cases/findingMessages.ts`.
 - Closed lists, countries and field codes are in `src/customerFiles/closedLists.json`; a .NET test compares it with Domain.
-- An action that cannot be undone uses `src/components/TwoSteps.tsx`. A tier is always text, never colour alone.
+- An action that cannot be undone uses `src/components/TwoSteps.tsx`, with `isDanger` when it ends or erases something. A tier is always text, never colour alone.
 - The lists of files, cases, decisions and reviews use `src/lists/FindList.tsx`. Filters are closed lists and live in the address, with the
   order. They offer only values that this release writes.
 - The text of a search lives only in memory, in `src/lists/searchTexts.ts`. Never put it in the address, the history, the storage or a

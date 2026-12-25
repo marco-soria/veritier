@@ -5,7 +5,7 @@ paths:
 
 # Persistence
 
-The reasons are in ADR-0002, ADR-0004, ADR-0019, ADR-0020, ADR-0021 and ADR-0022.
+The reasons are in ADR-0002, ADR-0004, ADR-0019, ADR-0020, ADR-0021, ADR-0022 and ADR-0026.
 
 - Command side: implement repository ports that load and save whole aggregates.
 - Query side: implement query ports with `AsNoTracking` and project straight to the read model.
@@ -16,6 +16,8 @@ The reasons are in ADR-0002, ADR-0004, ADR-0019, ADR-0020, ADR-0021 and ADR-0022
 - A commit reads only what the chain needs from the last audit entry, its sequence and hash, so a release tolerates
   entries written by a newer one.
 - Tell unique violations apart by constraint name, and rethrow the ones that are not expected.
+- `DatabaseOutage` is the only place that says what an outage is. Nothing repeats a command or a commit (ADR-0026).
+- A process has 20 connections: 19 in the pool and the one of `DatabaseProbe`. Open none outside the pool.
 - Migrations are additive: no dropped or renamed columns or tables that the running version still uses. They run at
   startup under an advisory lock.
 - A new column of an existing table is nullable or has a default, because an older release still writes to it. A new

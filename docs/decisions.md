@@ -385,3 +385,17 @@ This file is append-only, and CI checks it: the version on the base branch must 
 | ID | Risk | Mitigation |
 | --- | --- | --- |
 | VT-R-043 | The document says what the code declares, and a wrong declaration stays wrong | The comparison with every real answer of the tests. It does not find a declared code that never comes; on 2026-12-24 each of the 131 was received at least once |
+
+## 2026-12-24, Brief #17, Part B
+
+| ID | Decision | Notes |
+| --- | --- | --- |
+| VT-D-174 | A database that cannot be reached is a 503 with `Retry-After` and the code `unavailable`, and the api repeats nothing. Connecting has 5 seconds and a command 10 | ADR-0026. Before, it was a 500 after 15 s, or no answer in 45 s. One log line with the reason replaces those of EF Core, which had the address of the server |
+| VT-D-175 | The web app repeats reads with growing pauses and says so. It never repeats a write, and the user continues a stopped run | ADR-0026. ADR-0024 stays, with the real sizes and how close `refresh` comes to changing it. After a lost answer, the form of a new file says to keep the document number (ADR-0025) |
+| VT-D-176 | In a confirmation "Cancel" comes first and the final button is apart, in the colour of danger when it ends or erases something | ADR-0011. The owner closed a file by accident in the production test of Brief #16 |
+| VT-D-177 | A process opens at most 20 connections: 19 in the pool and one for `/health` | Supersedes the pool of 20 in VT-D-100, for the limit of the platform (INF-D-040). `Maximum Pool Size` in the connection string still sets the pool, and then the one of `/health` comes on top. `/health` shares one attempt, because everybody can call it without a limit |
+
+| ID | Risk | Mitigation |
+| --- | --- | --- |
+| VT-R-044 | Many open pages ask at once when the database is back | Growing pauses with some chance in them, and the rate limit |
+| VT-R-045 | A slow command or a full pool of ours looks like an outage to the visitor, while `/health` says "Healthy" | The log has the reason; `docs/runbooks/release.md` says how to read it |

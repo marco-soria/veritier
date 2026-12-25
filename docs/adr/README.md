@@ -15,7 +15,7 @@ ADRs are binding. To change one, write a new ADR that supersedes it and set the 
 | [0008](0008-build-once-and-publish-by-digest.md) | Build once and publish by digest | Accepted |
 | [0009](0009-document-fingerprints.md) | Document fingerprints | Accepted |
 | [0010](0010-appending-to-the-audit-chain.md) | Appending to the audit chain | Accepted; format 2 in 0014, several facts in one commit in 0016, the head in 0018, a condition under the lock in 0021 |
-| [0011](0011-styling-and-themes.md) | Styling and themes | Accepted |
+| [0011](0011-styling-and-themes.md) | Styling and themes | Accepted; final buttons since Brief #17 |
 | [0012](0012-name-matching-and-screening-lists.md) | Name matching and screening lists | Accepted; the editions of the source in 0021 |
 | [0013](0013-risk-policy-and-submission.md) | Risk policy and submission | Accepted |
 | [0014](0014-audit-format-2-and-evidence.md) | Audit format 2 and evidence | Accepted; evidence of cases in 0016, of decisions in 0017, of reviews in 0020, of comparisons in 0021, of closings and erasures in 0022, the check in 0018 |
@@ -28,8 +28,9 @@ ADRs are binding. To change one, write a new ADR that supersedes it and set the 
 | [0021](0021-screening-approved-files-again.md) | Screening approved files again | Accepted; a third end of an alert in 0022 |
 | [0022](0022-retention-and-erasure.md) | Retention and erasure | Accepted |
 | [0023](0023-description-of-the-api.md) | The description of the api | Accepted |
-| [0024](0024-loading-data-in-the-web-app.md) | Loading data in the web app | Accepted |
+| [0024](0024-loading-data-in-the-web-app.md) | Loading data in the web app | Accepted; repeating a read in 0026 |
 | [0025](0025-repeating-a-request.md) | Repeating a request | Accepted |
+| [0026](0026-short-outages.md) | Short outages | Accepted |
 
 ## Template
 Name the file `nnnn-short-title.md`, keep it to one page and add it to the index.

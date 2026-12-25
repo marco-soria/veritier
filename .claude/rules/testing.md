@@ -11,6 +11,8 @@ paths:
 - Do not mock `DbContext`. Test the adapter against the database, or replace the port.
 - To test a race, make the requests wait with `Database.RaceAsync`; do not rely on timing.
   `Database.WhileHeldAsync` holds one request at the audit lock while another runs to its end.
+- `DatabaseLine` breaks the connection to the database at an exact moment, also inside a commit, and counts the connections.
+- An E2E test that stops the database belongs to the Playwright project `outage`, which has a server of its own.
 - Use obviously synthetic values in test data and snapshots.
 - A value that a test looks for where it must not be has a letter after F, or is long: ids and hashes have any four digits by chance.
   Check it with `SearchedValue.AssertNotByChance`.

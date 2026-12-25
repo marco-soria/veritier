@@ -22,7 +22,7 @@ proxies can report.
 ## Consequences
 - A change to the AppHost needs `scripts/compose-publish.ps1` and a commit of the result.
 - A migration that fails or cannot get the lock stops the deployment; the app never serves an old schema.
-- The first start on an empty database logs one EF Core error ("Failed executing DbCommand") because the migrations
+- The first start on an empty database logs one error ("Failed executing DbCommand (42P01)") because the migrations
   history table does not exist yet. It is harmless: the migration creates the table and the start continues.
 - A new proxy or subnet must be added to the configuration, or its callers share one rate-limit partition.
 

@@ -178,6 +178,9 @@ Retention and erasure (ADR-0022)
   The queue of reviews: 12 and 129 ms (ADR-0020), and 15 ms together with its numbers about the active list (ADR-0021).
   Comparing 18,000 approved files: 130 s in requests of 0.5 s (p95), and each commit holds the audit lock for 6 ms (p95) (ADR-0021).
   Erasing 5,000 of 20,000 files: 169 s in requests of 1.0 s (p95), and each commit holds the audit lock for 6 ms (p95) (ADR-0022).
+- Short outages of the database (ADR-0026), measured on 2026-12-24 before and after. Stopped: a 500, mostly after 15 s, is now a 503 within 2.0 s. Hanging:
+  no answer in 45 s is now a 503 after at most 15.0 s, and `/health` answers after 3.0 s. A page says it after 0.2 to 2.4 s instead of about 15 s, and goes
+  on by itself 1.1 to 7.3 s after the database is back. Before, somebody had to select "Try again".
 - Customer data is not cached anywhere.
 - Rate limits on by default: 300 requests a minute for each signed-in user, from a measured session (ADR-0019), and 20 for each
   anonymous address; request size limits; ProblemDetails without personal values.
@@ -208,7 +211,7 @@ Retention and erasure (ADR-0022)
 | 2 | Onboarding + screening + risk scoring | A seeded file goes Draft → Submitted → assessed with tier and hits, all audited. Met on 2026-12-23: `PhaseGateTests` and `e2e/seeded/phaseGate.spec.ts` |
 | 3 | Cases, four-eyes decisions, audit timeline and hash-chain check | Reviewer approves an EDD file; self-approval refused (API + E2E). Met on 2026-12-23: `PhaseGateTests` and `e2e/seeded/phaseGate.spec.ts` |
 | 4 | Periodic review queue (done in Brief #14), re-screening on a new list version (done in Brief #15), retention and erasure (done in Brief #16) | Erasure test proves personal fields are gone and the audit chain still verifies. Met on 2026-12-24: `Gate_CustomerWithEveryKindOfRow_LeavesNothingThatLeadsToThem` in `ErasureTests` |
-| 5 | Polish: README, videos, OpenAPI with Scalar in Development (done in Brief #17), what the user sees during a short loss of the database, release `v1.0.0`, interview notes | Release tagged; videos linked |
+| 5 | Polish: README, videos, OpenAPI with Scalar in Development (done in Brief #17), what the user sees during a short loss of the database (done in Brief #17), release `v1.0.0`, interview notes | Release tagged; videos linked |
 
 ## 8. Phase 0 answers
 | # | Question | Answer | Rejected |

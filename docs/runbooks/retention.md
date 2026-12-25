@@ -7,6 +7,8 @@ kept for about 8 days. The periods are demo values, not legal advice.
 1. Sign in with the admin account, open "Audit" and run the check. Go on only with "Everything matches.".
 2. Open "Retention". It shows the periods, how many files are due and the first ones.
 3. Select "Erase the … files that are due" and confirm. You can leave the page: what was erased is saved, and a new run does the rest.
+   "The run stopped" with "Continue" means that VeriTier could not be reached. What was erased stays erased. Wait until the message at the top is gone and
+   select "Continue": it goes on where it stopped, and nothing is erased twice. "At least" in the sum means that one answer was lost.
 4. Read the message at the end. It says how many files were erased and names the first 10 that were refused.
 5. Run the check in "Audit" again and keep the new head ([audit-check.md](audit-check.md)).
 
