@@ -8,6 +8,9 @@ namespace VeriTier.Adapters.Persistence;
 /// </summary>
 internal sealed class DatabaseProbe(string connectionString)
 {
+    /// <summary>At most, and outside the pool: a full pool does not make <c>/health</c> wait.</summary>
+    public const int Connections = 1;
+
     /// <summary>Whoever asks does not wait for a database that hangs, whatever the connection string says.</summary>
     private const int ConnectSeconds = 3;
 

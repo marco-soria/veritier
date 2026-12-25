@@ -7,13 +7,14 @@ namespace VeriTier.UnitTests;
 public sealed class PersistenceRegistrationTests
 {
     [Theory]
-    [InlineData("", 20)]
+    // One of the 20 is for /health.
+    [InlineData("", 19)]
     [InlineData(";Maximum Pool Size=7", 7)]
     // The default of Npgsql, but written down.
     [InlineData(";Maximum Pool Size=100", 100)]
     [InlineData(";MaxPoolSize=7", 7)]
     [InlineData(";maxpoolsize=100", 100)]
-    public async Task AddPersistence_PoolSize_IsTwentyUnlessTheConnectionStringSaysAnother(string setting, int expected)
+    public async Task AddPersistence_PoolSize_IsNineteenUnlessTheConnectionStringSaysAnother(string setting, int expected)
     {
         await using var services = new ServiceCollection()
             .AddPersistence("Host=synthetic.invalid;Database=synthetic" + setting).BuildServiceProvider();

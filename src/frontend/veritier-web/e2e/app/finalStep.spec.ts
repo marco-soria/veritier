@@ -34,6 +34,9 @@ test('the end of a draft: "Cancel" comes first, by keyboard and by mouse', async
   await start.dblclick();
   await expect(question).toBeVisible();
   await expect(page.getByText('This file was erased.')).toHaveCount(0);
+  // The text on it can be read in both themes, also with the pointer over it.
+  await final.hover();
+  await check(page);
   await final.click();
   await expect(page.getByText('This file was erased.')).toBeVisible();
 });

@@ -40,6 +40,8 @@ internal sealed class DatabaseLine : IAsyncDisposable
     private readonly Task _accepting;
     private LineState _state;
     private int _accepted;
+    private int _open;
+    private int _mostOpen;
 
     public DatabaseLine(string connectionString)
     {
@@ -58,6 +60,9 @@ internal sealed class DatabaseLine : IAsyncDisposable
 
     /// <summary>How many connections were opened.</summary>
     public int Accepted => Volatile.Read(ref _accepted);
+
+    /// <summary>The most connections that were open at the same time.</summary>
+    public int MostOpen => Volatile.Read(ref _mostOpen);
 
     public void Set(LineState state)
     {
@@ -97,6 +102,8 @@ internal sealed class DatabaseLine : IAsyncDisposable
             {
                 var client = await _listener.AcceptTcpClientAsync(_end.Token);
                 Interlocked.Increment(ref _accepted);
+                // Only this loop writes it.
+                Volatile.Write(ref _mostOpen, Math.Max(_mostOpen, Interlocked.Increment(ref _open)));
                 lock (_gate)
                 {
                     _clients.Add(client);
@@ -138,6 +145,10 @@ internal sealed class DatabaseLine : IAsyncDisposable
         catch (Exception exception) when (exception is IOException or SocketException or OperationCanceledException or ObjectDisposedException)
         {
             // The connection ended, which is what this class is for.
+        }
+        finally
+        {
+            Interlocked.Decrement(ref _open);
         }
     }
 

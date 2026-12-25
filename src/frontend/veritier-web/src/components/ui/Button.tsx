@@ -5,7 +5,7 @@ const variants = {
   primary: `${base} border-accent bg-accent text-on-accent hover:bg-accent-hover hover:text-on-accent`,
   secondary: `${base} border-accent text-accent hover:border-accent-hover hover:text-accent-hover`,
   /** For what ends or erases something. Its words say it too, never the colour alone. */
-  danger: `${base} border-danger bg-danger text-on-accent hover:underline`,
+  danger: `${base} border-danger bg-danger text-on-accent hover:text-on-accent hover:underline`,
 };
 
 /** For a link that looks like a button. */

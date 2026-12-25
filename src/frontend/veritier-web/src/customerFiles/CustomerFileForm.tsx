@@ -115,6 +115,7 @@ export function CustomerFileForm({ file, save, loadCurrent, isCurrentVersion, ca
             outcome={outcome}
             errors={errors}
             hasUnknown={hasUnknown}
+            isEdit={isEdit}
             cancelTo={cancelTo}
             onLoadCurrent={() => void replaceWithCurrent()}
           />
@@ -228,11 +229,12 @@ interface SummaryProps {
   outcome: Outcome;
   errors: FieldErrors;
   hasUnknown: boolean;
+  isEdit: boolean;
   cancelTo: string;
   onLoadCurrent: () => void;
 }
 
-function Summary({ outcome, errors, hasUnknown, cancelTo, onLoadCurrent }: SummaryProps) {
+function Summary({ outcome, errors, hasUnknown, isEdit, cancelTo, onLoadCurrent }: SummaryProps) {
   const { signIn } = useAuthSession();
 
   switch (outcome.kind) {
@@ -308,6 +310,8 @@ function Summary({ outcome, errors, hasUnknown, cancelTo, onLoadCurrent }: Summa
         <>
           <p className="font-semibold">{messageFor(outcome, '')}</p>
           <p>What you typed is still here. Save it again when you want.</p>
+          {/* Only the number tells the first file from the second (ADR-0025). */}
+          {!isEdit && <p>Keep the same document number: then it cannot be saved twice.</p>}
         </>
       );
     case 'tooManyRequests':

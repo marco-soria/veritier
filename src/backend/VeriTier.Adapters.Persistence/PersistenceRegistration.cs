@@ -20,10 +20,10 @@ public static class PersistenceRegistration
     public const string ConnectionStringName = "veritier";
 
     /// <summary>
-    /// The server is shared with other apps and its connections are few, so the 100 of Npgsql are too many. The seed command
-    /// is a second process with a pool of its own.
+    /// The server is shared with other apps and its connections are few, so the 100 of Npgsql are too many. The platform allows 20 for
+    /// each process, and <see cref="DatabaseProbe"/> takes one outside the pool. The seed command is a second process with a pool of its own.
     /// </summary>
-    private const int DefaultMaxPoolSize = 20;
+    private const int DefaultMaxPoolSize = 20 - DatabaseProbe.Connections;
 
     /// <summary>
     /// Npgsql has 15 and 30 seconds. When a command gets no answer, Npgsql tries to cancel it over a second connection, so a database that

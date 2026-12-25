@@ -148,6 +148,7 @@ describe('the form', () => {
     await type();
     await save();
     await screen.findByText(/It may have been saved/);
+    expect(screen.getByText('Keep the same document number: then it cannot be saved twice.')).toBeVisible();
     expectTyped();
     await settled();
     // A write is never sent by itself.
@@ -230,6 +231,14 @@ describe('an edit', () => {
     });
     expect(sentBody(fetchMock, 2)).toMatchObject({ version: 3, givenName: 'Zyxwina', isPoliticallyExposed: false });
     expect(sentBody(fetchMock, 2)).not.toHaveProperty('documentNumber');
+  });
+
+  it('says nothing about the document number when the answer was lost', async () => {
+    await openEdit(problem(503, { code: 'unavailable' }));
+    await save();
+
+    expect(await screen.findByText(/It may have been saved/)).toBeVisible();
+    expect(screen.queryByText(/Keep the same document number/)).not.toBeInTheDocument();
   });
 
   it('keeps what was typed after a stale version until the user loads the current one', async () => {
