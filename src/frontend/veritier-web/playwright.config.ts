@@ -24,6 +24,8 @@ export default defineConfig({
     { name: 'retention', testDir: 'e2e/retention' },
     // The same files on a PostgreSQL server of its own, because these stop it.
     { name: 'outage', testDir: 'e2e/outage' },
+    // The pictures of the README, on the database of scripts/demo.ps1. Nothing else starts it.
+    { name: 'readme', testDir: 'e2e/readme' },
     // The production container with a mocked Entra.
     { name: 'image', testDir: 'e2e/image' },
   ],

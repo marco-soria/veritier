@@ -30,6 +30,11 @@ else can decide on these files.
 
 **Real times.** Every entry says when it happened.
 
+**One exception, outside production (2026-12-24, Brief #18).** `scripts/demo.ps1` starts a throwaway database for the videos and the pictures
+of the README, and there the story begins 60 days ago. An explicit integration test writes it (`DemoFiles`), through the use cases and with a clock
+of its own. **No command of the api can do this,** the database is gone when the script ends, and `seed` and production keep real times. The README
+says beside the pictures that the older dates are invented.
+
 **Running it again.** An existing document is skipped. A draft is submitted only if it is in its first version and equals
 the plan in every field that can be read. Any other one belongs to somebody: it is left alone and reported.
 
@@ -51,7 +56,7 @@ the plan in every field that can be read. Any other one belongs to somebody: it 
 - **An endpoint:** a permanent way to write 200 files.
 - **Seeding at the start:** a surprise after a restart.
 - **An SQL file or test helpers:** they skip the rules, the audit trail and the fingerprint key.
-- **Dates spread over past months:** an audit trail with invented times contradicts its purpose.
+- **Dates spread over past months:** an audit trail with invented times contradicts its purpose. This holds for every database that stays.
 - **The id of a real user:** that person could never approve these files.
 - **A "seeded" flag in the database:** a column for something that the document number already says.
 - **Lists of real first names and surnames:** a random pair is probably a real person.

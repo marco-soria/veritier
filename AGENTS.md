@@ -27,7 +27,8 @@ only. Scope and domain rules: `docs/veritier-baseline.md`. Current state: the la
 - Synthetic screening lists: `src/backend/VeriTier.Adapters.ScreeningLists/Editions/`, made by
   `scripts/new-screening-edition.ps1`. A released edition never changes
 - `scripts/`, `deploy/compose/` (generated Compose file and `.env.example`)
-- `docs/adr/`, `docs/api/openapi.json` (generated), `docs/briefs/`, `docs/decisions.md`, `docs/deployment-conventions.md`, `docs/git-workflow.md`
+- `docs/adr/`, `docs/api/openapi.json` (generated), `docs/architecture/overview.md`, `docs/briefs/`, `docs/decisions.md`,
+  `docs/deployment-conventions.md`, `docs/git-workflow.md`, `docs/images/` (generated), `docs/testing/manual-smoke.md`
 
 ## Commands
 - Build: `dotnet build`. Test: `dotnet test` (needs Docker). Format: `dotnet format --verify-no-changes`.
@@ -37,6 +38,10 @@ only. Scope and domain rules: `docs/veritier-baseline.md`. Current state: the la
   `pnpm test`, `pnpm build`.
 - E2E: `pwsh scripts/e2e.ps1`. Web image: `pwsh scripts/web-image-smoke.ps1`. Both need Docker, the installed frontend
   packages and, once per machine, `pnpm exec playwright install chromium`.
+- Demo: `pwsh scripts/demo.ps1` starts a throwaway environment with a fixed story on port 5173, and Enter ends it. With `-Screenshots` it runs
+  the Playwright project `readme`, writes the pictures of the README and ends. CI does not run it: do it before each release and after a change of
+  a page that the README shows.
+- Icons: after a change of `public/favicon.svg`, `node scripts/render-icons.mjs`.
 - Compose smoke: `pwsh scripts/compose-smoke.ps1` builds both images and checks them in the published Compose file. It
   needs Docker.
 - Demo data: `dotnet VeriTier.Api.dll seed [--dry-run]`, see `docs/runbooks/demo-data.md`. Missing cases:

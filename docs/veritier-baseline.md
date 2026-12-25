@@ -186,7 +186,7 @@ Retention and erasure (ADR-0022)
   anonymous address; request size limits; ProblemDetails without personal values.
 - Accessibility: keyboard navigation and labelled form controls in the SPA (checked by an axe test in E2E).
 - Seed tool: deterministic (fixed random seed), produces 200 customers, 40 of them with a known hit (ADR-0015).
-  70 of them open a case.
+  70 of them open a case. `scripts/demo.ps1` adds a fixed story of 60 days to them, in a database that is gone afterwards.
 
 ## 6. Architecture decisions taken (with rejected options)
 | Topic | Decision | Rejected and why |
@@ -211,11 +211,11 @@ Retention and erasure (ADR-0022)
 | 2 | Onboarding + screening + risk scoring | A seeded file goes Draft → Submitted → assessed with tier and hits, all audited. Met on 2026-12-23: `PhaseGateTests` and `e2e/seeded/phaseGate.spec.ts` |
 | 3 | Cases, four-eyes decisions, audit timeline and hash-chain check | Reviewer approves an EDD file; self-approval refused (API + E2E). Met on 2026-12-23: `PhaseGateTests` and `e2e/seeded/phaseGate.spec.ts` |
 | 4 | Periodic review queue (done in Brief #14), re-screening on a new list version (done in Brief #15), retention and erasure (done in Brief #16) | Erasure test proves personal fields are gone and the audit chain still verifies. Met on 2026-12-24: `Gate_CustomerWithEveryKindOfRow_LeavesNothingThatLeadsToThem` in `ErasureTests` |
-| 5 | Polish: README, videos, OpenAPI with Scalar in Development (done in Brief #17), what the user sees during a short loss of the database (done in Brief #17), release `v1.0.0`, interview notes | Release tagged; videos linked |
+| 5 | Polish: README, videos, OpenAPI with Scalar in Development (done in Brief #17), what the user sees during a short loss of the database (done in Brief #17), an environment for the demo and a manual smoke (Brief #18), release `v1.0.0` | Release tagged; videos linked |
 
 ## 8. Phase 0 answers
 | # | Question | Answer | Rejected |
 | --- | --- | --- | --- |
-| 1 | Demo access | Any signed-up visitor is a read-only guest over the shared synthetic data. The owner holds the working roles and shows the flows in videos | Per-visitor sandbox (a workspace key on every table, close to multi-tenancy); shared writable data with a nightly reset (vandalism, a reset job, backups of junk) |
+| 1 | Demo access | Any signed-up visitor is a read-only guest over the shared synthetic data. The owner holds the working roles and shows the flows in videos, recorded in a throwaway environment (`scripts/demo.ps1`) because production keeps every file that is submitted | Per-visitor sandbox (a workspace key on every table, close to multi-tenancy); shared writable data with a nightly reset (vandalism, a reset job, backups of junk) |
 | 2 | Where roles live | Entra app roles `Analyst`, `Reviewer`, `Admin` on "VeriTier API", read from the access token's `roles` claim. **Guest is the absence of a role**, not an app role | Role table in the app database (the app would own user administration); a `Guest` app role (each new sign-up would need an assignment) |
 | 3 | Uploaded documents | None in the MVP; document metadata only | Files in the database or R2 (size, scanning and retention work for no MVP gain) |
