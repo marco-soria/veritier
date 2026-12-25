@@ -50,6 +50,9 @@ others start `pwsh scripts/demo.ps1` and open <http://localhost:5173>. The first
 
 | Section | Date | Commit | Result |
 | --- | --- | --- | --- |
-| L | 2026-12-24 | The branch of Brief #18, before its merge | L1 to L13 passed, on Windows. An agent ran them with scripts, not by hand. L12 looked for 438 values |
-| C | 2026-12-24 | The branch of Brief #18, before its merge | C1 and C2 passed |
-| P | 2026-12-24 | `e263404` | P4, P6 and P7 passed, as the owner reported. P1, P2, P3, P5 and P8 were not run |
+| L1 | 2026-12-25 | `21b0445` | Passed, on Windows. The pictures differ from the committed ones only in the times of the run, so those stay |
+| L | 2026-12-24 | The branch of Brief #18, Part A, before its merge | L1 to L13 passed, on Windows. An agent ran them with scripts, not by hand. L12 looked for 438 values |
+| C | 2026-12-24 | The branch of Brief #18, Part A, before its merge | C1 and C2 passed |
+| P | 2026-12-25 | `21b0445` | P1 to P8 passed, as the owner reported. P7: 488 entries, 203 files, no problems, and the kept head still matches |
+
+**The commit of `v1.0.0` is a later one:** the merge of Part B of Brief #18. It changes only documents, so this table keeps the commit that was tested.

@@ -416,3 +416,10 @@ This file is append-only, and CI checks it: the version on the base branch must 
 | --- | --- | --- |
 | VT-R-046 | The pictures and the counts of the README get old, and CI does not notice | They have a date and one command each. `pwsh scripts/demo.ps1 -Screenshots` is an `[auto]` step of the manual smoke before each release |
 | VT-R-047 | The story depends on the matching rule and on the list editions | `DemoStoryTests` fails first |
+
+## 2026-12-25, Brief #18, Part B
+
+| ID | Decision | Notes |
+| --- | --- | --- |
+| VT-D-185 | The exit gate of Phase 5 is met when `v1.0.0` is tagged on the merge of this PR | Both videos are linked in the README. The production section of the manual smoke passed on 2026-12-25 on `21b0445`, and this PR changes only documents |
+| VT-D-186 | A release is a tag on a commit that is already deployed, and its notes are a file in `docs/release-notes/` | `docs/runbooks/release.md`. No tag when the deploy does not pass, and a tag never moves |
